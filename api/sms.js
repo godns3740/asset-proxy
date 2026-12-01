@@ -90,7 +90,10 @@ function matchFixed(merchant, list, amount) {
     return FIXED_ALIASES.some(([fixedRe, smsRe]) => fixedRe.test(f.name) && (smsRe.test(merchant) || fixedRe.test(merchant)));
   });
   // 여러 개가 걸리면 금액이 가장 비슷한 것 (예: 앱스토어 → iCloud / CapCut)
-  return hits.sort((a, b) => Math.abs(Number(a.amount) - amount) - Math.abs(Number(b.amount) - amount))[0] || null;
+  const best = hits.sort((a, b) => Math.abs(Number(a.amount) - amount) - Math.abs(Number(b.amount) - amount))[0];
+  if (best) return best;
+  // 이름 앞부분이 같고 금액이 정확히 같으면 (예: "쿠팡 주식회사" 7,890원 → 쿠팡와우)
+  return list.find(f => f.is_active !== false && norm(f.name).length >= 2 && m.includes(norm(f.name).slice(0, 2)) && Number(f.amount) === amount) || null;
 }
 
 export default async function handler(req, res) {
@@ -135,7 +138,8 @@ export default async function handler(req, res) {
       const learned = await lr.json().catch(() => []);
       if (Array.isArray(learned) && learned[0] && names.includes(learned[0].category)) category = learned[0].category;
     }
-    const shown = aliasHit ? `${aliasHit.name} (${p.merchant})` : p.merchant;   // 앱이 이름으로 고정지출을 찾을 수 있게
+    // 문자 이름에 고정지출 이름이 없으면 앞에 붙여서, 앱이 이름으로 고정지출을 찾을 수 있게 (예: 쿠팡와우 (쿠팡 주식회사))
+    const shown = fixedHit && !norm(p.merchant).includes(norm(fixedHit.name)) ? `${fixedHit.name} (${p.merchant})` : p.merchant;
     const memo = p.time ? `${shown} · ${p.time}` : shown;
     const tx = { date: p.date, type: p.type, category, payment: guessPayment(p, ruleCategory, fixedHit), memo, amount: p.amount, is_fixed: !!fixedHit, owner: me };
 
@@ -155,7 +159,9 @@ export default async function handler(req, res) {
 
     // 신용카드 카드값: 결제할 때마다 카드 문자로 이미 기록되니, 통장에서 빠지는 카드값은 건너뜁니다
     const cardBills = (profile.settings.cardBills || []).filter(Boolean);
-    if (p.type === '지출' && cardBills.some(c => p.merchant.includes(c))) {
+    // 카드사가 보내는 '카드대금 ○○원이 출금/납부되었습니다' 안내도 같은 카드값이라 건너뜀 (입금처럼 보여도)
+    const billNotice = cardBills.some(c => text.includes(c)) && /대금|청구|납부/.test(text);
+    if (billNotice || (p.type === '지출' && cardBills.some(c => p.merchant.includes(c)))) {
       return res.status(200).json({ ok: true, ignored: true, message: `카드값 출금 ${won(p.amount)} · 결제마다 이미 기록돼서 건너뜀${syncMsg}` });
     }
 
