@@ -197,13 +197,16 @@ body.together .tabs,body.together .fab{display:none!important}
 /* sheet */
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;opacity:0;pointer-events:none;transition:opacity .2s}
 .scrim.open{opacity:1;pointer-events:auto}
-.sheet{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:var(--surface);border-radius:22px 22px 0 0;border-top:1px solid var(--border);padding:10px 18px calc(18px + var(--safe-b));z-index:90;transform:translateY(105%);visibility:hidden;transition:transform .25s cubic-bezier(.2,.8,.2,1),visibility 0s linear .25s;max-height:92vh;overflow-y:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:560px;overflow-x:hidden;overflow-wrap:anywhere;margin:0 auto;background:var(--surface);border-radius:22px 22px 0 0;border-top:1px solid var(--border);padding:10px 18px calc(18px + var(--safe-b));z-index:90;transform:translateY(105%);visibility:hidden;transition:transform .25s cubic-bezier(.2,.8,.2,1),visibility 0s linear .25s;max-height:92vh;overflow-y:auto}
 .sheet.open{transform:none;visibility:visible;transition:transform .25s cubic-bezier(.2,.8,.2,1),visibility 0s}
 .grab{width:40px;height:5px;border-radius:9px;background:var(--surface3);margin:0 auto 12px}
 .sheet h3{font-size:18px;font-weight:700;margin-bottom:14px}
 .field{margin-bottom:14px}
 .field > label{display:block;font-size:13px;color:var(--sub);margin-bottom:6px}
-.input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;outline:none;font-size:16px}
+.input{display:block;width:100%;min-width:0;max-width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;outline:none;font-size:16px}
+/* iOS 사파리: 날짜 입력칸이 자기 글자 폭만큼 넓어져 시트 밖으로 삐져나가는 문제 */
+input[type=date].input{-webkit-appearance:none;appearance:none;min-height:46px}
+input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
 .input:focus{border-color:var(--accent)}
 .amount-input{font-size:28px;font-weight:700;padding:10px 12px}
 .type-toggle{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
@@ -1347,7 +1350,7 @@ function renderSetup() {
       return `<div class="card" style="padding:12px 14px;margin-bottom:8px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span class="badge" style="margin:0">${esc(a.kind)}</span><button class="btn ghost small" data-as-del="${k}">삭제</button></div>
         <input class="input" data-as-name="${k}" placeholder="${esc(kind[2])}" value="${esc(a.name)}" style="margin-bottom:8px">
-        ${a.kind === '주식' ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        ${a.kind === '주식' ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px">
             <input class="input" data-as-code="${k}" placeholder="종목코드 (예: 005930, TSLA)" value="${esc(a.code)}">
             <input class="input num" data-as-qty="${k}" inputmode="decimal" placeholder="수량 (주)" value="${esc(a.qty)}"></div>
           <div class="sub" style="font-size:12px;margin-top:6px">코드와 수량만 있으면 평가금은 시세로 자동 계산돼요.</div>`
