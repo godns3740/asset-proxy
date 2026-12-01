@@ -186,6 +186,14 @@ export default async function handler(req, res) {
         settleNote: `${String(refundOf.memo).split(' · ')[0]} ${won(Number(refundOf.amount))}에서 돌려받음 → 내 몫 ${won(Number(refundOf.amount) - p.amount)}` });
     }
 
+    // 미리 옮겨두기: 고정지출 낼 통장으로 월말에 미리 보내는 돈 (settings.preTransfer { fromBank, toBank, names })
+    //  보내는 통장의 출금, 받는 통장의 입금 모두 '받는 분 표시'가 names 중 하나면 기록하지 않음. 실제 고정지출은 받는 통장에서 나갈 때 기록됨
+    const pre = profile.settings.preTransfer;
+    const preNames = (pre && pre.names || []).map(norm);
+    const isPre = preNames.includes(norm(p.merchant))
+      && ((p.kind === '출금' && (!pre.fromBank || p.bank === pre.fromBank)) || (p.kind === '입금' && (!pre.toBank || p.bank === pre.toBank)));
+    if (isPre) return res.status(200).json({ ok: true, ignored: true, message: `미리 옮겨두기 ${won(p.amount)} (${p.merchant}) · 기록 안 함${syncMsg}` });
+
     // 내 계좌끼리 옮긴 돈은 수입/지출이 아니므로 기록하지 않습니다.
     if (p.isSelfTransfer && !selfHit && !refundOf) {
       const what = p.isSafebox ? (p.kind === '출금' ? '세이프박스에 넣음' : '세이프박스에서 꺼냄') : '내 계좌 이체';
