@@ -11,7 +11,7 @@
 // 카카오뱅크: "출금 9,400원" / 신한: "출금 20,000" (원 없음)
 const AMOUNT_LINE = /(입금|출금|결제|승인|사용|취소)[\s:]*([\d,]+)\s*원?(?![\d/.:])|([\d,]+)\s*원[^\n]*?(입금|출금|결제|승인|사용|취소)/;
 // 광고·안내 문자 (쿠폰, 이벤트 등): 금액처럼 보이는 숫자가 있어도 기록하지 않음
-const AD_SMS = /\(광고\)|\[광고\]|^광고|무료\s*수신\s*거부|수신거부|쿠폰|이벤트|본\s*문자를/m;
+const AD_SMS = /\(광고\)|\[광고\]|^광고|무료\s*수신\s*거부|수신거부|쿠폰|이벤트|본\s*문자를|마이페이지|적립금|확인\s*가능합니다/m;
 
 function kstNow() {
   return new Date(Date.now() + 9 * 3600 * 1000); // UTC 필드로 읽으면 한국 시간
@@ -80,9 +80,11 @@ export function parseSms(text, now, opts = {}) {
     const acct = head.split(/\s+/).filter(w => /^\d[\d\-]{7,}$/.test(w)).pop();
     const bankName = (/<([^>]+)>/.exec(lines[amtIdx]) || [])[1] || '';
     const kindWord = (lines[amtIdx].match(/(입금|출금|결제|승인|사용|취소)/) || [])[1] || '';
-    merchant = before.length ? before[before.length - 1] : acct || `${bankName || '은행'} ${kindWord}`.trim();
+    // "쿠팡 주식회사"처럼 끝 단어가 회사 형태만 있으면 앞 단어와 붙임
+    const lastTwo = before.length > 1 && /^(주식회사|\(주\)|㈜|유한회사)$/.test(before[before.length - 1]) ? before.slice(-2).join(' ') : null;
+    merchant = lastTwo || (before.length ? before[before.length - 1] : acct) || `${bankName || '은행'} ${kindWord}`.trim();
   }
-  merchant = (merchant || '').replace(/\s+/g, ' ').trim() || '알 수 없음';
+  merchant = (merchant || '').replace(/\s+/g, ' ').replace(/\s*[（(]\s*$/, '').trim() || '알 수 없음';   // 잘린 괄호 정리
 
   const isCard = /카드|결제|승인|사용/.test(lines[amtIdx]);
   const isTossPay = /토스페이/.test(merchant);
