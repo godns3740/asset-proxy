@@ -659,12 +659,25 @@ function fixedStatus(key) {
   const rows = items.map(f => {
     const hits = byItem.get(f.id) || [];
     const manual = hits.filter(h => h.t.subcategory === FIXED_MANUAL).sort((a, b) => b.t.date.localeCompare(a.t.date) || b.t.id - a.t.id)[0];
-    const best = manual || hits.sort((a, b) => b.t.amount - a.t.amount)[0];   // 같은 돈이 이체+결제로 두 번 찍히면 하나만
-    return { f, tx: best ? best.t : null, group: best ? best.group : 0, manual: !!manual };
+    // 같은 돈이 이체+결제로 가까운 날 두 번 찍히면 하나만. 20일 이상 떨어져 있으면 다른 달 청구서 (예: 10/25, 11/21 관리비) → 둘 다 셈
+    const clusters = [];
+    [...hits].sort((a, b) => a.t.date.localeCompare(b.t.date)).forEach(h => {
+      const last = clusters[clusters.length - 1];
+      if (last && (parseD(h.t.date) - parseD(last[0].t.date)) / 864e5 < 20) last.push(h); else clusters.push([h]);
+    });
+    const tops = clusters.map(c => c.sort((a, b) => b.t.amount - a.t.amount)[0]);
+    const best = manual || tops[tops.length - 1];
+    const more = manual ? [] : tops.slice(0, -1).filter(h => h.group === 1).map(h => h.t);
+    return { f, tx: best ? best.t : null, group: best ? best.group : 0, manual: !!manual, more };
   });
   let paid = 0, pending = 0;
   // 돌려받은 돈(정산, 예: 회사 대출이자 지원)은 그 고정지출에서 뺌
-  rows.forEach(r => { r.back = r.tx ? Math.min(r.tx.amount, settledOf(r.tx.id)) : 0; if (r.tx && !used.has(r.tx.id)) { used.add(r.tx.id); paid += r.tx.amount - r.back; } });
+  rows.forEach(r => {
+    r.back = r.tx ? Math.min(r.tx.amount, settledOf(r.tx.id)) : 0;
+    if (r.tx && !used.has(r.tx.id)) { used.add(r.tx.id); paid += r.tx.amount - r.back; }
+    r.moreSum = 0;
+    (r.more || []).forEach(t => { if (!used.has(t.id)) { used.add(t.id); paid += t.amount; r.moreSum += t.amount; } });
+  });
   const extra = unmatched.reduce((a, t) => a + t.amount, 0);
   const res = { start, end, rows, unmatched, paid: paid + extra, pending: 0, total: 0 };
   _fxCache.set(key, res);
@@ -950,10 +963,10 @@ function renderFixed() {
   const names = Object.keys(groups).sort();
   const rowHtml = r => {
     if (r.off) return `<button class="row off" data-fx="${r.f.id}"><span class="grow"><span class="t1" style="display:block">${esc(r.f.name)}</span><span class="fx-st wait" style="display:block">꺼 둠</span></span><span class="amt-col"><span class="amt num">${W(Number(r.f.amount))}</span></span></button>`;
-    const amt = r.tx ? r.tx.amount - (r.back || 0) : r.exp.amount;
+    const amt = r.tx ? r.tx.amount - (r.back || 0) + (r.moreSum || 0) : r.exp.amount;
     const expTxt = r.exp.avg ? `최근 ${r.exp.avg}달 평균 ${W(r.exp.amount)}` : `예상 ${W(r.exp.amount)}`;
     const status = r.tx
-      ? `<span class="fx-st paid" style="display:block">✓ ${fmtMD(r.tx.date)} ${r.manual ? '직접 입력' : (r.group > 1 ? `함께 빠져나감 (${esc(memoName(r.tx))})` : '빠져나감')}</span>`
+      ? `<span class="fx-st paid" style="display:block">✓ ${fmtMD(r.tx.date)} ${r.manual ? '직접 입력' : (r.group > 1 ? `함께 빠져나감 (${esc(memoName(r.tx))})` : '빠져나감')}</span>${(r.more || []).map(t => `<span class="sub2 num" style="display:block">+ ${fmtMD(t.date)} ${W(t.amount)} (지난 청구분)</span>`).join('')}`
       : `<span class="fx-st wait" style="display:block">아직 · ${expTxt}</span>`;
     const diff = (r.back ? `<span class="sub2 num" style="display:block;color:var(--accent)">${W(r.tx.amount)} − 돌려받음 ${W(r.back)}</span>` : '')
       + (r.tx && r.group === 1 && amt !== r.exp.amount ? `<span class="sub2 num" style="display:block">${expTxt}</span>` : '');
@@ -961,7 +974,7 @@ function renderFixed() {
       <span class="amt-col"><span class="amt num ${r.tx ? '' : 'muted'}">${r.tx && r.group > 1 ? '—' : W(amt)}</span>${diff}</span></button>`;
   };
   let html = names.map(g => {
-    const sum = groups[g].filter(r => !r.off).reduce((a, r) => a + (r.tx ? (r.group > 1 ? 0 : r.tx.amount - (r.back || 0)) : r.exp.amount), 0);
+    const sum = groups[g].filter(r => !r.off).reduce((a, r) => a + (r.tx ? (r.group > 1 ? 0 : r.tx.amount - (r.back || 0) + (r.moreSum || 0)) : r.exp.amount), 0);
     return `<div class="card"><h2>${esc(g)} <span class="num" style="color:var(--text)">${W(sum)}</span></h2>${groups[g].map(rowHtml).join('')}</div>`;
   }).join('');
   if (st.unmatched.length) html += `<div class="card"><h2>목록에 없는 고정지출 <span class="num" style="color:var(--text)">${W(st.unmatched.reduce((a, t) => a + t.amount, 0))}</span></h2>${st.unmatched.map(txRow).join('')}</div>`;
