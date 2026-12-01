@@ -73,10 +73,14 @@ export function parseSms(text, now, opts = {}) {
   if (!merchant) {
     // 한 줄 형식 (새마을금고 등): "<새마을금고>900330**8 박규원 입금1 잔액557,692원 11/11 19:25"
     //  → "입금/출금" 바로 앞 단어가 상대방
-    const before = lines[amtIdx].split(/(입금|출금|결제|승인|사용|취소)/)[0]
-      .replace(/<[^>]*>|\[[^\]]*\]/g, ' ')            // <은행> [은행] 표시
+    const head = lines[amtIdx].split(/(입금|출금|결제|승인|사용|취소)/)[0].replace(/<[^>]*>/g, ' ');   // <은행> 표시
+    const before = head.replace(/\[[^\]]*\]/g, ' ')   // [SMS알림] 같은 표시
       .split(/\s+/).filter(w => w && !/^[\d*\-]+$/.test(w) && !/\d{2}\/\d{2}|\d{1,2}:\d{2}/.test(w));   // 계좌번호·날짜·시간
-    merchant = before.length ? before[before.length - 1] : lines[amtIdx].replace(AMOUNT_LINE, '').trim();
+    // 상대방 자리에 이름 대신 계좌번호(자동이체·대출 상환)만 찍힌 경우: 그 번호를 그대로 씀. 내 계좌(가려진 번호 **)는 제외
+    const acct = head.split(/\s+/).filter(w => /^\d[\d\-]{7,}$/.test(w)).pop();
+    const bankName = (/<([^>]+)>/.exec(lines[amtIdx]) || [])[1] || '';
+    const kindWord = (lines[amtIdx].match(/(입금|출금|결제|승인|사용|취소)/) || [])[1] || '';
+    merchant = before.length ? before[before.length - 1] : acct || `${bankName || '은행'} ${kindWord}`.trim();
   }
   merchant = (merchant || '').replace(/\s+/g, ' ').trim() || '알 수 없음';
 
