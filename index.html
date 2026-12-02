@@ -534,6 +534,17 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 .stk-ask{display:flex;align-items:center;gap:10px}
 .stk-ask .input{font-size:22px;font-weight:700;text-align:right}
 .stk-ask span{font-size:17px;color:var(--sub)}
+
+/* 캡처: 읽고 바로 저장 → 완료 카드 */
+#sh-scan #sc-list,#sh-scan #sc-sum,#sh-scan #sc-warn,#sh-scan #sc-save{display:none}
+#sh-scan.done #sc-foot,#sh-scan.done .sheet-actions{display:none}
+.sc-done{text-align:center;padding:18px 4px 8px}
+.sc-done-ic{width:64px;height:64px;border-radius:50%;background:var(--accent);color:#fff;font-size:32px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;animation:spIn .45s cubic-bezier(.2,.8,.2,1.3) both}
+.sc-done > b{display:block;font-size:22px;font-weight:700;letter-spacing:-.03em}
+.sc-done > span{display:block;font-size:15px;color:var(--sub);margin-top:8px;line-height:1.5}
+.sc-done-q{color:var(--text)!important}
+.sc-done-q b{color:var(--accent)}
+.sc-done-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:24px}
 </style>
 </head>
 <body>
@@ -896,11 +907,12 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
   <div id="sc-thumbs" class="sc-thumbs hidden"></div>
   <div id="sc-prog" class="sc-prog hidden"><div class="sc-prog-h"><span class="typing"><i></i><i></i><i></i></span><b id="sc-prog-t">사진을 읽고 있어요</b></div><div class="sc-bar"><i id="sc-bar"></i></div><div class="sc-prog-s" id="sc-prog-s">한 장에 10~30초 걸려요. 이 화면을 닫지 말아 주세요.</div></div>
   <div id="sc-err"></div>
+  <div id="sc-done" class="sc-done hidden"></div>
   <div class="sub" id="sc-status" style="font-size:13px;margin-bottom:8px"></div>
   <div id="sc-warn"></div>
   <div id="sc-list"></div>
   <div class="scan-sum" id="sc-sum"></div>
-  <div class="sub" style="font-size:11px;margin-bottom:12px">캡처는 내용을 읽는 데만 쓰고(Claude AI) 저장하지 않아요. 저장하기 전에 꼭 확인해 주세요.</div>
+  <div class="sub" id="sc-foot" style="font-size:11px;margin-bottom:12px">읽은 내역은 바로 저장하고, 애매한 건 확인 탭에 모아 둬요. 캡처 이미지는 내용을 읽는 데만 쓰고(Claude AI) 저장하지 않아요.</div>
   <div class="sheet-actions">
     <button class="btn ghost" data-close>닫기</button>
     <button class="btn primary" id="sc-save" disabled>저장</button>
@@ -1464,6 +1476,34 @@ function learnedCategory(name) {   // 이전에 같은 이름을 어떤 카테�
   const hit = S.tx.filter(x => x.type === '지출' && x.category && x.category !== '기타' && (memoName(x) === name || memoName(x).endsWith(`(${name})`))).sort((a, b) => b.date.localeCompare(a.date))[0];
   return hit ? hit.category : '';
 }
+function dateQueue() { return readOnly() ? [] : S.tx.filter(t => t.subcategory === '날짜 확인' && !S.rvSkip.has('d' + t.id)); }
+function dateCard(t, done, total) {
+  return `
+    <div class="rv-progress"><i style="width:${total ? done / total * 100 : 0}%"></i></div>
+    <div class="rv-card">
+      <div class="rv-tag">📅 날짜 확인</div>
+      <div class="rv-when">${esc(t.payment || '')}${memoTime(t) ? ' · ' + memoTime(t) : ''}</div>
+      <div class="rv-amt num ${t.type === '수입' ? 'up' : ''}">${t.type === '수입' ? '+' : '-'}${W(t.amount)}</div>
+      <div class="rv-orig">${esc(memoName(t) || t.category)}</div>
+      <div class="rf-q">언제 쓴 건가요?</div>
+      <input class="input" type="date" id="dq-date" value="${esc(t.date)}">
+      <div class="rf-note">캡처 맨 위에 있어서 날짜가 안 보였어요. 추정한 날짜를 넣어 뒀어요</div>
+      <div class="rf-actions">
+        <button class="btn ghost" data-dq-later="${t.id}">나중에</button>
+        <button class="btn primary" data-dq-save="${t.id}">이 날짜가 맞아요</button>
+      </div>
+    </div>`;
+}
+document.addEventListener('click', async e => {
+  const later = e.target.closest('[data-dq-later]'), save = e.target.closest('[data-dq-save]');
+  if (later) { S.rvSkip.add('d' + later.dataset.dqLater); render(); return; }
+  if (!save) return;
+  const t = S.tx.find(x => x.id === +save.dataset.dqSave); if (!t) return;
+  const date = $('#dq-date').value; if (!date) return toast('날짜를 골라 주세요');
+  save.disabled = true;
+  try { await api('transactions', { method: 'PATCH', body: { id: t.id, date, subcategory: null } }); t.date = date; t.subcategory = null; S.rvDoneCount = (S.rvDoneCount || 0) + 1; toast('날짜를 저장했어요'); render(); }
+  catch (err) { toast(err.message); save.disabled = false; }
+});
 function stockQueue() {
   if (readOnly()) return [];
   return (S.assets || []).filter(a => /주식/.test(a.type) && /수량 모름/.test(a.memo || '') && !S.rvSkip.has('a' + a.id));
@@ -1478,7 +1518,8 @@ function stockCard(a, done, total) {
       <div class="rv-amt num">${W(Number(a.amount) || 0)}</div>
       <div class="rv-orig">${esc(a.name)}</div>
       <div class="rf-q">몇 주 가지고 있나요?</div>
-      <div class="stk-ask"><input class="input num" id="sq-qty" inputmode="decimal" placeholder="예: 12"><span>주</span></div>
+      <div class="stk-ask"><input class="input num" id="sq-qty" inputmode="decimal" placeholder="예: 12" value="${(String(a.memo || '').match(/수량 모름\(약 ([\d.]+)\)/) || [])[1] || ''}"><span>주</span></div>
+      ${/수량 모름\(약/.test(a.memo || '') ? '<div class="rf-note" style="margin-top:8px">평가금액으로 계산한 값이에요. 맞으면 그대로 저장하세요</div>' : ''}
       ${code ? '' : '<input class="input" id="sq-code" placeholder="종목코드 (예: 005930, NVDA)" autocapitalize="characters" style="margin-top:8px">'}
       <div class="rf-note">수량을 넣으면 매일 시세로 금액이 자동으로 바뀌어요</div>
       <div class="rf-actions">
@@ -1496,7 +1537,7 @@ document.addEventListener('click', async e => {
   if (!(qty > 0)) return toast('수량을 넣어 주세요');
   const code = stockTicker(a) || ($('#sq-code') ? $('#sq-code').value.trim().toUpperCase() : '');
   if (!code) return toast('종목코드도 넣어 주세요');
-  const memo = String(a.memo || '').replace(/수량 모름(\s*·\s*\S+)?/, `${qty}주 · ${code}`);
+  const memo = String(a.memo || '').replace(/수량 모름(\(약 [\d.]+\))?(\s*·\s*\S+)?/, `${qty}주 · ${code}`);
   save.disabled = true;
   try {
     await api('assets', { method: 'PATCH', body: { id: a.id, memo, type: /^[A-Z]/.test(code) ? '해외주식' : '국내주식' } });
@@ -1506,7 +1547,7 @@ document.addEventListener('click', async e => {
   } catch (err) { toast(err.message); save.disabled = false; }
 });
 function renderReview() {
-  const refunds = refundCandidates(), sq = stockQueue(), notes = refunds.length + sq.length;
+  const refunds = refundCandidates(), sq = stockQueue(), dq = dateQueue(), notes = refunds.length + sq.length + dq.length;
   if (readOnly()) {
     const all = reviewAll();
     $('#rv-count').textContent = all.length ? `${all.length}건` : '';
@@ -1516,7 +1557,7 @@ function renderReview() {
   const all = reviewAll(), queue = all.filter(t => !S.rvSkip.has(t.id));
   $('#rv-count').textContent = all.length + notes ? `${all.length + notes}건 남음` : '';
   const body = $('#rv-body');
-  if (notes) { const done = S.rvDoneCount || 0, total = done + all.length + notes; body.innerHTML = refunds.length ? refundCard(refunds[0], done, total) : stockCard(sq[0], done, total); return; }
+  if (notes) { const done = S.rvDoneCount || 0, total = done + all.length + notes; body.innerHTML = dq.length ? dateCard(dq[0], done, total) : refunds.length ? refundCard(refunds[0], done, total) : stockCard(sq[0], done, total); return; }
   if (!all.length) {
     body.innerHTML = `<div class="rv-done"><div class="big">🎉</div><b style="font-size:18px">모두 정리했어요</b><p>새로 들어온 내역 중 애매한 게 생기면 여기에 모아 둘게요.${S.rvDoneCount ? `<br>이번에 ${S.rvDoneCount}건 정리했어요.` : ''}</p></div>`;
     return;
@@ -1998,7 +2039,7 @@ function render() {
   if (S.tab === 'review') renderReview();
   if (S.tab === 'assets') { renderAssets(); refreshPrices(false); }
   if (S.tab === 'home') renderAssetsCard();
-  const n = reviewAll().length + refundCandidates().length + stockQueue().length, badge = $('#rv-badge');
+  const n = reviewTotal(), badge = $('#rv-badge');
   badge.textContent = n > 99 ? '99+' : n;
   badge.classList.toggle('hidden', !n);
 }
@@ -2580,7 +2621,7 @@ function chatImages(files) {
   if (!files.length) return;
   if (CH.proposal) { CH.msgs.push({ role: 'assistant', content: '(제안은 적용하지 않았어요)' }); CH.proposal = null; }
   CH.msgs.push({ role: 'user', content: `📷 사진 ${files.length}장` });
-  CH.msgs.push({ role: 'assistant', content: '사진에서 내역을 읽을게요. 읽은 목록을 확인하고 저장을 눌러 주세요.' });
+  CH.msgs.push({ role: 'assistant', content: '사진에서 내역을 읽고 바로 저장할게요. 애매한 건 확인 탭에 모아 둘게요.' });
   renderChat();
   openScan('tx'); runScan(files);
 }
@@ -2719,7 +2760,7 @@ function openScan(kind, mode = 'save') {
   $('#sc-title').textContent = kind === 'assets' ? '캡처로 자산 맞추기' : '캡처로 내역 넣기';
   $('#sc-drop-s').textContent = kind === 'assets' ? '토스 "내 계좌"나 은행 앱의 계좌 목록 화면을 골라 주세요.' : '은행·카드 앱의 거래내역 화면을 여러 장 골라도 돼요. 길게 캡처한 화면도 괜찮아요.';
   $('#sc-file').value = ''; $('#sc-status').textContent = ''; $('#sc-warn').innerHTML = ''; $('#sc-list').innerHTML = ''; $('#sc-sum').textContent = '';
-  $('#sc-save').disabled = true; $('#sc-thumbs').innerHTML = ''; $('#sc-thumbs').classList.add('hidden'); scanProgress(false); scanError('');
+  $('#sc-save').disabled = true; $('#sc-done').classList.add('hidden'); $('#sh-scan').classList.remove('done'); $('#sc-thumbs').innerHTML = ''; $('#sc-thumbs').classList.add('hidden'); scanProgress(false); scanError('');
   closeSheets(); openSheet('#sh-scan');
 }
 function scanProgress(on, title, sub, pct) {
@@ -2764,14 +2805,16 @@ async function runScan(files) {
   SC.busy = false; scanProgress(false);
   $('#sc-save').textContent = SC.mode === 'setup' ? '다음 단계에 반영' : '저장';
   if (fail) scanError(`${slices.length}조각 중 ${fail}조각을 못 읽었어요: ${lastErr}`, files);
-  $('#sc-status').textContent = SC.rows.length ? `${SC.rows.length}건을 찾았어요. 확인하고 저장을 눌러 주세요.` : (fail ? '' : '이 사진에서는 거래내역을 찾지 못했어요. 거래내역 화면이 맞는지 확인해 주세요.');
   renderScan();
+  if (SC.rows.length) { scanProgress(true, '저장하고 있어요', '거의 다 됐어요', 100); await saveScan(); scanProgress(false); $('#sc-drop').classList.add('hidden'); $('#sc-paste').classList.add('hidden'); }
+  else $('#sc-status').textContent = fail ? '' : '이 사진에서는 거래내역을 찾지 못했어요. 거래내역 화면이 맞는지 확인해 주세요.';
 }
 document.addEventListener('click', e => { if (e.target.closest('#sc-retry') && SC.retry) { const f = SC.retry; scanError(''); runScan(f); } });
 function txRowFromScan(t) {
   const memo = t.time ? `${t.merchant} · ${t.time}` : t.merchant;
   // 이미 있는 내역: 같은 날짜·금액·종류에 이름이 비슷하거나 시간이 같으면 중복
-  const dup = S.tx.some(x => x.date === t.date && Number(x.amount) === t.amount && x.type === t.type
+  const near = x => x.date === t.date || (t.guessed && Math.abs(parseD(x.date) - parseD(t.date)) <= 3 * 864e5);   // 날짜를 추정한 줄은 앞뒤 사흘까지 같은 거래로 봄
+  const dup = S.tx.some(x => near(x) && Number(x.amount) === t.amount && x.type === t.type
     && (memoTime(x) && t.time ? memoTime(x) === t.time : (memoName(x).includes(t.merchant) || t.merchant.includes(memoName(x)) || normName(memoName(x)).includes(normName(t.merchant)))));
   const note = dup ? '이미 있음' : t.self ? '내 계좌 이체' : t.cardBill ? '카드값' : t.cancel ? '취소' : '';
   return { ...t, memo, dup, note, on: !note && !t.guessed };
@@ -2873,8 +2916,10 @@ function renderScan() {
   $('#sc-save').disabled = SC.busy || !rows.some(r => r.on);
 }
 async function saveScan() {
-  const on = SC.rows.filter(r => r.on);
-  if (!on.length) return;
+  // 날짜만 애매한 거래(다른 이유로 빠진 것 제외)도 저장하고 확인 탭에서 날짜를 묻기
+  if (SC.kind !== 'assets' && SC.mode !== 'setup') SC.rows.forEach(r => { if (r.guessed && !r.note && !r.on) { r.on = true; r.dateCheck = true; } });
+  const on = SC.rows.filter(r => r.on), skipped = SC.rows.length - on.length;
+  if (!on.length) { scanDone(0, skipped); return; }
   if (SC.mode === 'setup') {   // 처음 설정 중: 저장하지 않고 다음 단계에 반영
     const d = setupDraft();
     if (SC.kind === 'assets') on.forEach(r => { if (!d.scanAssets.some(x => x.name === r.name && x.amount === r.amount)) d.scanAssets.push(r); });
@@ -2886,20 +2931,35 @@ async function saveScan() {
   try {
     if (SC.kind === 'assets') {
       const stamp = `[직접 ${fmtMD(today())}]`;
-      for (const r of on.filter(r => r.match)) await api('assets', { method: 'PATCH', body: { id: r.match.id, amount: r.amount, memo: r.stock ? `${r.qty > 0 ? `${r.qty}주` : '수량 모름'}${r.ticker ? ' · ' + r.ticker : ''} ${stamp}` : (String(r.match.memo || '').replace(STAMP_RE, '') + ' ' + stamp).trim() } });
-      const stockMemo = r => `${r.qty > 0 ? `${r.qty}주` : '수량 모름'}${r.ticker ? ' · ' + r.ticker : ''} ${stamp}`;
+      // 확정된 수량만 그대로, 애매하면 '수량 모름(약 n)' 으로 저장 → 확인 탭에서 물어봄
+      const stockMemo = r => { const sure = r.qty > 0 && !r.codeWarn && r.state !== 'check' && r.state !== 'unknown'; const t = r.codeWarn ? '' : r.ticker;
+        return `${sure ? `${r.qty}주` : `수량 모름${r.qty > 0 ? `(약 ${r.qty})` : ''}`}${t ? ' · ' + t : ''} ${stamp}`; };
+      for (const r of on.filter(r => r.match)) await api('assets', { method: 'PATCH', body: { id: r.match.id, amount: r.amount, memo: r.stock ? stockMemo(r) : (String(r.match.memo || '').replace(STAMP_RE, '') + ' ' + stamp).trim() } });
       const add = on.filter(r => !r.match).map(r => ({ name: r.name, type: r.type, amount: r.amount, status: '운용중', monthly: 0, rate: 0, start_date: null, maturity: null, memo: r.stock ? stockMemo(r) : `${r.kind === '모임통장' || r.excluded ? '모임통장 · 합계 제외 ' : ''}${stamp}` }));
       if (add.length) await api('assets', { method: 'POST', body: add });
     } else {
-      const body = on.map(r => ({ date: r.date, type: r.type, category: r.category, payment: r.payment, amount: r.amount, is_fixed: !!r.fixedName,
+      const body = on.map(r => ({ date: r.date, type: r.type, category: r.category, payment: r.payment, amount: r.amount, is_fixed: !!r.fixedName, ...(r.dateCheck ? { subcategory: '날짜 확인' } : {}),
         memo: r.fixedName && !normName(r.merchant).includes(normName(r.fixedName)) ? `${r.fixedName} (${r.merchant})${r.time ? ' · ' + r.time : ''}` : r.memo }));
       for (let k = 0; k < body.length; k += 50) await api('transactions', { method: 'POST', body: body.slice(k, k + 50) });
     }
-    closeSheets(); toast(`${on.length}${SC.kind === 'assets' ? '개 자산' : '건'} 저장했어요`);
     await loadAll(); render();
     if (SC.kind === 'assets' && on.some(r => r.stock && r.qty > 0)) { try { localStorage.removeItem(PRICE_KEY); } catch (e) {} refreshPrices(false); }
-  } catch (e) { toast('저장 실패: ' + e.message); btn.disabled = false; }
+    scanDone(on.length, skipped);
+  } catch (e) { scanError('저장하지 못했어요: ' + e.message); btn.disabled = false; }
 }
+function reviewTotal() { return reviewAll().length + refundCandidates().length + stockQueue().length + dateQueue().length; }
+function scanDone(saved, skipped) {
+  const n = reviewTotal(), unit = SC.kind === 'assets' ? '개' : '건';
+  $('#sc-status').textContent = ''; $('#sc-thumbs').classList.add('hidden');
+  $('#sc-done').innerHTML = `<div class="sc-done-ic">${saved ? '✓' : 'i'}</div>
+    <b>${saved ? '완료했어요!' : '새로 넣을 게 없어요'}</b>
+    <span>${saved ? `${saved}${unit} 저장했어요` : ''}${skipped ? `${saved ? ' · ' : ''}${skipped}${unit}${unit === '개' ? '는' : '은'} 이미 있거나 넣지 않아도 돼서 뺐어요` : ''}</span>
+    ${n ? `<span class="sc-done-q">확인이 필요한 게 <b>${n}건</b> 있어요</span>` : ''}
+    <div class="sc-done-btns">${n ? '<button class="btn ghost" data-close>닫기</button><button class="btn primary" id="sc-go-review">확인하러 가기</button>' : '<button class="btn primary" data-close style="grid-column:1/-1">닫기</button>'}</div>`;
+  $('#sc-done').classList.remove('hidden');
+  $('#sh-scan').classList.add('done');
+}
+document.addEventListener('click', e => { if (e.target.closest('#sc-go-review')) { closeSheets(); go('review'); } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-scan]'); if (b) openScan(b.dataset.scan); });
 $('#sc-file').addEventListener('change', e => runScan([...e.target.files]));
 $('#sc-list').addEventListener('change', e => {
