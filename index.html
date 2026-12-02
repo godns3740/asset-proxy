@@ -507,6 +507,19 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 .attach-row i{font-style:normal;font-size:24px;width:44px;height:44px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .attach-row b{display:block;font-size:16px;font-weight:600}
 .attach-row em{display:block;font-style:normal;font-size:13px;color:var(--sub);margin-top:2px}
+
+/* 캡처 읽기 진행 */
+.sc-thumbs{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;scrollbar-width:none}
+.sc-thumbs img{width:56px;height:80px;object-fit:cover;object-position:top;border-radius:10px;flex-shrink:0;background:var(--surface2)}
+.sc-thumbs span{width:56px;height:80px;border-radius:10px;background:var(--surface2);display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:13px;flex-shrink:0}
+.sc-prog{background:var(--surface2);border-radius:18px;padding:18px;margin-bottom:12px}
+.sc-prog-h{display:flex;align-items:center;gap:10px}
+.sc-prog-h b{font-size:16px;font-weight:700}
+.sc-bar{height:6px;border-radius:3px;background:var(--surface3);margin:14px 0 10px;overflow:hidden}
+.sc-bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:3px;transition:width .6s ease}
+.sc-prog-s{font-size:13px;color:var(--sub)}
+.sc-err{background:rgba(240,68,82,.12);color:#ff8a94;border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.sc-err .btn{flex-shrink:0}
 </style>
 </head>
 <body>
@@ -866,6 +879,9 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
   <h3 id="sc-title">캡처로 내역 넣기</h3>
   <label class="scan-drop" id="sc-drop"><input type="file" id="sc-file" accept="image/*" multiple hidden><b id="sc-drop-t">캡처 고르기</b><span id="sc-drop-s">은행·카드 앱의 거래내역 화면을 여러 장 골라도 돼요. 길게 캡처한 화면도 괜찮아요.</span></label>
   <button class="btn ghost paste-btn" id="sc-paste">📋 복사한 캡처 붙여넣기</button>
+  <div id="sc-thumbs" class="sc-thumbs hidden"></div>
+  <div id="sc-prog" class="sc-prog hidden"><div class="sc-prog-h"><span class="typing"><i></i><i></i><i></i></span><b id="sc-prog-t">사진을 읽고 있어요</b></div><div class="sc-bar"><i id="sc-bar"></i></div><div class="sc-prog-s" id="sc-prog-s">한 장에 10~30초 걸려요. 이 화면을 닫지 말아 주세요.</div></div>
+  <div id="sc-err"></div>
   <div class="sub" id="sc-status" style="font-size:13px;margin-bottom:8px"></div>
   <div id="sc-warn"></div>
   <div id="sc-list"></div>
@@ -2552,18 +2568,26 @@ $('#ch-log').addEventListener('change', e => { const c = e.target.closest('[data
 // 긴 캡처는 세로로 잘라서(조금씩 겹치게) 한 조각씩 서버로 보내 읽고, 확인 목록을 보여 준 뒤 저장
 const SC = { kind: 'tx', mode: 'save', rows: [], busy: false };
 const scKey = r => [r.date, r.time, r.type, r.amount, r.merchant.replace(/\s/g, '')].join('|');
+async function decodeImage(file) {
+  try { return await createImageBitmap(file); } catch (e) {}
+  const url = URL.createObjectURL(file);   // iOS 일부 버전: createImageBitmap 이 안 되면 <img> 로
+  try {
+    const img = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error('사진을 열 수 없어요')); im.src = url; });
+    return { width: img.naturalWidth, height: img.naturalHeight, img };
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
 async function imageSlices(file) {
-  const bmp = await createImageBitmap(file);
-  const W = Math.min(bmp.width, 1000), scale = W / bmp.width, H = Math.round(bmp.height * scale);
+  const dec = await decodeImage(file), bmp = dec.img || dec;
+  const W = Math.min(dec.width, 1000), scale = W / dec.width, H = Math.round(dec.height * scale);
   const SLICE = 1500, OVER = 160, out = [];
   for (let y = 0; y < H; y += SLICE - OVER) {
     const h = Math.min(SLICE, H - y);
     const c = document.createElement('canvas'); c.width = W; c.height = h;
-    c.getContext('2d').drawImage(bmp, 0, y / scale, bmp.width, h / scale, 0, 0, W, h);
+    c.getContext('2d').drawImage(bmp, 0, y / scale, dec.width, h / scale, 0, 0, W, h);
     out.push(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
     if (y + h >= H) break;
   }
-  if (bmp.close) bmp.close();
+  if (!dec.img && bmp.close) bmp.close();
   return out;
 }
 const stMin = () => (S.profile && S.profile.setup_done ? 0 : -1);
@@ -2639,18 +2663,33 @@ function openScan(kind, mode = 'save') {
   $('#sc-title').textContent = kind === 'assets' ? '캡처로 자산 맞추기' : '캡처로 내역 넣기';
   $('#sc-drop-s').textContent = kind === 'assets' ? '토스 "내 계좌"나 은행 앱의 계좌 목록 화면을 골라 주세요.' : '은행·카드 앱의 거래내역 화면을 여러 장 골라도 돼요. 길게 캡처한 화면도 괜찮아요.';
   $('#sc-file').value = ''; $('#sc-status').textContent = ''; $('#sc-warn').innerHTML = ''; $('#sc-list').innerHTML = ''; $('#sc-sum').textContent = '';
-  $('#sc-save').disabled = true;
+  $('#sc-save').disabled = true; $('#sc-thumbs').innerHTML = ''; $('#sc-thumbs').classList.add('hidden'); scanProgress(false); scanError('');
   closeSheets(); openSheet('#sh-scan');
+}
+function scanProgress(on, title, sub, pct) {
+  $('#sc-prog').classList.toggle('hidden', !on);
+  $('#sc-drop').classList.toggle('hidden', on); $('#sc-paste').classList.toggle('hidden', on);
+  if (title) $('#sc-prog-t').textContent = title;
+  if (sub) $('#sc-prog-s').textContent = sub;
+  if (pct != null) $('#sc-bar').style.width = pct + '%';
+}
+function scanError(msg, files) {
+  $('#sc-err').innerHTML = msg ? `<div class="sc-err">⚠️ ${esc(msg)}${files ? '<button class="btn ghost small" id="sc-retry">다시 읽기</button>' : ''}</div>` : '';
+  SC.retry = files || null;
 }
 async function runScan(files) {
   if (SC.busy || !files.length) return;
-  SC.busy = true; $('#sc-save').disabled = true;
+  SC.busy = true; $('#sc-save').disabled = true; $('#sc-save').textContent = '읽는 중…'; scanError('');
+  // 고른 사진 미리보기
+  $('#sc-thumbs').innerHTML = files.slice(0, 8).map(f => `<img src="${URL.createObjectURL(f)}" alt="">`).join('') + (files.length > 8 ? `<span>+${files.length - 8}</span>` : '');
+  $('#sc-thumbs').classList.remove('hidden'); $('#sc-status').textContent = '';
+  scanProgress(true, `사진 ${files.length}장을 준비하고 있어요`, '한 장에 10~30초 걸려요. 이 화면을 닫지 말아 주세요.', 3);
   const slices = [];   // [base64, 새 파일의 첫 조각인지]
   try { for (const f of files) (await imageSlices(f)).forEach((b, k) => slices.push([b, k === 0])); }
-  catch (e) { SC.busy = false; return toast('이미지를 열 수 없어요: ' + e.message); }
-  let hint = '', fail = 0;
+  catch (e) { SC.busy = false; scanProgress(false); $('#sc-save').textContent = SC.mode === 'setup' ? '다음 단계에 반영' : '저장'; scanError('사진을 열 수 없어요. 스크린샷(PNG·JPG)으로 다시 골라 주세요. (' + e.message + ')'); return; }
+  let hint = '', fail = 0, lastErr = '';
   for (let i = 0; i < slices.length; i++) {
-    $('#sc-status').textContent = `읽는 중… ${i + 1}/${slices.length} 조각 (조각마다 10~30초 걸려요)`;
+    scanProgress(true, slices.length > 1 ? `읽는 중 ${i + 1} / ${slices.length}` : '사진을 읽고 있어요', `${SC.rows.length ? `지금까지 ${SC.rows.length}건 찾았어요 · ` : ''}한 조각에 10~30초 걸려요. 이 화면을 닫지 말아 주세요.`, Math.round((i + 0.3) / slices.length * 100));
     try {
       if (slices[i][1]) hint = '';   // 다른 캡처로 넘어가면 앞 날짜를 이어 쓰지 않음
       const r = await api('scan', { method: 'POST', body: { kind: SC.kind, image: slices[i][0], mediaType: 'image/jpeg', hint, cats: SC.mode === 'setup' ? ST_CATS : undefined } });
@@ -2659,13 +2698,16 @@ async function runScan(files) {
         r.items.forEach(t => { if (!SC.rows.some(x => scKey(x) === scKey(t))) SC.rows.push({ ...txRowFromScan(t), source: r.source || '' }); });   // 겹친 부분 중복 제거
         if (r.items.length) hint = r.items[r.items.length - 1].date;
       }
-    } catch (e) { fail++; toast(e.message); if (e.message === 'unauthorized') break; }
+    } catch (e) { fail++; lastErr = e.message === 'Failed to fetch' || /^HTTP 50/.test(e.message) ? '연결이 끊겼거나 시간이 너무 오래 걸렸어요' : e.message; if (e.message === 'unauthorized') break; }
     resolveGuessedDates(); renderScan();
   }
-  SC.busy = false;
-  $('#sc-status').textContent = `${slices.length}조각 읽기 끝${fail ? ` · ${fail}조각 실패` : ''}. 아래 목록을 확인하고 저장하세요.`;
+  SC.busy = false; scanProgress(false);
+  $('#sc-save').textContent = SC.mode === 'setup' ? '다음 단계에 반영' : '저장';
+  if (fail) scanError(`${slices.length}조각 중 ${fail}조각을 못 읽었어요: ${lastErr}`, files);
+  $('#sc-status').textContent = SC.rows.length ? `${SC.rows.length}건을 찾았어요. 확인하고 저장을 눌러 주세요.` : (fail ? '' : '이 사진에서는 거래내역을 찾지 못했어요. 거래내역 화면이 맞는지 확인해 주세요.');
   renderScan();
 }
+document.addEventListener('click', e => { if (e.target.closest('#sc-retry') && SC.retry) { const f = SC.retry; scanError(''); runScan(f); } });
 function txRowFromScan(t) {
   const memo = t.time ? `${t.merchant} · ${t.time}` : t.merchant;
   // 이미 있는 내역: 같은 날짜·금액·종류에 이름이 비슷하거나 시간이 같으면 중복
