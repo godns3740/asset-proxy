@@ -2881,10 +2881,7 @@ async function runScan(files) {
     try {
       if (slices[i][1]) hint = '';   // 다른 캡처로 넘어가면 앞 날짜를 이어 쓰지 않음
       const r = await api('scan', { method: 'POST', body: { kind: SC.kind, image: slices[i][0], mediaType: 'image/jpeg', hint, cats: SC.mode === 'setup' ? ST_CATS : undefined } });
-      if (SC.kind === 'assets') {
-        r.accounts.forEach(a => { const row = assetRow(a); if (!SC.rows.some(x => !x.stock && x.amount === row.amount && (normName(x.name).includes(normName(a.name)) || normName(a.name).includes(normName(x.raw))))) SC.rows.push(row); });
-        (r.stocks || []).forEach(st => { if (!SC.rows.some(x => x.stock && normName(x.name) === normName(st.name))) SC.rows.push(stockRow(st)); });
-      }
+      if (SC.kind === 'assets') addAssetResult(r);
       else {
         r.items.forEach(t => { if (!SC.rows.some(x => scKey(x) === scKey(t))) SC.rows.push({ ...txRowFromScan(t), source: r.source || '' }); });   // 겹친 부분 중복 제거
         if (r.items.length) hint = r.items[r.items.length - 1].date;
@@ -2892,13 +2889,26 @@ async function runScan(files) {
     } catch (e) { fail++; lastErr = e.message === 'Failed to fetch' || /^HTTP 50/.test(e.message) ? '연결이 끊겼거나 시간이 너무 오래 걸렸어요' : e.message; if (e.message === 'unauthorized') break; }
     resolveGuessedDates(); renderScan();
   }
+  // 거래내역으로 읽었는데 하나도 없으면: 계좌·주식 잔고 화면일 수 있어서 자산으로 다시 읽음
+  if (SC.kind === 'tx' && !SC.rows.length && !fail && SC.mode !== 'setup') {
+    SC.kind = 'assets'; $('#sc-title').textContent = '캡처로 자산 맞추기';
+    for (let i = 0; i < slices.length; i++) {
+      scanProgress(true, '계좌·주식 화면 같아요. 자산으로 다시 읽고 있어요', '조금만 더 기다려 주세요', Math.round((i + 0.5) / slices.length * 100));
+      try { addAssetResult(await api('scan', { method: 'POST', body: { kind: 'assets', image: slices[i][0], mediaType: 'image/jpeg' } })); }
+      catch (e) { fail++; lastErr = e.message; }
+    }
+  }
   if (SC.rows.some(r => r.stock && !r.done)) { scanProgress(true, '보유 수량을 계산하고 있어요', '평가금액과 지금 시세로 몇 주인지 계산해요', 96); await resolveStocks(); }
   SC.busy = false; scanProgress(false);
   $('#sc-save').textContent = SC.mode === 'setup' ? '다음 단계에 반영' : '저장';
   if (fail) scanError(`${slices.length}조각 중 ${fail}조각을 못 읽었어요: ${lastErr}`, files);
   renderScan();
   if (SC.rows.length) { scanProgress(true, '저장하고 있어요', '거의 다 됐어요', 100); await saveScan(); scanProgress(false); $('#sc-drop').classList.add('hidden'); $('#sc-paste').classList.add('hidden'); }
-  else $('#sc-status').textContent = fail ? '' : '이 사진에서는 거래내역을 찾지 못했어요. 거래내역 화면이 맞는지 확인해 주세요.';
+  else $('#sc-status').textContent = fail ? '' : '이 사진에서는 거래내역이나 계좌·주식을 찾지 못했어요. 은행·카드·증권 앱 화면이 맞는지 확인해 주세요.';
+}
+function addAssetResult(r) {
+  (r.accounts || []).forEach(a => { const row = assetRow(a); if (!SC.rows.some(x => !x.stock && x.amount === row.amount && (normName(x.name).includes(normName(a.name)) || normName(a.name).includes(normName(x.raw))))) SC.rows.push(row); });
+  (r.stocks || []).forEach(st => { if (!SC.rows.some(x => x.stock && normName(x.name) === normName(st.name))) SC.rows.push(stockRow(st)); });
 }
 document.addEventListener('click', e => { if (e.target.closest('#sc-retry') && SC.retry) { const f = SC.retry; scanError(''); runScan(f); } });
 function txRowFromScan(t) {
@@ -2925,7 +2935,7 @@ function stockRow(st) {
   const us = st.market === 'US' || /^[A-Z]/.test(ticker);
   const match = S.assets.find(x => /주식/.test(x.type) && ticker && stockTicker(x) === ticker) || S.assets.find(x => /주식/.test(x.type) && normName(x.name) === normName(st.name));
   return { stock: true, name: st.name, ticker, us, type: us ? '해외주식' : '국내주식', kind: '주식',
-    amount: st.value_krw || 0, valueUsd: st.value_usd || 0, qty: st.qty > 0 ? st.qty : 0, price: st.price || 0, cur: st.price_currency || '',
+    amount: st.value_krw || (st.qty > 0 && st.avg_price > 0 && (st.price_currency || 'KRW') !== 'USD' ? Math.round(st.qty * st.avg_price + (st.pnl || 0)) : 0), valueUsd: st.value_usd || 0, qty: st.qty > 0 ? st.qty : 0, price: st.price || 0, cur: st.price_currency || '',
     state: st.qty > 0 ? 'screen' : 'unknown', match, on: true, done: false };
 }
 function estimateQty(r, q, rate) {
