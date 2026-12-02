@@ -445,6 +445,18 @@ body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
 .pr-dots i{width:6px;height:6px;border-radius:3px;background:var(--surface3);transition:all .2s}
 .pr-dots i.on{width:18px;background:var(--accent)}
 .pr-code{background:var(--surface2);border-radius:18px;padding:22px;text-align:center;font-size:32px;font-weight:700;letter-spacing:.14em;user-select:all;-webkit-user-select:all}
+
+/* 토스식 모달 */
+.modal{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .18s}
+.modal.open{opacity:1;pointer-events:auto}
+.md-box{width:100%;max-width:340px;background:var(--surface);border-radius:24px;padding:26px 20px 18px;transform:scale(.94);transition:transform .2s cubic-bezier(.2,.9,.3,1.2)}
+.modal.open .md-box{transform:scale(1)}
+.md-title{font-size:19px;font-weight:700;letter-spacing:-.03em;line-height:1.4;padding:0 4px;word-break:keep-all}
+.md-body{font-size:15px;color:var(--sub);line-height:1.55;margin-top:8px;padding:0 4px;white-space:pre-line;word-break:keep-all}
+#md-input{margin-top:16px}
+.md-btns{display:flex;gap:8px;margin-top:22px}
+.md-btns .btn{flex:1;padding:14px 0}
+.md-btns .btn.danger{background:var(--red);color:#fff}
 </style>
 </head>
 <body>
@@ -776,6 +788,15 @@ body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
     <input class="input num" id="pr-input" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="예: AB12CD34" style="text-align:center;font-size:22px;letter-spacing:.12em;margin-bottom:12px">
     <button class="btn primary" id="pr-join" style="width:100%;margin-bottom:8px">연결하기</button>
     <button class="btn ghost" id="pr-back2" style="width:100%">처음으로</button>
+  </div>
+</div>
+
+<div class="modal" id="modal" role="alertdialog" aria-modal="true" aria-labelledby="md-title">
+  <div class="md-box">
+    <div class="md-title" id="md-title"></div>
+    <div class="md-body" id="md-body"></div>
+    <input class="input hidden" id="md-input" autocomplete="off">
+    <div class="md-btns"><button class="btn ghost" id="md-cancel">취소</button><button class="btn primary" id="md-ok">확인</button></div>
   </div>
 </div>
 
@@ -1857,6 +1878,29 @@ function go(tab) {
   render();
 }
 
+// ─── 토스식 확인 모달: ask({title, body, ok, cancel, danger, input}) → 확인 true / 입력값, 취소 null ───
+let mdResolve = null;
+function ask(o) {
+  if (mdResolve) mdResolve(null);
+  $('#md-title').textContent = o.title || '';
+  $('#md-body').textContent = o.body || '';
+  $('#md-body').classList.toggle('hidden', !o.body);
+  const inp = $('#md-input');
+  inp.classList.toggle('hidden', !o.input);
+  if (o.input) { inp.type = o.input.type || 'text'; inp.value = o.input.value || ''; inp.placeholder = o.input.placeholder || ''; inp.maxLength = o.input.maxlength || 200; }
+  $('#md-ok').textContent = o.ok || '확인';
+  $('#md-cancel').textContent = o.cancel || '취소';
+  $('#md-ok').classList.toggle('danger', !!o.danger);
+  $('#modal').classList.add('open');
+  setTimeout(() => (o.input ? inp : $('#md-ok')).focus(), 60);
+  return new Promise(res => { mdResolve = v => { mdResolve = null; $('#modal').classList.remove('open'); res(v); }; });
+}
+$('#md-ok').addEventListener('click', () => { if (!mdResolve) return; const inp = $('#md-input'); if (!inp.classList.contains('hidden')) { if (!inp.value.trim()) return inp.focus(); mdResolve(inp.value); } else mdResolve(true); });
+$('#md-cancel').addEventListener('click', () => mdResolve && mdResolve(null));
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && mdResolve) mdResolve(null); });
+$('#md-input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#md-ok').click(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && mdResolve) mdResolve(null); });
+
 // ─── 시트 ────────────────────────────────────────────────────
 function openSheet(id) { $('#scrim').classList.add('open'); $(id).classList.add('open'); }
 // 시트를 아래로 끌어서 닫기: 손잡이·제목에서, 또는 시트가 맨 위까지 스크롤된 상태에서 아래로 끌면 따라 내려오고, 충분히 내리면 닫힘
@@ -1951,7 +1995,7 @@ async function saveTx() {
   } catch (e) { toast('저장 실패: ' + e.message); } finally { btn.disabled = false; }
 }
 async function deleteTx() {
-  if (!S.edit.tx || !confirm('이 내역을 삭제할까요?')) return;
+  if (!S.edit.tx || !(await ask({ title: '이 내역을 삭제할까요?', body: '삭제하면 되돌릴 수 없어요.', ok: '삭제', danger: true }))) return;
   try { await api('transactions?id=' + S.edit.tx, { method: 'DELETE' }); S.tx = S.tx.filter(t => t.id !== S.edit.tx); closeSheets(); render(); toast('삭제했어요'); }
   catch (e) { toast('삭제 실패: ' + e.message); }
 }
@@ -2011,7 +2055,7 @@ async function saveFixedActual(f, amount) {
   S.tx.push({ ...(res && res[0] ? res[0] : { id: Date.now(), ...body }), amount });
 }
 async function deleteFx() {
-  if (!S.edit.fx || !confirm('이 고정지출을 삭제할까요?')) return;
+  if (!S.edit.fx || !(await ask({ title: '이 고정지출을 삭제할까요?', body: '지난 내역은 그대로 남아요.', ok: '삭제', danger: true }))) return;
   try { await api('fixed?id=' + S.edit.fx, { method: 'DELETE' }); S.fixed = S.fixed.filter(f => f.id !== S.edit.fx); closeSheets(); render(); toast('삭제했어요'); }
   catch (e) { toast('삭제 실패: ' + e.message); }
 }
@@ -2053,7 +2097,7 @@ async function deleteCat() {
   const c = S.cats.find(x => x.id === S.edit.cat);
   if (!c) return;
   const n = S.tx.filter(t => t.category === c.name).length;
-  if (!confirm(n ? `'${c.name}' 내역 ${n}건은 그대로 남아요. 삭제할까요?` : `'${c.name}'을(를) 삭제할까요?`)) return;
+  if (!(await ask({ title: `'${c.name}' 카테고리를 삭제할까요?`, body: n ? `이 카테고리로 정리한 내역 ${n}건은 그대로 남아요.` : '', ok: '삭제', danger: true }))) return;
   try { await api('categories?id=' + c.id, { method: 'DELETE' }); S.cats = S.cats.filter(x => x.id !== c.id); closeSheets(); render(); toast('삭제했어요'); }
   catch (e) { toast('삭제 실패: ' + e.message); }
 }
@@ -2113,7 +2157,7 @@ $('#auth-form').addEventListener('submit', async e => {
   finally { btn.disabled = false; }
 });
 $('#logout').addEventListener('click', async () => {
-  if (!confirm('이 기기에서 로그아웃할까요?')) return;
+  if (!(await ask({ title: '로그아웃할까요?', body: '이 기기에서만 로그아웃돼요.', ok: '로그아웃' }))) return;
   try { await api('account?action=logout', { method: 'POST', body: {} }); } catch (e) {}
   setToken(''); showLock(false);
 });
@@ -2172,13 +2216,13 @@ $('#pr-join').addEventListener('click', async () => {
 });
 async function leavePair() {
   const names = S.profiles.filter(p => p.owner !== S.me).map(p => p.display_name || p.owner).join(', ');
-  if (!confirm(`${names}님과 연결을 끊을까요? 서로의 내역이 더 이상 보이지 않아요. 내 데이터는 그대로예요.`)) return;
+  if (!(await ask({ title: `${names}님과 연결을 끊을까요?`, body: '서로의 내역이 더 이상 보이지 않아요.\n각자의 데이터는 그대로 남아요.', ok: '연결 끊기', danger: true }))) return;
   try { await api('account?action=leave', { method: 'POST', body: {} }); toast('연결을 끊었어요'); await loadAll(); setView(S.me); render(); renderAccount(); }
   catch (e) { toast(e.message); }
 }
 $('#pf-edit').addEventListener('click', async () => {
   const cur = (S.profiles.find(p => p.owner === S.me) || {}).display_name || S.me;
-  const name = (prompt('앱에서 보일 내 이름', cur) || '').trim();
+  const name = ((await ask({ title: '이름 바꾸기', body: '앱과 짝꿍 화면에 보일 이름이에요.', ok: '바꾸기', input: { value: cur, placeholder: '이름', maxlength: 20 } })) || '').trim();
   if (!name || name === cur) return;
   try {
     await api('profiles', { method: 'PATCH', body: { display_name: name.slice(0, 20) } });
@@ -2196,20 +2240,19 @@ async function renderAccount() {
   $('#ac-delete').classList.toggle('hidden', !!a.legacy || !a.email);
 }
 $('#ac-delete').addEventListener('click', async () => {
-  if (!confirm('정말 탈퇴할까요? 내역·고정지출·자산·설정이 모두 지워지고 되돌릴 수 없어요.')) return;
-  const password = prompt('확인을 위해 비밀번호를 입력해 주세요') || ''; if (!password) return;
+  const password = (await ask({ title: '정말 탈퇴할까요?', body: '내역·고정지출·자산·설정이 모두 지워지고 되돌릴 수 없어요.\n확인을 위해 비밀번호를 입력해 주세요.', ok: '탈퇴하기', danger: true, input: { type: 'password', placeholder: '비밀번호' } })) || ''; if (!password) return;
   try { await api('account?action=delete', { method: 'POST', body: { password } }); setToken(''); toast('탈퇴했어요. 그동안 고마웠어요'); showLock(false); }
   catch (e) { toast(e.message); }
 });
 $('#ac-link').addEventListener('click', async () => {
-  const email = (prompt('로그인에 쓸 이메일') || '').trim(); if (!email) return;
-  const password = prompt('새 비밀번호 (8자 이상)') || ''; if (!password) return;
+  const email = ((await ask({ title: '이메일 로그인 만들기', body: '로그인에 쓸 이메일을 입력해 주세요.', ok: '다음', input: { type: 'email', placeholder: 'name@example.com' } })) || '').trim(); if (!email) return;
+  const password = (await ask({ title: '비밀번호 정하기', body: '8자 이상으로 정해 주세요.', ok: '만들기', input: { type: 'password', placeholder: '새 비밀번호' } })) || ''; if (!password) return;
   try { await api('account?action=link', { method: 'POST', body: { email, password } }); toast('이제 이메일로도 로그인할 수 있어요'); renderAccount(); }
   catch (e) { toast(e.message); }
 });
 async function makeSmsKey() { return (await api('account?action=sms-token', { method: 'POST', body: {} })).token; }
 $('#ac-sms').addEventListener('click', async () => {
-  if (!confirm('단축어 키를 새로 만들까요? 예전 키는 바로 쓸 수 없게 돼요.')) return;
+  if (!(await ask({ title: '단축어 키를 새로 만들까요?', body: '예전 키는 바로 쓸 수 없게 돼요.\n단축어의 헤더 값도 새 키로 바꿔야 해요.', ok: '새로 만들기' }))) return;
   try { const k = await makeSmsKey(); $('#ac-sms-key').innerHTML = copyRow(k); $('#ac-sms-box').classList.remove('hidden'); }
   catch (e) { toast(e.message); }
 });
