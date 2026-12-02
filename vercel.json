@@ -1,12 +1,41 @@
 {
   "crons": [
-    { "path": "/api/report?cron=1", "schedule": "0 23 * * *" }
+    {
+      "path": "/api/report?cron=1",
+      "schedule": "0 23 * * *"
+    }
   ],
   "functions": {
-    "api/report.js": { "includeFiles": "fonts/**", "maxDuration": 30 }
+    "api/report.js": {
+      "includeFiles": "fonts/**",
+      "maxDuration": 30
+    },
+    "api/scan.js": {
+      "maxDuration": 60
+    }
   },
   "headers": [
-    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }, { "key": "Service-Worker-Allowed", "value": "/" }] },
-    { "source": "/manifest.webmanifest", "headers": [{ "key": "Content-Type", "value": "application/manifest+json" }] }
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        }
+      ]
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json"
+        }
+      ]
+    }
   ]
 }
