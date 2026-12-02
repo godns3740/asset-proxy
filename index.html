@@ -470,8 +470,9 @@ body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
 .typing i:nth-child(2){animation-delay:.15s}
 .typing i:nth-child(3){animation-delay:.3s}
 @keyframes dot{0%,60%,100%{transform:translateY(0);opacity:.35}30%{transform:translateY(-5px);opacity:1}}
-#ch-notes .note{max-width:100%;margin-bottom:12px;white-space:normal;animation:msgUp .32s cubic-bezier(.2,.8,.2,1) both}
-.note b{font-weight:700}
+.rv-note{background:var(--surface);border-radius:var(--radius);padding:20px;margin-bottom:14px;font-size:15px;line-height:1.55}
+.rv-note-h{font-size:13px;font-weight:600;color:var(--accent);margin-bottom:8px}
+.rv-note b{font-weight:700}
 .note-sub{display:block;font-size:13px;color:var(--sub);margin-top:6px}
 .note-btns{display:flex;gap:8px;margin-top:12px}
 .note-btns .btn{flex:1}
@@ -648,13 +649,13 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
     <!-- REVIEW -->
     <section id="v-review" data-view class="hidden">
       <div class="top"><h1>확인 필요</h1><span class="sub num" id="rv-count"></span></div>
+      <div id="rv-notes"></div>
       <div id="rv-body"></div>
     </section>
 
     <!-- MORE -->
     <section id="v-chat" data-view class="hidden">
       <div class="top"><h1>무엇을 도와드릴까요?</h1></div>
-      <div id="ch-notes"></div>
       <div id="ch-home">
         <div class="ch-acts">
           <button data-act="add"><i>✏️</i><b>내역 직접 추가</b><span>손으로 바로 적어요</span></button>
@@ -745,7 +746,7 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
     <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>홈</button>
     <button data-tab="fixed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>고정지출</button>
     <button data-tab="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 12l2 2 4-4"/></svg>확인<span class="tab-badge hidden" id="rv-badge"></span></button>
-    <button data-tab="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg>채팅<span class="tab-badge hidden" id="ch-badge"></span></button>
+    <button data-tab="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg>채팅</button>
     <button data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>더보기</button>
   </nav></div>
 </div>
@@ -1393,6 +1394,7 @@ function learnedCategory(name) {   // 이전에 같은 이름을 어떤 카테�
   return hit ? hit.category : '';
 }
 function renderReview() {
+  const notes = renderNotes();
   if (readOnly()) {
     const all = reviewAll();
     $('#rv-count').textContent = all.length ? `${all.length}건` : '';
@@ -1400,8 +1402,9 @@ function renderReview() {
     return;
   }
   const all = reviewAll(), queue = all.filter(t => !S.rvSkip.has(t.id));
-  $('#rv-count').textContent = all.length ? `${all.length}건 남음` : '';
+  $('#rv-count').textContent = all.length + notes ? `${all.length + notes}건 남음` : '';
   const body = $('#rv-body');
+  if (!all.length && notes) { body.innerHTML = ''; return; }
   if (!all.length) {
     body.innerHTML = `<div class="rv-done"><div class="big">🎉</div><b style="font-size:18px">모두 정리했어요</b><p>새로 들어온 내역 중 애매한 게 생기면 여기에 모아 둘게요.${S.rvDoneCount ? `<br>이번에 ${S.rvDoneCount}건 정리했어요.` : ''}</p></div>`;
     return;
@@ -1883,10 +1886,9 @@ function render() {
   if (S.tab === 'review') renderReview();
   if (S.tab === 'assets') { renderAssets(); refreshPrices(false); }
   if (S.tab === 'home') renderAssetsCard();
-  const n = reviewAll().length, badge = $('#rv-badge');
+  const n = reviewAll().length + refundCandidates().length, badge = $('#rv-badge');
   badge.textContent = n > 99 ? '99+' : n;
   badge.classList.toggle('hidden', !n);
-  if (S.tab !== 'chat') updateChatBadge();
 }
 function go(tab) {
   S.tab = tab;
@@ -2360,7 +2362,6 @@ function renderChat() {
         <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost small" id="ch-skip" style="flex:1">안 할래요</button><button class="btn primary small" id="ch-apply" style="flex:1">적용</button></div></div>` : '')
     + (CH.busy ? '<div class="chat-msg bot wait pop" aria-label="찾아보는 중"><span class="typing"><i></i><i></i><i></i></span></div>' : '');
   CH.shown = CH.msgs.length;
-  renderNotes();
   const started = CH.msgs.length > 0;
   $('#ch-home').classList.toggle('hidden', started);
   $('#ch-quick').classList.toggle('hidden', !started);
@@ -2386,20 +2387,16 @@ function refundCandidates() {
 }
 function renderNotes() {
   const c = refundCandidates().slice(0, 3);
-  $('#ch-notes').innerHTML = c.map(({ inc, exp }) => `<div class="chat-msg bot note">
+  $('#rv-notes').innerHTML = c.map(({ inc, exp }) => `<div class="rv-note">
+      <div class="rv-note-h">💸 환불인지 확인</div>
       <b>${fmtMD(inc.date)} ${esc(memoName(inc) || '입금')} ${inc.amount.toLocaleString('ko-KR')}원</b>이 들어왔어요.
       ${fmtMD(exp.date)}에 ${esc(memoName(exp) || '같은 곳')}에서 같은 금액을 결제한 기록이 있어요. 환불받은 건가요?
       <span class="note-sub">맞으면 수입에서 빼고, 그 결제와 서로 없앤 것으로 정리할게요.</span>
       <div class="note-btns"><button class="btn ghost small" data-refund-no="${inc.id}">아니에요</button><button class="btn primary small" data-refund-yes="${inc.id}" data-exp="${exp.id}">네, 환불이에요</button></div>
     </div>`).join('');
-  updateChatBadge(c.length);
+  return c.length;
 }
-function updateChatBadge(n) {
-  const b = $('#ch-badge'); if (!b) return;
-  if (n === undefined) n = refundCandidates().length;
-  b.textContent = n; b.classList.toggle('hidden', !n);
-}
-$('#ch-notes').addEventListener('click', async e => {
+$('#rv-notes').addEventListener('click', async e => {
   const yes = e.target.closest('[data-refund-yes]'), no = e.target.closest('[data-refund-no]');
   if (!yes && !no) return;
   const id = +(yes || no).dataset[yes ? 'refundYes' : 'refundNo'], t = S.tx.find(x => x.id === id); if (!t) return;
