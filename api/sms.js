@@ -109,6 +109,13 @@ export default async function handler(req, res) {
   const base = `${SUPABASE_URL}/rest/v1`;
   const me = req.owner, mine = `&owner=eq.${enc(me)}`;
   const profile = await loadProfile(base, me);
+  // 단축어가 처음으로 문자를 보내 오면 표시 (앱의 '시작하기' 체크리스트에서 자동 기록이 켜졌는지 확인)
+  if (!req.query?.dryRun && !profile.settings.smsOk) {
+    try {
+      const raw = await fetch(`${base}/profiles?select=settings&owner=eq.${enc(me)}&limit=1`, { headers: headers() }).then(r => r.json());
+      if (Array.isArray(raw) && raw[0]) await fetch(`${base}/profiles?owner=eq.${enc(me)}`, { method: 'PATCH', headers: { ...headers(), 'Content-Type': 'application/json' }, body: JSON.stringify({ settings: { ...(raw[0].settings || {}), smsOk: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) } }) });
+    } catch (e) { /* 표시는 못 해도 기록은 계속 */ }
+  }
   const p = parseSms(text, undefined, { ownerName: profile.owner_name });
   if (!p.ok) return res.status(422).json({ ok: false, message: `기록 못 함: ${p.reason}` });
 

@@ -611,8 +611,10 @@ body.kb .fs-bar{bottom:0}
 .sheet-actions .btn{padding:17px 0;font-size:17px;font-weight:600;border-radius:16px}
 .sheet-actions .btn.ghost{background:var(--field)}
 .sheet-actions .btn.danger{flex:0 0 auto;background:transparent;color:var(--red);padding:17px 10px}
-.sheet .check{display:flex;font-size:15px;color:var(--text);gap:12px;align-items:flex-start;line-height:1.5}
-.sheet .check input{margin-top:-1px}
+.sheet .field .check{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center;gap:16px;font-size:15px;color:var(--text);line-height:1.45;padding:2px 0}
+.sheet .field .check input{width:50px;height:30px;border-radius:15px;margin:0}
+.sheet .field .check input::after{left:3px;top:3px;width:24px;height:24px;border:0;border-radius:50%;background:#fff;transform:none;transition:left .18s;box-shadow:0 2px 4px rgba(0,0,0,.25)}
+.sheet .field .check input:checked::after{left:23px}
 #t-sms-box .btn{background:transparent;color:var(--accent);padding:0;font-size:14px;font-weight:600}
 /* 체크박스: 토스식 동그란 체크 */
 input[type=checkbox]{appearance:none;-webkit-appearance:none;width:24px;height:24px;flex-shrink:0;border-radius:50%;background:var(--field2);margin:0;cursor:pointer;position:relative;transition:background .15s}
@@ -621,6 +623,56 @@ input[type=checkbox]::after{content:'';position:absolute;left:8px;top:4.5px;widt
 input[type=checkbox]:checked::after{border-color:#fff}
 .md-box{background:var(--sheet)}
 #md-input{background:var(--field);border-radius:14px}
+
+/* ═══ 처음 설정 (온보딩) ═══ */
+#v-setup.onb .top{min-height:36px;margin-bottom:10px}
+#v-setup.onb .st-dots{margin:0 0 26px}
+#v-setup.onb .st-dots i{height:3px}
+#v-setup.onb .st-title{font-size:26px;line-height:1.35;letter-spacing:-.04em;margin-bottom:10px}
+#v-setup.onb .st-desc{font-size:15px;line-height:1.6;margin-bottom:24px}
+.onb-hero{text-align:center;padding:24px 0 26px}
+.onb-hero img{border-radius:20px;box-shadow:0 12px 36px rgba(49,130,246,.28)}
+.onb-title{font-size:26px;font-weight:700;letter-spacing:-.04em;margin-top:22px}
+.onb-sub{font-size:15px;color:var(--sub);line-height:1.6;margin-top:10px}
+.onb-slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;gap:12px;margin:0 -20px;padding:0 20px;scroll-padding:0 20px}
+.onb-slides::-webkit-scrollbar{display:none}
+.onb-slide{flex:0 0 100%;scroll-snap-align:start;background:var(--surface);border-radius:22px;padding:26px 22px;display:flex;flex-direction:column;gap:10px;min-height:190px}
+.onb-ic{font-size:34px}
+.onb-slide b{font-size:19px;font-weight:700;letter-spacing:-.03em}
+.onb-slide span{font-size:14px;color:var(--sub);line-height:1.6;word-break:keep-all}
+.pay-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.pay-grid button{aspect-ratio:1;border-radius:12px;background:var(--surface);color:var(--text);font-size:16px;font-weight:600}
+.pay-grid button.on{background:var(--accent);color:#fff}
+.goal-in{display:flex;align-items:baseline;gap:6px;border-bottom:2px solid var(--surface3);padding:6px 0 10px}
+.goal-in:focus-within{border-color:var(--accent)}
+.goal-in input{flex:1;min-width:0;background:transparent;border:0;outline:none;color:var(--text);font-size:36px;font-weight:700;letter-spacing:-.045em}
+.goal-in input::placeholder{color:#4b505b}
+.goal-in span{font-size:24px;font-weight:700;color:var(--sub)}
+.goal-chips{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.goal-chips button{background:var(--surface);color:var(--text);border-radius:12px;padding:10px 14px;font-size:15px;font-weight:500}
+.st-skip{display:block;width:100%;text-align:center;color:var(--sub);font-size:14px;padding:18px 0 4px;text-decoration:underline;text-underline-offset:3px}
+/* 홈: 시작하기 */
+.start-card{padding:20px 18px 8px}
+.start-h{display:flex;align-items:center;gap:8px}
+.start-h b{font-size:18px;font-weight:700;letter-spacing:-.03em}
+.start-h span{font-size:15px;font-weight:700;color:var(--accent)}
+.start-x{margin-left:auto;color:var(--muted);font-size:16px;padding:4px 6px}
+.start-bar{height:6px;border-radius:3px;background:var(--surface2);margin:12px 0 6px;overflow:hidden}
+.start-bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .4s}
+.start-row{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 0;border-top:1px solid var(--border)}
+.start-row:first-of-type{border-top:0}
+.start-ic{width:40px;height:40px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0}
+.start-row.done .start-ic{background:var(--accent);color:#fff;font-size:17px;font-weight:700}
+.start-row b{display:block;font-size:15px;font-weight:600}
+.start-row em{display:block;font-style:normal;font-size:13px;color:var(--sub);margin-top:2px}
+.start-row.done b{color:var(--sub);text-decoration:line-through}
+.start-row.off{opacity:.6}
+.start-row .chev{color:var(--muted);font-size:20px}
+.start-row .grow{flex:1;min-width:0}
+body.onb .tabs,body.onb .fab{display:none!important}
+body.onb{padding-bottom:calc(var(--safe-b) + 40px)}
+body.onb .st-nav{position:sticky;bottom:0;z-index:5;margin:24px -20px 0;padding:16px 20px calc(14px + var(--safe-b));background:linear-gradient(to bottom,rgba(16,16,20,0),var(--bg) 18px)}
+body.onb .st-nav .btn{padding:17px;font-size:17px}
 </style>
 </head>
 <body>
@@ -687,6 +739,7 @@ input[type=checkbox]:checked::after{border-color:#fff}
       </div>
       <div class="cycle-label num" id="home-period"></div>
 
+      <div id="h-start"></div>
       <div class="card hero">
         <div class="hero-head"><div class="label" id="h-label">쓸 수 있는 돈</div><button class="goal-btn" id="h-goal">🎯 남길 돈 정하기</button></div>
         <div class="big num" id="h-remain">—</div>
@@ -1330,7 +1383,48 @@ function renderWho() {
 }
 
 // ─── 렌더: 홈 ────────────────────────────────────────────────
+function startItems() {
+  const st = (S.profile && S.profile.settings) || {};
+  return [
+    PLATFORM === 'ios' ? { k: 'sms', ic: '⚡', t: '자동 기록 켜기', d: st.smsOk ? '문자가 자동으로 들어오고 있어요' : (st.banks || []).length ? '첫 문자를 기다리고 있어요' : '결제 문자가 오면 알아서 기록돼요', done: !!st.smsOk }
+      : { k: 'sms', ic: '⚡', t: '자동 기록', d: '안드로이드·PC 자동 기록은 준비 중이에요. 캡처나 채팅으로 넣어 주세요', done: false, off: true },
+    { k: 'fixed', ic: '📅', t: '고정지출 등록', d: '월세·통신비처럼 매달 나가는 돈', done: S.fixed.length > 0 },
+    { k: 'assets', ic: '🏦', t: '자산 맞추기', d: '계좌 목록 캡처 한 장이면 돼요', done: (S.assets || []).length > 0 },
+    { k: 'pair', ic: '💑', t: '짝꿍 연결', d: '서로의 내역을 함께 봐요 (선택)', done: S.profiles.length > 1 },
+    ...(PLATFORM === 'ios' ? [{ k: 'home', ic: '📱', t: '홈 화면에 추가', d: '앱처럼 바로 열 수 있어요', done: IS_STANDALONE() }] : []),
+  ];
+}
+function renderStart() {
+  const box = $('#h-start'); if (!box) return;
+  const st = (S.profile && S.profile.settings) || {};
+  const items = startItems(), todo = items.filter(x => !x.done && !x.off);
+  if (readOnly() || S.view === 'together' || !S.profile.setup_done || st.checklistHidden || !todo.length) { box.innerHTML = ''; return; }
+  const n = items.filter(x => x.done).length;
+  box.innerHTML = `<div class="card start-card">
+    <div class="start-h"><b>시작하기</b><span class="num">${n}/${items.length}</span><button class="start-x" data-start-hide aria-label="닫기">✕</button></div>
+    <div class="start-bar"><i style="width:${n / items.length * 100}%"></i></div>
+    ${items.map(x => `<button class="start-row ${x.done ? 'done' : ''} ${x.off ? 'off' : ''}" ${x.done || x.off ? 'disabled' : ''} data-start="${x.k}">
+      <span class="start-ic">${x.done ? '✓' : x.ic}</span><span class="grow"><b>${x.t}</b><em>${x.d}</em></span>${x.done || x.off ? '' : '<span class="chev">›</span>'}</button>`).join('')}
+  </div>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-start]'), hide = e.target.closest('[data-start-hide]');
+  if (hide) {
+    if (!(await ask({ title: '시작하기를 닫을까요?', body: '각 기능은 고정지출 탭과 더보기에서 언제든 할 수 있어요.', ok: '닫기', cancel: '그대로 둘래요' }))) return;
+    const settings = { ...(S.profile.settings || {}), checklistHidden: true };
+    try { await api('profiles', { method: 'PATCH', body: { settings } }); S.profile.settings = settings; renderStart(); } catch (err) { toast(err.message); }
+    return;
+  }
+  if (!b) return;
+  const k = b.dataset.start;
+  if (k === 'sms') openSetupFlow([1, 2, 6]);
+  else if (k === 'fixed') go('fxsetup');
+  else if (k === 'assets') openScan('assets');
+  else if (k === 'pair') { go('more'); setTimeout(openPair, 150); }
+  else if (k === 'home') ask({ title: '홈 화면에 추가하기', body: 'Safari 아래쪽 가운데의 공유 버튼(□↑)을 누르고\n"홈 화면에 추가"를 고르면\n앱처럼 바로 열 수 있어요.', ok: '알겠어요', cancel: '닫기' });
+});
 function renderHome() {
+  renderStart();
   const key = S.cycle, s = cycleSummary(key), cur = cycleOf(today());
   $('#home-title').textContent = cycleTitle(key);
   $('#home-period').textContent = `${s.start.replace(/-/g, '.')} ~ ${s.end.replace(/-/g, '.')}`;
@@ -2009,6 +2103,17 @@ const ST_BANKS = [
 const ST_HOW = { bank: '은행 앱 → 설정(또는 알림 설정) → "입출금 알림" → 문자(SMS)로 받기. 보통 월 몇백 원이에요.', card: '카드사 앱 → 설정(또는 알림 설정) → "결제 알림" / "이용 알림" → 문자(SMS)로 받기. 보통 월 300원 안팎이에요.' };
 // 자산 종류: [이름, DB type, 이름 예시]
 const AS_KINDS = [['입출금', '현금', '예: 카카오뱅크 입출금'], ['적금·예금', '적금', '예: 신한 청년도약계좌'], ['청약', '적금', '예: 주택청약'], ['주식', '국내주식', '예: 삼성전자'], ['연금', '퇴직연금', '예: IRP'], ['전세·보증금', '전세', '예: 전세 보증금 (내 돈)'], ['모임통장', '기타', '예: 커플 통장'], ['기타', '기타', '']];
+// 기기: iOS(아이폰·아이패드) / android / pc. 시험용으로 localStorage gw_platform 으로 바꿀 수 있음
+const PLATFORM = (() => {
+  try { const o = localStorage.getItem('gw_platform'); if (o) return o; } catch (e) {}
+  const ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
+  return /Android/i.test(ua) ? 'android' : 'pc';
+})();
+const IS_STANDALONE = () => window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+// 처음 설정 순서 (단계 이름): 소개 → 캡처 → 월급날 → 카테고리 → (아이폰) 은행 문자·단축어 → 남길 돈 → 완료
+const ONB_FLOW = () => ['intro', -1, 'pay', 3, ...(PLATFORM === 'ios' ? [1, 2] : []), 'goal', 6];
+const EDIT_FLOW = [0, 1, 2, 3, 5, 6];
 const ST_FX_STEP = 4;   // 고정지출은 처음 설정에서 묻지 않고 고정지출 탭에서 등록
 const ST_STEPS = ['기본 정보', '은행·카드 알림', '단축어 연결', '카테고리', '고정지출', '자산', '완료'];
 
@@ -2017,8 +2122,9 @@ function setupDraft() {
   const p = S.profile || {}, st = p.settings || {};
   const haveCats = new Set(S.cats.map(c => `${c.type}:${c.name}`));
   const haveFixed = new Set(S.fixed.map(f => f.name));
+  const flow = S.nextFlow || (p.setup_done ? EDIT_FLOW : ONB_FLOW()); S.nextFlow = null;
   S.setup = {
-    step: p.setup_done ? 0 : -1,   // 처음이면 '캡처로 시작'부터
+    flow, pos: 0, step: flow[0], goal: st.saveGoal ? Number(st.saveGoal).toLocaleString('ko-KR') : '',
     scanTx: [], scanAssets: [], catCount: {},
     display_name: p.display_name || S.me, payday: p.payday || 25, payday_rule: p.payday_rule || 'before',
     owner_name: p.owner_name || '', salaryNames: (st.salaryNames || []).join(', '),
@@ -2036,17 +2142,55 @@ const copyRow = v => `<div class="copy-row"><code>${esc(v)}</code><button class=
 
 function renderSetup() {
   const d = setupDraft(), i = d.step;
-  $('#st-head').textContent = S.profile.setup_done ? '내 설정' : '처음 설정';
-  $('#st-dots').innerHTML = ST_STEPS.map((_, k) => k === ST_FX_STEP ? '' : `<i class="${k <= i ? 'on' : ''}"></i>`).join('');
-  $('#st-prev').classList.toggle('hidden', i === stMin());
-  $('#st-next').textContent = i === ST_STEPS.length - 1 ? '저장하고 시작하기' : i === -1 && !d.scanTx.length && !d.scanAssets.length ? '건너뛰고 직접 입력' : '다음';
+  const onb = !S.profile.setup_done;
+  $('#st-head').textContent = onb ? '' : '내 설정';
+  $('#v-setup').classList.toggle('onb', onb);
+  $('#st-later').classList.toggle('hidden', onb && i === 'intro');
+  $('#st-dots').innerHTML = d.flow.map((_, k) => `<i class="${k <= d.pos ? 'on' : ''}"></i>`).join('');
+  $('#st-dots').classList.toggle('hidden', i === 'intro');
+  $('#st-prev').classList.toggle('hidden', d.pos === 0);
+  $('#st-next').textContent = d.pos === d.flow.length - 1 ? (onb ? '시작하기' : '저장하기') : i === 'intro' ? '3분 만에 시작하기' : i === -1 && !d.scanTx.length && !d.scanAssets.length ? '건너뛰기' : '다음';
   const b = $('#st-body');
   const picked = ST_BANKS.filter(x => d.banks[x.k] && d.banks[x.k].on);
+
+  const laterLink = onb && (i === 1 || i === 2) ? `<button class="st-skip" data-st-skip="goal">나중에 할게요 · 홈의 '시작하기'에서 다시 할 수 있어요</button>` : '';
+  if (i === 'intro') {
+    const auto = PLATFORM === 'ios'
+      ? ['⚡', '결제하면 알아서 기록돼요', '은행·카드 문자가 오면 아이폰 단축어가 바로 가계부에 넣어 줘요. 직접 적을 필요가 없어요.']
+      : ['📷', '캡처 한 장이면 정리 끝', '은행·카드 앱 화면을 캡처해서 올리면 AI가 읽어서 넣어 줘요. 채팅으로 말해도 돼요.'];
+    b.innerHTML = `<div class="onb-hero">
+        <img src="/icons/icon-192.png" alt="" width="72" height="72">
+        <div class="onb-title">${esc(d.display_name || '')}님, 반가워요</div>
+        <div class="onb-sub">월급날부터 다음 월급날까지,<br>얼마 더 써도 되는지 알려 주는 가계부예요</div>
+      </div>
+      <div class="onb-slides" id="onb-slides">
+        ${[auto, ['💰', '쓸 수 있는 돈을 한눈에', '월급에서 고정지출과 남길 돈을 빼고, 이번 달 얼마 더 써도 되는지 매일 계산해요.'], ['💑', '짝꿍과 함께 봐요', '서로의 내역을 보고, 둘이 쓴 돈을 카테고리별로 비교해요. 고치는 건 각자예요.']]
+          .map(([ic, t, d2]) => `<div class="onb-slide"><div class="onb-ic">${ic}</div><b>${t}</b><span>${d2}</span></div>`).join('')}
+      </div>
+      <div class="pr-dots" id="onb-dots"><i class="on"></i><i></i><i></i></div>`;
+    $('#onb-slides').addEventListener('scroll', e => { const el = e.target, k = Math.round(el.scrollLeft / el.clientWidth); $$('#onb-dots i').forEach((x, j) => x.classList.toggle('on', j === k)); });
+  }
+  if (i === 'pay') {
+    const sal = d.scanTx.length ? scanSalary(d.scanTx) : null;
+    b.innerHTML = `<div class="st-title">월급은 매달<br>며칠에 들어오나요?</div>
+      <div class="st-desc">${sal ? `캡처에서 <b>${sal.day}일</b>에 들어온 월급을 찾았어요.` : '월급날부터 다음 월급날 전날까지를 한 달로 계산해요.'}</div>
+      <div class="pay-grid">${Array.from({ length: 31 }, (_, k) => `<button data-payday="${k + 1}" class="${+d.payday === k + 1 ? 'on' : ''}">${k + 1}</button>`).join('')}</div>
+      <div class="field" style="margin-top:22px"><label>월급날이 주말·공휴일이면</label><div class="seg" style="display:flex">
+        <button data-rule="before" class="${d.payday_rule === 'before' ? 'on' : ''}" style="flex:1">앞당겨 받아요</button>
+        <button data-rule="after" class="${d.payday_rule === 'after' ? 'on' : ''}" style="flex:1">미뤄서 받아요</button></div></div>
+      <div class="field"><label>통장 예금주 이름 (선택)</label><input class="input" data-k="owner_name" value="${esc(d.owner_name)}" placeholder="예: 홍길동">
+        <div class="sub" style="font-size:12px;margin-top:6px">내 통장끼리 옮긴 돈을 수입·지출로 세지 않게 할 때 써요.</div></div>`;
+  }
+  if (i === 'goal') b.innerHTML = `<div class="st-title">매달 얼마는<br>남기고 싶나요?</div>
+    <div class="st-desc">이 금액을 미리 빼고 '쓸 수 있는 돈'을 계산해요. 정하지 않아도 돼요.</div>
+    <div class="goal-in"><input class="num" data-k="goal" inputmode="numeric" placeholder="0" value="${esc(d.goal)}"><span>원</span></div>
+    <div class="goal-chips">${[[300000, '30만'], [500000, '50만'], [1000000, '100만'], [0, '안 정할래요']].map(([v, l]) => `<button data-goal="${v}">${l}</button>`).join('')}</div>
+    <div class="sub" style="font-size:13px;margin-top:18px">나중에 홈의 '🎯 남길 돈 정하기'에서 바꿀 수 있어요.</div>`;
 
   if (i === -1) {
     const nTx = d.scanTx.length, nAs = d.scanAssets.length;
     b.innerHTML = `
-    <div class="st-title">캡처로 빠르게 시작해요</div>
+    <div class="st-title">${onb ? '지난 한 달 내역을<br>캡처해 주세요' : '캡처로 빠르게 시작해요'}</div>
     <div class="st-desc">은행·카드 앱의 <b>지난 한 달 거래내역</b>과 <b>계좌·자산 목록</b> 화면을 캡처해서 올리면, 쓰는 은행·월급날·자주 쓰는 카테고리·자동이체·자산을 찾아서 다음 단계를 미리 채워 드려요.<br><span style="font-size:12px">건너뛰고 직접 입력해도 돼요. 캡처는 읽기만 하고 저장하지 않아요.</span></div>
     <button class="scan-drop" data-scan-setup="tx" style="width:100%"><b>📷 지난 한 달 거래내역 캡처</b><span>${nTx ? `✓ ${nTx}건 읽었어요 · 더 올리기` : '은행 앱·카드 앱 내역 화면, 여러 장 가능'}</span></button>
     <button class="scan-drop" data-scan-setup="assets" style="width:100%"><b>📷 계좌·자산 목록 캡처</b><span>${nAs ? `✓ 계좌 ${nAs}개 읽었어요 · 더 올리기` : '토스 "내 계좌", 은행 앱 계좌 목록 등'}</span></button>
@@ -2075,7 +2219,7 @@ function renderSetup() {
       <div class="sub" style="font-size:13px;margin-top:4px">${esc(x.how || ST_HOW[x.kind])}</div>
       ${x.none ? '' : `<div style="font-size:12px;margin-top:4px;color:${x.ok ? 'var(--accent)' : 'var(--yellow)'}">${x.ok ? '✓ 바로 연결돼요' : '첫 문자가 오면 캡처해서 보내 주세요. 형식을 맞춰 드려요.'}</div>`}
       ${x.kind === 'card' ? '<div class="sub" style="font-size:12px;margin-top:4px">신용카드라면 통장에서 빠지는 카드값은 자동으로 건너뛰어요 (결제마다 이미 기록되니까요).</div>' : ''}
-    </div>`).join('')}</div>` : '<div class="empty" style="padding:16px 0">위에서 은행·카드를 골라 주세요</div>'}`;
+    </div>`).join('')}</div>` : '<div class="empty" style="padding:16px 0">위에서 은행·카드를 골라 주세요</div>'}${laterLink}`;
 
   if (i === 2) {
     const r = d.smsResult;
@@ -2102,7 +2246,7 @@ function renderSetup() {
       <button class="btn ghost" id="st-sms-try" style="width:100%;margin-top:8px">읽어 보기</button>
       ${r ? (r.ok ? `<div class="sms-result">✅ 읽었어요<br><b>${esc(r.transaction.type)} ${W(r.transaction.amount)}</b> · ${esc(r.parsed.merchant)}<br><span class="sub">${esc(r.transaction.date)} ${esc(r.parsed.time || '')} · ${esc(r.transaction.category)} · ${esc(r.transaction.payment)}${r.parsed.isSelfTransfer ? ' · 내 계좌 이체라 기록 안 함' : ''}${r.transaction.is_fixed ? ' · 고정지출' : ''}</span></div>`
         : `<div class="sms-result">⚠️ ${esc(r.message || '이 형식은 아직 못 읽어요')}<br><span class="sub">이 문자를 캡처해서 보내 주시면 형식을 맞춰 드릴게요.</span></div>`) : ''}
-      <div class="sub" style="font-size:12px;margin-top:8px">문자가 아직 없으면 건너뛰어도 돼요. 나중에 더보기 → 내 설정에서 다시 할 수 있어요.</div></div>`;
+      <div class="sub" style="font-size:12px;margin-top:8px">문자가 아직 없으면 건너뛰어도 돼요. 첫 문자가 들어오면 홈에서 알려 드려요.</div></div>${laterLink}`;
   }
 
   if (i === 3) b.innerHTML = `
@@ -2139,12 +2283,13 @@ function renderSetup() {
   if (i === 6) {
     const nc = d.cats.filter(c => c.on && !c.have).length + d.extraCat.split(',').map(x => x.trim()).filter(Boolean).length;
     const fx = d.fixed.filter(f => f.on && digits(f.amount)), as = d.assets.filter(a => a.name.trim());
-    b.innerHTML = `<div class="st-title">준비 끝 🎉</div><div class="st-desc">아래 내용으로 저장할게요.</div>
+    b.innerHTML = `<div class="st-title">준비 끝 🎉</div><div class="st-desc">${onb ? '시작하면 홈의 \'시작하기\'에서 고정지출·자산을 마저 등록할 수 있어요.' : '아래 내용으로 저장할게요.'}</div>
     <div class="card">
       ${stLine('월급날', `매달 ${esc(d.payday)}일 · 주말이면 ${d.payday_rule === 'after' ? '미룸' : '앞당김'}`)}
       ${stLine('은행·카드', picked.length ? esc(picked.map(x => x.k).join(', ')) : '-')}
       ${stLine('새 카테고리', `${nc}개`)}
-      ${stLine('새 자산', `${as.length}개`)}
+      ${d.goal !== undefined && digits(d.goal) ? stLine('매달 남길 돈', W(digits(d.goal))) : ''}
+      ${as.length ? stLine('새 자산', `${as.length}개`) : ''}
       ${d.scanTx.length ? stLine('캡처한 지난 내역', `${d.scanTx.length}건`) : ''}
     </div>
     ${picked.some(x => !x.none && !x.ok) ? '<div class="sub" style="font-size:13px;margin-bottom:8px">⚠️ 처음 연결하는 은행·카드는 첫 문자가 오면 캡처해서 보내 주세요.</div>' : ''}
@@ -2170,6 +2315,7 @@ async function saveSetup() {
     const payday = Math.min(31, Math.max(1, parseInt(d.payday, 10) || 25));
     const settings = { ...(S.profile.settings || {}) };
     settings.salaryNames = d.salaryNames.split(',').map(x => x.trim()).filter(Boolean);
+    if (d.flow.includes('goal')) { const g = digits(d.goal); if (g) settings.saveGoal = g; else delete settings.saveGoal; }
     const picked = ST_BANKS.filter(x => d.banks[x.k] && d.banks[x.k].on);
     settings.banks = picked.map(x => x.k);
     settings.cardBills = picked.filter(x => x.kind === 'card').flatMap(x => x.match || [x.k]);   // 통장 문자의 카드값 출금은 건너뜀
@@ -2252,6 +2398,7 @@ function go(tab) {
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $('#fab').classList.toggle('hidden', ['more', 'fixed', 'review', 'assets', 'together', 'setup', 'chat', 'cats', 'fxsetup'].includes(tab));
   document.body.classList.toggle('on-fs', tab === 'fxsetup');
+  document.body.classList.toggle('onb', tab === 'setup' && !(S.profile && S.profile.setup_done));
   if (tab === 'fxsetup') FS.rows = null;
   document.body.classList.toggle('on-chat', tab === 'chat');
   if (tab === 'setup') S.setup = S.setup && S.setup.owner === S.me ? S.setup : null;
@@ -3254,23 +3401,29 @@ $('#rv-body').addEventListener('click', e => {
 });
 $('#st-next').addEventListener('click', () => {
   readSetupInputs(); const d = S.setup;
-  if (d.step === 0 && !(parseInt(d.payday, 10) >= 1 && parseInt(d.payday, 10) <= 31)) return toast('월급날을 1~31 사이로 적어 주세요');
-  if (d.step === ST_STEPS.length - 1) return saveSetup();
+  if ((d.step === 0 || d.step === 'pay') && !(parseInt(d.payday, 10) >= 1 && parseInt(d.payday, 10) <= 31)) return toast('월급날을 골라 주세요');
+  if (d.pos === d.flow.length - 1) return saveSetup();
   if (d.step === -1) applyScanToSetup(d);
-  d.step++; if (d.step === ST_FX_STEP) d.step++; renderSetup(); window.scrollTo(0, 0);
+  stGo(d.pos + 1);
 });
 $('#st-body').addEventListener('input', e => {
   const el = e.target;
-  if (el.matches('[data-fx-amt],[data-as-amt]')) { const n = digits(el.value); el.value = n ? n.toLocaleString('ko-KR') : ''; }
+  if (el.matches('[data-fx-amt],[data-as-amt],[data-k="goal"]')) { const n = digits(el.value); el.value = n ? n.toLocaleString('ko-KR') : ''; }
 });
-$('#st-prev').addEventListener('click', () => { readSetupInputs(); S.setup.step = Math.max(stMin(), S.setup.step - 1); if (S.setup.step === ST_FX_STEP) S.setup.step--; renderSetup(); window.scrollTo(0, 0); });
+$('#st-prev').addEventListener('click', () => { readSetupInputs(); stGo(S.setup.pos - 1); });
+function stGo(pos) { const d = S.setup; d.pos = Math.max(0, Math.min(d.flow.length - 1, pos)); d.step = d.flow[d.pos]; renderSetup(); window.scrollTo(0, 0); }
 $('#st-later').addEventListener('click', () => { S.setup = null; go('home'); });
+// 다른 화면에서 설정의 일부 단계만 열기 (예: 시작하기 → 자동 기록 켜기)
+function openSetupFlow(flow) { S.setup = null; S.nextFlow = flow; go('setup'); }
 $('#st-body').addEventListener('click', async e => {
   const d = S.setup; if (!d) return;
   const t = e.target.closest('button'); if (!t) return;
   readSetupInputs();
   if (t.dataset.scanSetup) openScan(t.dataset.scanSetup, 'setup');
   else if (t.dataset.rule) { d.payday_rule = t.dataset.rule; renderSetup(); }
+  else if (t.dataset.payday) { d.payday = +t.dataset.payday; renderSetup(); }
+  else if (t.dataset.goal !== undefined) { const v = +t.dataset.goal; d.goal = v ? v.toLocaleString('ko-KR') : ''; if (!v) { readSetupInputs(); stGo(d.pos + 1); return; } renderSetup(); }
+  else if (t.dataset.stSkip) { const k = d.flow.indexOf(t.dataset.stSkip); if (k >= 0) stGo(k); }
   else if (t.dataset.bank) { const k = t.dataset.bank; d.banks[k] = d.banks[k] && d.banks[k].on ? { on: false, done: false } : { on: true, done: false }; renderSetup(); }
   else if (t.dataset.bankDone) { const x = d.banks[t.dataset.bankDone]; if (x) { x.done = !x.done; renderSetup(); } }
   else if (t.dataset.catPick) { const [type, name] = t.dataset.catPick.split(':'); const c = d.cats.find(x => x.type === type && x.name === name); if (c && !c.have) { c.on = !c.on; renderSetup(); } }
