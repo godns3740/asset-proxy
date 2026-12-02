@@ -555,6 +555,72 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 .fx-cand{display:flex;align-items:center;gap:12px}
 .fx-cand .amt{font-weight:700}
 .fx-cand .btn{flex-shrink:0}
+
+/* ═══ 고정지출 한 번에 등록 ═══ */
+.fx-empty{text-align:center;padding:56px 12px 12px}
+.fx-empty-ic{font-size:48px;margin-bottom:16px}
+.fx-empty b{display:block;font-size:22px;font-weight:700;letter-spacing:-.035em}
+.fx-empty span{display:block;font-size:15px;color:var(--sub);line-height:1.6;margin-top:10px;word-break:keep-all}
+.fx-empty em{display:inline-block;font-style:normal;font-size:13px;font-weight:600;color:var(--accent);background:var(--accent-dim);padding:7px 12px;border-radius:10px;margin-top:16px}
+.fs-desc{font-size:15px;color:var(--sub);line-height:1.6;margin:-6px 2px 22px;word-break:keep-all}
+.fs-h{font-size:14px;font-weight:600;color:var(--sub);margin:0 4px 10px}
+.fs-card{padding:6px 18px;margin-bottom:24px}
+.fs-row{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--border)}
+.fs-row:first-child{border-top:0}
+.fs-check{flex-shrink:0;display:flex}
+.fs-main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.fs-name{font-size:16px;font-weight:600;letter-spacing:-.02em;color:var(--sub)}
+.fs-row.on .fs-name{color:var(--text)}
+.fs-name-in{width:100%;background:transparent;border:0;color:var(--text);font-size:16px;font-weight:600;padding:2px 0;outline:none}
+.fs-cycle{appearance:none;-webkit-appearance:none;background:var(--surface2);border:0;color:var(--sub);font-size:12px;font-weight:600;padding:4px 10px;border-radius:8px}
+.fs-why{font-size:12px;color:var(--accent)}
+.fs-amt{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.fs-amt input{width:104px;background:var(--surface2);border:0;border-radius:12px;color:var(--text);font-size:16px;font-weight:600;text-align:right;padding:10px 12px;outline:none}
+.fs-amt input:focus{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.fs-amt span{font-size:14px;color:var(--sub)}
+.fs-add{width:100%;padding:16px 0 12px;color:var(--accent);font-size:15px;font-weight:600;border-top:1px solid var(--border)}
+.fs-bar{position:fixed;left:0;right:0;bottom:calc(var(--tab-h) + var(--safe-b));z-index:45;background:linear-gradient(to bottom,rgba(16,16,20,0),var(--bg) 18px);padding:18px 0 12px}
+.fs-bar-in{max-width:560px;margin:0 auto;padding:0 20px;display:flex;flex-direction:column;gap:8px}
+.fs-sum{font-size:13px;color:var(--sub);text-align:center;min-height:16px}
+.fs-bar .btn{width:100%;padding:17px;font-size:17px}
+body.on-fs{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 120px)}
+body.kb .fs-bar{bottom:0}
+
+/* ═══ 바텀시트 · 입력 다시 다듬기 (토스) ═══ */
+:root{color-scheme:dark;--sheet:#1f1f26;--field:#2b2b33;--field2:#383842}
+.sheet{background:var(--sheet);border-radius:28px 28px 0 0;padding:8px 24px calc(16px + var(--safe-b));box-shadow:0 -12px 40px rgba(0,0,0,.35)}
+.grab{width:36px;height:4px;background:rgba(255,255,255,.16);margin:4px auto 22px}
+.sheet h3{font-size:22px;font-weight:700;letter-spacing:-.035em;margin-bottom:24px}
+.sheet .field{margin-bottom:24px}
+.sheet .field > label{font-size:14px;font-weight:500;color:var(--sub);margin-bottom:10px}
+.sheet .input{background:var(--field);border-radius:14px;padding:15px 16px;font-size:16px;font-weight:500}
+.sheet .input::placeholder{color:#5e6470;-webkit-text-fill-color:#5e6470}
+.sheet .amount-input{background:transparent;border-radius:0;padding:6px 0 12px;font-size:34px;font-weight:700;letter-spacing:-.045em;box-shadow:inset 0 -2px 0 var(--field2)}
+.sheet .amount-input:focus{box-shadow:inset 0 -2px 0 var(--accent)}
+.sheet .amount-input::placeholder{color:#4b505b;-webkit-text-fill-color:#4b505b}
+.type-toggle{display:flex;gap:0;background:var(--field);border-radius:14px;padding:4px;margin-bottom:26px}
+.type-toggle button{flex:1;padding:11px 0;border-radius:11px;background:transparent;color:var(--sub);font-size:15px;font-weight:600}
+.type-toggle button.on.exp,.type-toggle button.on.inc,.type-toggle button.on{background:var(--field2);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.sheet .pick{gap:8px}
+.sheet .pick button{background:var(--field);color:var(--text);border-radius:12px;padding:10px 14px;font-size:15px;font-weight:500;box-shadow:none}
+.sheet .pick button.on{background:var(--accent);color:#fff;box-shadow:none}
+.sheet .pick button.on .dot{box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.sheet .seg{background:var(--field)}
+.sheet .seg button.on{background:var(--field2)}
+.sheet-actions{position:sticky;bottom:calc(-16px - var(--safe-b));margin:8px -24px calc(-16px - var(--safe-b));padding:14px 24px calc(16px + var(--safe-b));background:linear-gradient(to bottom,rgba(31,31,38,0),var(--sheet) 16px);gap:8px;z-index:2}
+.sheet-actions .btn{padding:17px 0;font-size:17px;font-weight:600;border-radius:16px}
+.sheet-actions .btn.ghost{background:var(--field)}
+.sheet-actions .btn.danger{flex:0 0 auto;background:transparent;color:var(--red);padding:17px 10px}
+.sheet .check{display:flex;font-size:15px;color:var(--text);gap:12px;align-items:flex-start;line-height:1.5}
+.sheet .check input{margin-top:-1px}
+#t-sms-box .btn{background:transparent;color:var(--accent);padding:0;font-size:14px;font-weight:600}
+/* 체크박스: 토스식 동그란 체크 */
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:24px;height:24px;flex-shrink:0;border-radius:50%;background:var(--field2);margin:0;cursor:pointer;position:relative;transition:background .15s}
+input[type=checkbox]:checked{background:var(--accent)}
+input[type=checkbox]::after{content:'';position:absolute;left:8px;top:4.5px;width:6px;height:11px;border:solid rgba(255,255,255,.35);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+input[type=checkbox]:checked::after{border-color:#fff}
+.md-box{background:var(--sheet)}
+#md-input{background:var(--field);border-radius:14px}
 </style>
 </head>
 <body>
@@ -714,6 +780,7 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
           <button data-cycle="1" aria-label="다음 달">›</button>
         </div>
       </div>
+      <div id="fx-summary">
       <div class="cycle-label num" id="fx-period"></div>
       <div class="card hero">
         <div class="label">이번 달 고정지출</div>
@@ -724,6 +791,7 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
       <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 2px 10px">
         <span class="sub" style="font-size:12px">실제로 나간 금액이 있으면 그걸로, 아직이면 예상 금액으로 계산해요</span>
         <button class="btn small ghost" id="fx-add" style="flex-shrink:0">+ 추가</button>
+      </div>
       </div>
       <div id="fx-list"></div>
     </section>
@@ -781,6 +849,13 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
         <div id="cat-list"></div>
       </div>
       <div class="sub" style="font-size:12px;margin:0 4px">짝꿍과 이름이 같은 카테고리는 '함께' 화면에서 하나로 묶여 보여요.</div>
+    </section>
+
+    <section id="v-fxsetup" data-view class="hidden">
+      <div class="top"><button class="back-btn" data-go="fixed" aria-label="뒤로">‹</button><h1 style="margin-right:auto">고정지출 등록</h1></div>
+      <div class="fs-desc">매달(또는 매년) 나가는 돈을 골라 금액을 적어 주세요.<br>금액은 대략이어도 돼요. 실제로 빠져나가면 그 금액으로 맞춰요.</div>
+      <div id="fs-body"></div>
+      <div class="fs-bar"><div class="fs-bar-in"><span class="fs-sum num" id="fs-sum"></span><button class="btn primary" id="fs-save" disabled>등록하기</button></div></div>
     </section>
 
     <section id="v-more" data-view class="hidden">
@@ -1471,7 +1546,11 @@ function renderFixed() {
     html += `<div class="card"><h2>매년 나가는 고정지출 <span class="sub" style="font-size:13px;font-weight:500">이번 달엔 없어요</span></h2>${st.later.sort((a, b) => a.yearly - b.yearly).map(r => `<button class="row" data-fx="${r.f.id}"><span class="grow"><span class="t1" style="display:block">${esc(r.f.name)}</span><span class="fx-st wait" style="display:block">다음 ${nextOf(r.yearly)}</span></span><span class="amt-col"><span class="amt num muted">${W(Number(r.f.amount))}</span></span></button>`).join('')}</div>`;
   }
   if (st.unmatched.length) html += `<div class="card"><h2>목록에 없는 고정지출 <span class="num" style="color:var(--text)">${W(st.unmatched.reduce((a, t) => a + t.amount, 0))}</span></h2>${st.unmatched.map(txRow).join('')}</div>`;
-  $('#fx-list').innerHTML = S.fixed.length || readOnly() ? (html || '<div class="empty">고정지출이 없어요</div>') : fxEmpty();
+  const none = !S.fixed.length && !st.unmatched.length;
+  $('#fx-summary').classList.toggle('hidden', none);
+  if (none) $('#fx-title').textContent = '고정지출';
+  $('#v-fixed .cycle-nav').classList.toggle('hidden', none);
+  $('#fx-list').innerHTML = !none ? html : readOnly() ? '<div class="empty">등록한 고정지출이 없어요</div>' : fxEmpty();
   $('#f-cat-list').innerHTML = [...new Set(S.fixed.map(f => f.category).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('');
 }
 
@@ -1493,31 +1572,84 @@ function fxCandidates() {
   return [...out.values()].filter(f => !S.fixed.some(x => x.name === f.name)).slice(0, 8);
 }
 function fxEmpty() {
-  const c = fxCandidates();
-  return `<div class="card fx-empty">
+  const n = fxCandidates().length;
+  return `<div class="fx-empty">
       <div class="fx-empty-ic">📅</div>
       <b>고정지출을 등록해 보세요</b>
       <span>월세·통신비·구독·보험처럼 매달(또는 매년) 나가는 돈을 등록하면, 쓸 수 있는 돈에서 미리 빼 두고 빠져나갔는지 알려 드려요.</span>
-      <button class="btn primary" id="fx-empty-add" style="width:100%;margin-top:18px">직접 추가하기</button>
-    </div>
-    ${c.length ? `<div class="card"><h2>내역에서 찾은 후보 <span class="sub" style="font-size:13px;font-weight:500">눌러서 바로 추가</span></h2>
-      ${c.map((f, k) => `<div class="row fx-cand"><span class="grow"><span class="t1" style="display:block">${esc(f.name)}</span><span class="t2" style="display:block">${esc(f.category)} · ${esc(f.why)}</span></span><span class="amt num">${W(f.amount)}</span><button class="btn small primary" data-fx-cand="${k}">추가</button></div>`).join('')}
-    </div>` : ''}`;
+      ${n ? `<em>최근 내역에서 고정지출로 보이는 게 ${n}개 있어요</em>` : ''}
+      <button class="btn primary" data-go="fxsetup" style="width:100%;margin-top:22px">고정지출 등록하기</button>
+    </div>`;
 }
-document.addEventListener('click', async e => {
-  if (e.target.closest('#fx-empty-add')) return openFx(null);
-  const b = e.target.closest('[data-fx-cand]'); if (!b) return;
-  const f = fxCandidates()[+b.dataset.fxCand]; if (!f) return;
-  b.disabled = true;
+// ─── 고정지출 한 번에 등록 (처음) ────────────────────────────
+// FS.rows: { name, amount, category, on, cycle(0=매달, 1~12=매년 그 달), why, cand }
+const FS = { rows: null };
+function fsInit() {
+  const cands = fxCandidates().map(f => ({ name: f.name, amount: f.amount, category: f.category || '기타', on: true, cycle: 0, why: f.why, cand: true }));
+  const presets = ST_FIXED.filter(([n]) => !cands.some(c => c.name === n) && !S.fixed.some(f => f.name === n)).map(([name, category]) => ({ name, amount: 0, category, on: false, cycle: 0 }));
+  FS.rows = [...cands, ...presets];
+}
+function renderFxSetup() {
+  if (!FS.rows) fsInit();
+  const row = (r, k) => `<div class="fs-row ${r.on ? 'on' : ''}">
+      <label class="fs-check"><input type="checkbox" data-fs-on="${k}" ${r.on ? 'checked' : ''}></label>
+      <div class="fs-main">
+        ${r.custom ? `<input class="fs-name-in" data-fs-name="${k}" value="${esc(r.name)}" placeholder="이름 (예: 헬스장)">` : `<div class="fs-name">${esc(r.name)}</div>`}
+        <select class="fs-cycle" data-fs-cycle="${k}"><option value="0">매달</option>${Array.from({ length: 12 }, (_, m) => `<option value="${m + 1}" ${r.cycle === m + 1 ? 'selected' : ''}>매년 ${m + 1}월</option>`).join('')}</select>
+        ${r.why ? `<span class="fs-why">${esc(r.why)}</span>` : ''}
+      </div>
+      <div class="fs-amt"><input class="num" data-fs-amt="${k}" inputmode="numeric" placeholder="금액" value="${r.amount ? r.amount.toLocaleString('ko-KR') : ''}"><span>원</span></div>
+    </div>`;
+  const cands = FS.rows.map((r, k) => [r, k]).filter(([r]) => r.cand), rest = FS.rows.map((r, k) => [r, k]).filter(([r]) => !r.cand);
+  $('#fs-body').innerHTML = (cands.length ? `<div class="fs-h">내역에서 찾았어요</div><div class="card fs-card">${cands.map(([r, k]) => row(r, k)).join('')}</div>` : '')
+    + `<div class="fs-h">자주 있는 고정지출</div><div class="card fs-card">${rest.map(([r, k]) => row(r, k)).join('')}
+       <button class="fs-add" id="fs-add">+ 직접 추가</button></div>`;
+  $$('#fs-body [data-fs-cycle]').forEach(el => { el.value = String(FS.rows[+el.dataset.fsCycle].cycle); });
+  fsCount();
+}
+function fsCount() {
+  const n = FS.rows.filter(r => r.on && r.name.trim() && r.amount > 0).length;
+  const total = FS.rows.filter(r => r.on && r.amount > 0 && !r.cycle).reduce((a, r) => a + r.amount, 0);
+  $('#fs-save').textContent = n ? `${n}개 등록하기` : '등록할 항목을 골라 주세요';
+  $('#fs-save').disabled = !n;
+  $('#fs-sum').textContent = n ? `매달 ${W(total)}` : '';
+}
+$('#fs-body').addEventListener('input', e => {
+  const a = e.target.closest('[data-fs-amt]'), nm = e.target.closest('[data-fs-name]');
+  if (a) { const r = FS.rows[+a.dataset.fsAmt], n = digits(a.value); r.amount = n; a.value = n ? n.toLocaleString('ko-KR') : ''; if (n && !r.on) { r.on = true; a.closest('.fs-row').classList.add('on'); a.closest('.fs-row').querySelector('[data-fs-on]').checked = true; } fsCount(); }
+  if (nm) { FS.rows[+nm.dataset.fsName].name = nm.value; fsCount(); }
+});
+$('#fs-body').addEventListener('change', e => {
+  const c = e.target.closest('[data-fs-on]'), cy = e.target.closest('[data-fs-cycle]');
+  if (c) { const r = FS.rows[+c.dataset.fsOn]; r.on = c.checked; c.closest('.fs-row').classList.toggle('on', c.checked); if (c.checked && !r.amount) setTimeout(() => c.closest('.fs-row').querySelector('[data-fs-amt]').focus(), 50); fsCount(); }
+  if (cy) { FS.rows[+cy.dataset.fsCycle].cycle = +cy.value; fsCount(); }
+});
+$('#fs-body').addEventListener('click', e => {
+  if (!e.target.closest('#fs-add')) return;
+  FS.rows.push({ name: '', amount: 0, category: '기타', on: true, cycle: 0, custom: true }); renderFxSetup();
+  setTimeout(() => { const el = $(`[data-fs-name="${FS.rows.length - 1}"]`); if (el) el.focus(); }, 50);
+});
+$('#fs-save').addEventListener('click', async () => {
+  const pick = FS.rows.filter(r => r.on && r.name.trim() && r.amount > 0);
+  if (!pick.length) return;
+  const btn = $('#fs-save'); btn.disabled = true; btn.textContent = '등록하고 있어요…';
   try {
-    const r = await api('fixed', { method: 'POST', body: { name: f.name, amount: f.amount, category: f.category || '기타', is_active: true } });
-    const nf = r && r[0] ? r[0] : { id: Date.now(), name: f.name, amount: f.amount, category: f.category, is_active: true };
-    S.fixed.push(nf);
-    // 이미 나간 내역도 고정지출로 표시 (이름이 같거나 자동 연결 규칙에 맞는 것)
-    const hits = S.tx.filter(t => t.type === '지출' && !t.is_fixed && t.date >= addDays(today(), -100) && (memoName(t) === f.name || fixedItemsFor(t, [nf]).length));
-    await Promise.all(hits.map(t => api('transactions', { method: 'PATCH', body: { id: t.id, is_fixed: true } }).then(() => { t.is_fixed = true; })));
-    toast(`${f.name}을(를) 고정지출로 등록했어요`); render();
-  } catch (err) { toast(err.message); b.disabled = false; }
+    const body = pick.map(r => ({ name: r.name.trim(), amount: r.amount, category: r.category || '기타', is_active: true }));
+    const created = await api('fixed', { method: 'POST', body });
+    const rows = Array.isArray(created) && created.length === body.length ? created : body.map((b, k) => ({ id: -1 - k, ...b }));
+    // 매년 나가는 것은 설정에 달 저장
+    const yearly = {}; pick.forEach((r, k) => { if (r.cycle && rows[k].id > 0) yearly[rows[k].id] = r.cycle; });
+    if (Object.keys(yearly).length) {
+      const settings = { ...(S.profile.settings || {}) }; settings.fixedYearly = { ...(settings.fixedYearly || {}), ...yearly };
+      await api('profiles', { method: 'PATCH', body: { settings } }); S.profile.settings = settings;
+    }
+    // 이미 나간 내역도 고정지출로 표시
+    const since = addDays(today(), -100);
+    const hits = S.tx.filter(t => t.type === '지출' && !t.is_fixed && t.date >= since && rows.some(f => memoName(t) === f.name || fixedItemsFor(t, [f]).length));
+    for (let k = 0; k < hits.length; k += 10) await Promise.all(hits.slice(k, k + 10).map(t => api('transactions', { method: 'PATCH', body: { id: t.id, is_fixed: true } })));
+    FS.rows = null;
+    await loadAll(); go('fixed'); toast(`고정지출 ${pick.length}개를 등록했어요`);
+  } catch (err) { toast('등록 실패: ' + err.message); btn.disabled = false; fsCount(); }
 });
 
 // ─── 렌더: 더보기 ────────────────────────────────────────────
@@ -2106,6 +2238,7 @@ function render() {
   if (S.tab === 'more') renderMore();
   if (S.tab === 'chat') renderChat();
   if (S.tab === 'cats') renderCats();
+  if (S.tab === 'fxsetup') { if (readOnly()) { go('fixed'); return; } renderFxSetup(); }
   if (S.tab === 'review') renderReview();
   if (S.tab === 'assets') { renderAssets(); refreshPrices(false); }
   if (S.tab === 'home') renderAssetsCard();
@@ -2117,7 +2250,9 @@ function go(tab) {
   S.tab = tab;
   $$('[data-view]').forEach(v => v.classList.toggle('hidden', v.id !== 'v-' + tab));
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  $('#fab').classList.toggle('hidden', ['more', 'fixed', 'review', 'assets', 'together', 'setup', 'chat', 'cats'].includes(tab));
+  $('#fab').classList.toggle('hidden', ['more', 'fixed', 'review', 'assets', 'together', 'setup', 'chat', 'cats', 'fxsetup'].includes(tab));
+  document.body.classList.toggle('on-fs', tab === 'fxsetup');
+  if (tab === 'fxsetup') FS.rows = null;
   document.body.classList.toggle('on-chat', tab === 'chat');
   if (tab === 'setup') S.setup = S.setup && S.setup.owner === S.me ? S.setup : null;
   window.scrollTo(0, 0);
