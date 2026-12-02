@@ -253,18 +253,33 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
 .lock p{color:var(--sub);font-size:14px;margin-bottom:20px}
 .lock .input{text-align:center;margin-bottom:10px}
 .lock .btn{width:100%}
+.lock .seg{margin:0 auto 16px;width:max-content}
+.lock form .input{text-align:left}
+.lock .alt{margin-top:18px;font-size:13px;color:var(--sub)}
+.lock .alt button{color:var(--accent);font-size:13px;text-decoration:underline}
+.acct-code{font-size:26px;font-weight:700;letter-spacing:.18em;text-align:center;padding:10px;border-radius:12px;background:var(--surface2);margin:8px 0}
 </style>
 </head>
 <body>
 
 <div id="lock" class="lock hidden">
-  <h1>🔒 가계부</h1>
-  <p>비밀번호를 입력해 주세요</p>
-  <form id="lock-form">
+  <img src="/icons/icon-192.png" alt="" width="64" height="64" style="border-radius:16px;margin-bottom:10px">
+  <h1>가계부</h1>
+  <p id="lock-sub">문자만 오면 저절로 쌓이는 가계부</p>
+  <div class="seg" id="lock-mode"><button data-m="login" class="on">로그인</button><button data-m="signup">처음이에요</button></div>
+  <form id="auth-form">
+    <input id="au-name" class="input hidden" autocomplete="nickname" placeholder="이름 또는 별명 (화면에 보여요)">
+    <input id="au-email" class="input" type="email" autocomplete="email" inputmode="email" placeholder="이메일">
+    <input id="au-pw" class="input" type="password" autocomplete="current-password" placeholder="비밀번호 (8자 이상)">
+    <button class="btn primary" type="submit" id="au-go">로그인</button>
+    <p class="sub hidden" id="au-terms" style="font-size:12px;margin-top:10px;line-height:1.5">가입하면 내 가계부 데이터는 나와, 내가 초대한 사람만 볼 수 있어요.</p>
+  </form>
+  <form id="lock-form" class="hidden">
     <input id="lock-input" class="input" type="password" autocomplete="current-password" inputmode="text" placeholder="비밀번호">
     <button class="btn primary" type="submit">열기</button>
   </form>
   <p id="lock-err" class="dn hidden" style="margin-top:12px">비밀번호가 맞지 않아요</p>
+  <div class="alt"><button type="button" id="lock-legacy">예전 비밀번호로 들어가기</button></div>
 </div>
 
 <div id="app" class="hidden">
@@ -443,9 +458,21 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
         <button class="link-row" id="rp-pdf" style="width:100%">지난 기간 리포트 PDF 보기 <span>›</span></button>
         <button class="link-row" id="rp-send" style="width:100%">지난 기간 리포트 메일로 보내기 <span>›</span></button>
       </div>
+      <div class="card" id="acct-card">
+        <h2>함께 쓰기</h2>
+        <div class="sub" id="ac-members" style="font-size:13px;margin:-4px 0 10px"></div>
+        <button class="link-row" id="ac-invite" style="width:100%">초대 코드 만들기 <span>›</span></button>
+        <div id="ac-code-box" class="hidden"><div class="acct-code num" id="ac-code"></div><div class="sub" id="ac-code-sub" style="font-size:12px;margin-bottom:8px"></div></div>
+        <button class="link-row" id="ac-join" style="width:100%">받은 코드로 연결하기 <span>›</span></button>
+        <button class="link-row hidden" id="ac-leave" style="width:100%">함께 쓰기 그만두기 <span>›</span></button>
+      </div>
       <div class="card">
-        <h2>기기</h2>
-        <button class="link-row" id="logout" style="width:100%">이 기기에서 잠그기 <span>›</span></button>
+        <h2>계정</h2>
+        <div class="sub" id="ac-email" style="font-size:13px;margin:-4px 0 10px"></div>
+        <button class="link-row hidden" id="ac-link" style="width:100%">이메일로 로그인할 수 있게 만들기 <span>›</span></button>
+        <button class="link-row" id="ac-sms" style="width:100%">단축어 키 새로 만들기 <span>›</span></button>
+        <div id="ac-sms-box" class="hidden"><div class="sub" style="font-size:12px;margin:6px 0 4px">단축어 '헤더' 값을 아래 키로 바꿔 주세요. 예전 키는 이제 안 돼요.</div><div id="ac-sms-key"></div></div>
+        <button class="link-row" id="logout" style="width:100%">로그아웃 <span>›</span></button>
       </div>
     </section>
 
@@ -1042,6 +1069,7 @@ function renderFixed() {
 
 // ─── 렌더: 더보기 ────────────────────────────────────────────
 function renderMore() {
+  renderAccount();
   $$('#cat-type button').forEach(b => b.classList.toggle('on', b.dataset.t === S.catType));
   const cats = S.cats.filter(c => c.type === S.catType).sort((a, b) => a.name.localeCompare(b.name));
   const counts = {};
@@ -1391,7 +1419,9 @@ function renderSetup() {
       ${copyRow(location.origin + '/api/sms')}
       <div class="sub" style="font-size:13px;line-height:1.7">펼치기(›) → 방법 <b>POST</b><br>→ 헤더 추가: 키</div>
       ${copyRow('x-app-token')}
-      <div class="sub" style="font-size:13px">값은 <b>이 앱에 들어올 때 쓴 내 비밀번호</b></div>
+      <div class="sub" style="font-size:13px;margin-bottom:6px">값은 <b>나만의 단축어 키</b>예요. 아래 버튼으로 만들고 복사해 붙여 넣으세요.</div>
+      ${d.smsKey ? copyRow(d.smsKey) : `<button class="btn ghost small" id="st-smskey">단축어 키 만들기</button>`}
+      <div class="sub" style="font-size:12px;margin-top:4px">이 키로는 문자 기록만 할 수 있어요. 잃어버리면 더보기 → 계정에서 새로 만들면 돼요.</div>
       <div class="sub" style="font-size:13px;line-height:1.7;margin-top:6px">→ 요청 본문 <b>JSON</b> → 새로운 필드 → 텍스트 → 키</div>
       ${copyRow('text')}
       <div class="sub" style="font-size:13px">값은 변수 <b>단축어 입력</b>을 고르고, 한 번 더 눌러 <b>콘텐츠</b>로 바꾸기 → 오른쪽 위 ✓</div></div>
@@ -1760,7 +1790,91 @@ async function boot() {
 
 // ─── 이벤트 ──────────────────────────────────────────────────
 $('#lock-form').addEventListener('submit', e => { e.preventDefault(); const v = $('#lock-input').value.trim(); if (!v) return; setToken(v); $('#lock-input').value = ''; boot(); });
-$('#logout').addEventListener('click', () => { if (confirm('이 기기에서 비밀번호를 지울까요?')) { setToken(''); showLock(false); } });
+// 로그인·가입
+let authMode = 'login';
+function setAuthMode(m) {
+  authMode = m;
+  $$('#lock-mode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  $('#au-name').classList.toggle('hidden', m !== 'signup');
+  $('#au-terms').classList.toggle('hidden', m !== 'signup');
+  $('#au-pw').setAttribute('autocomplete', m === 'signup' ? 'new-password' : 'current-password');
+  $('#au-go').textContent = m === 'signup' ? '가입하고 시작하기' : '로그인';
+  $('#lock-err').classList.add('hidden');
+}
+$('#lock-mode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) setAuthMode(b.dataset.m); });
+$('#lock-legacy').addEventListener('click', () => {
+  const legacy = $('#lock-form').classList.toggle('hidden') === false;
+  $('#auth-form').classList.toggle('hidden', legacy); $('#lock-mode').classList.toggle('hidden', legacy);
+  $('#lock-legacy').textContent = legacy ? '이메일로 로그인하기' : '예전 비밀번호로 들어가기';
+  $('#lock-err').classList.add('hidden');
+  setTimeout(() => (legacy ? $('#lock-input') : $('#au-email')).focus(), 50);
+});
+$('#auth-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = { email: $('#au-email').value.trim(), password: $('#au-pw').value, name: $('#au-name').value.trim() };
+  const btn = $('#au-go'); btn.disabled = true;
+  try {
+    const r = await fetch(API + '/api/account?action=' + authMode, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.token) { $('#lock-err').textContent = d.message || '다시 시도해 주세요'; $('#lock-err').classList.remove('hidden'); return; }
+    setToken(d.token); $('#au-pw').value = '';
+    boot();
+  } catch (er) { $('#lock-err').textContent = '연결에 실패했어요'; $('#lock-err').classList.remove('hidden'); }
+  finally { btn.disabled = false; }
+});
+$('#logout').addEventListener('click', async () => {
+  if (!confirm('이 기기에서 로그아웃할까요?')) return;
+  try { await api('account?action=logout', { method: 'POST', body: {} }); } catch (e) {}
+  setToken(''); showLock(false);
+});
+// 계정·함께 쓰기 (더보기)
+async function renderAccount() {
+  let a = null;
+  try { a = await api('account'); } catch (e) { return; }
+  S.account = a;
+  const others = S.profiles.filter(p => p.owner !== S.me).map(p => p.display_name || p.owner);
+  $('#ac-members').textContent = others.length ? `${others.join(', ')}님과 함께 쓰고 있어요. 서로의 내역을 볼 수 있어요 (고치기는 각자).` : '혼자 쓰고 있어요. 초대 코드를 보내면 서로의 내역을 볼 수 있어요.';
+  $('#ac-leave').classList.toggle('hidden', !others.length);
+  $('#ac-email').textContent = a.email ? `${a.email} 로 로그인해요` : '예전 비밀번호로 들어와 있어요.';
+  $('#ac-link').classList.toggle('hidden', !!a.email);
+}
+$('#ac-invite').addEventListener('click', async () => {
+  try {
+    const r = await api('account?action=invite', { method: 'POST', body: {} });
+    $('#ac-code').textContent = r.code;
+    $('#ac-code-sub').textContent = `3일 동안 한 번 쓸 수 있어요. 함께 쓸 사람이 가입한 뒤 더보기 → '받은 코드로 연결하기'에 넣으면 돼요.`;
+    $('#ac-code-box').classList.remove('hidden');
+    try { await navigator.clipboard.writeText(r.code); toast('코드를 복사했어요'); } catch (e) {}
+  } catch (e) { toast(e.message); }
+});
+$('#ac-join').addEventListener('click', async () => {
+  const code = (prompt('받은 초대 코드 8자리를 넣어 주세요') || '').trim();
+  if (!code) return;
+  try { await api('account?action=join', { method: 'POST', body: { code } }); toast('연결했어요'); await loadAll(); render(); renderAccount(); }
+  catch (e) { toast(e.message); }
+});
+$('#ac-leave').addEventListener('click', async () => {
+  if (!confirm('함께 쓰기를 그만둘까요? 서로의 내역이 더 이상 보이지 않아요. 내 데이터는 그대로예요.')) return;
+  try { await api('account?action=leave', { method: 'POST', body: {} }); toast('함께 쓰기를 그만뒀어요'); await loadAll(); setView(S.me); render(); renderAccount(); }
+  catch (e) { toast(e.message); }
+});
+$('#ac-link').addEventListener('click', async () => {
+  const email = (prompt('로그인에 쓸 이메일') || '').trim(); if (!email) return;
+  const password = prompt('새 비밀번호 (8자 이상)') || ''; if (!password) return;
+  try { await api('account?action=link', { method: 'POST', body: { email, password } }); toast('이제 이메일로도 로그인할 수 있어요'); renderAccount(); }
+  catch (e) { toast(e.message); }
+});
+async function makeSmsKey() { return (await api('account?action=sms-token', { method: 'POST', body: {} })).token; }
+$('#ac-sms').addEventListener('click', async () => {
+  if (!confirm('단축어 키를 새로 만들까요? 예전 키는 바로 쓸 수 없게 돼요.')) return;
+  try { const k = await makeSmsKey(); $('#ac-sms-key').innerHTML = copyRow(k); $('#ac-sms-box').classList.remove('hidden'); }
+  catch (e) { toast(e.message); }
+});
+document.addEventListener('click', async e => {
+  if (!e.target.closest('#st-smskey')) return;
+  try { setupDraft().smsKey = await makeSmsKey(); renderSetup(); }
+  catch (er) { toast(er.message); }
+});
 $$('.tabs button').forEach(b => b.addEventListener('click', () => go(b.dataset.tab)));
 document.addEventListener('click', e => {
   const vp = e.target.closest('[data-view-person]');

@@ -50,8 +50,9 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-app-token');
   if (req.method === 'OPTIONS') return res.status(200).end();
   const cron = isCron(req);
-  if (!cron && !requireAuth(req, res)) return;
+  if (!cron && !(await requireAuth(req, res))) return;
   const q = req.query || {};
+  if (!cron && q.owner && !req.members.includes(q.owner)) return res.status(403).json({ message: '볼 수 없는 사용자예요' });
   const owner = cron ? (process.env.APP_OWNER || '규원') : (q.owner || req.owner);
 
   try {
