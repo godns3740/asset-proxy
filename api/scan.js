@@ -76,7 +76,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ message: 'POST로 보내 주세요' });
   if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ message: '서버에 ANTHROPIC_API_KEY 가 설정되지 않았어요 (Vercel 환경변수)' });
 
-  const { kind = 'tx', image, mediaType = 'image/jpeg', hint = '' } = req.body || {};
+  const { kind = 'tx', image, mediaType = 'image/jpeg', hint = '', cats: draftCats } = req.body || {};
   if (!image || typeof image !== 'string') return res.status(400).json({ message: '이미지가 없어요' });
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(mediaType)) return res.status(400).json({ message: 'JPEG·PNG 이미지만 읽을 수 있어요' });
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -120,7 +120,8 @@ export default async function handler(req, res) {
     const isCardStatement = /카드/.test(data.source || '');
     const items = (data.items || []).filter(t => t && t.amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(t.date)).map(t => {
       const type = t.kind === '입금' ? '수입' : '지출';
-      const names = (Array.isArray(cr) ? cr : []).filter(c => c.type === type).map(c => c.name);
+      let names = (Array.isArray(cr) ? cr : []).filter(c => c.type === type).map(c => c.name);
+      if (!names.length && draftCats && Array.isArray(draftCats[type])) names = draftCats[type].map(String).slice(0, 60);   // 처음 설정 중: 기본 카테고리로 분류
       const merchant = String(t.merchant || '').trim() || '알 수 없음';
       let category = pickCategory(merchant, type, names, t.time);
       if (type === '수입' && salaryNames.some(n => merchant.includes(n))) category = names.find(n => n === '월급') || category;
