@@ -391,6 +391,36 @@ html,body{font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSys
 .toolbar .search{min-width:0}
 .toolbar .seg{flex-shrink:0}
 .icon-btn{width:36px;height:36px;padding:0;border-radius:12px;font-size:16px;display:inline-flex;align-items:center;justify-content:center}
+
+/* 홈: 쓴 돈 → 내역 */
+.hero-used{cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:0 0 var(--radius) var(--radius)}
+.hero-used:active{opacity:.75}
+.used-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.used-row .chev{font-size:26px;line-height:1;color:var(--muted);opacity:.55;font-weight:400;padding-left:8px}
+.back-btn{width:36px;height:36px;margin-left:-10px;font-size:28px;line-height:1;color:var(--text);display:inline-flex;align-items:center;justify-content:center}
+.top:has(.back-btn){justify-content:flex-start}
+/* 채팅 탭 */
+.ch-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px}
+.ch-acts button{background:var(--surface);border-radius:18px;padding:16px 14px;text-align:left;display:flex;flex-direction:column;gap:3px;transition:transform .08s}
+.ch-acts button:active{transform:scale(.97);background:var(--surface2)}
+.ch-acts i{font-style:normal;font-size:22px;margin-bottom:6px}
+.ch-acts b{font-size:15px;font-weight:700;letter-spacing:-.02em;color:var(--text)}
+.ch-acts span{font-size:12px;color:var(--sub)}
+.ch-ex-h{font-size:13px;font-weight:600;color:var(--sub);margin:0 2px 10px}
+#v-chat .chat-ex{gap:8px}
+#v-chat .chat-ex button{background:var(--surface);color:var(--text);font-size:14px;padding:10px 14px;border-radius:999px;text-align:left}
+#v-chat .chat-log{max-height:none;overflow:visible;gap:10px;margin-bottom:0}
+.ch-quick{display:flex;gap:6px;overflow-x:auto;padding:14px 0 4px;scrollbar-width:none}
+.ch-quick::-webkit-scrollbar{display:none}
+.ch-quick button{flex-shrink:0;background:var(--surface);color:var(--sub);font-size:13px;font-weight:500;padding:8px 12px;border-radius:999px}
+.chat-bar{position:fixed;left:0;right:0;bottom:calc(var(--tab-h) + var(--safe-b));z-index:45;background:linear-gradient(to bottom,rgba(16,16,20,0),var(--bg) 14px);padding:14px 0 10px}
+.chat-bar .chat-in{max-width:560px;margin:0 auto;padding:0 20px;align-items:flex-end}
+.chat-bar textarea{border-radius:22px;padding:11px 16px;min-height:44px;line-height:1.45}
+.ch-attach,.ch-send{flex-shrink:0;width:44px;height:44px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:22px}
+.ch-attach{background:var(--surface2);color:var(--sub)}
+.ch-send{background:var(--accent);color:#fff;font-weight:700}
+.ch-send:disabled{opacity:.4}
+body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
 </style>
 </head>
 <body>
@@ -455,9 +485,9 @@ html,body{font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSys
         <div class="hero-head"><div class="label" id="h-label">쓸 수 있는 돈</div><button class="goal-btn" id="h-goal">🎯 남길 돈 정하기</button></div>
         <div class="big num" id="h-remain">—</div>
         <span class="daily" id="h-daily"></span>
-        <div class="hero-used">
-          <div class="label">이번 달 쓴 돈</div>
-          <div class="big num" id="h-used">—</div>
+        <div class="hero-used" data-go="tx" role="button" aria-label="이번 달 내역 보기">
+          <div class="used-row"><div><div class="label">이번 달 쓴 돈</div>
+          <div class="big num" id="h-used">—</div></div><span class="chev" aria-hidden="true">›</span></div>
           <div class="bar" id="h-bar"><i style="width:0"></i></div>
           <div class="bar-legend num"><span id="h-spent"></span><span id="h-usable"></span></div>
         </div>
@@ -510,7 +540,7 @@ html,body{font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSys
     <!-- TRANSACTIONS -->
     <section id="v-tx" data-view class="hidden">
       <div class="top">
-        <h1 id="tx-title">내역</h1><button class="btn small ghost icon-btn" data-chat aria-label="말로 고치기" title="말로 고치기" style="margin-left:auto;margin-right:6px">💬</button>
+        <button class="back-btn" data-go="home" aria-label="홈으로">‹</button><h1 id="tx-title" style="margin-right:auto">내역</h1>
         <div class="cycle-nav">
           <button data-cycle="-1" aria-label="이전 달">‹</button>
           <button data-cycle="1" aria-label="다음 달">›</button>
@@ -565,14 +595,45 @@ html,body{font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSys
     </section>
 
     <!-- MORE -->
+    <section id="v-chat" data-view class="hidden">
+      <div class="top"><h1>무엇을 도와드릴까요?</h1></div>
+      <div id="ch-home">
+        <div class="ch-acts">
+          <button data-act="add"><i>✏️</i><b>내역 직접 추가</b><span>손으로 바로 적어요</span></button>
+          <button data-act="scan"><i>📷</i><b>사진으로 내역 넣기</b><span>앱 캡처를 읽어요</span></button>
+          <button data-act="cats"><i>🏷️</i><b>카테고리 수정</b><span>추가·이름·색 바꾸기</span></button>
+          <button data-act="tx"><i>📋</i><b>이번 달 내역</b><span>목록·달력으로 보기</span></button>
+          <button data-act="review"><i>✅</i><b>확인할 내역</b><span>카테고리 정리하기</span></button>
+          <button data-act="fixed"><i>📅</i><b>고정지출 관리</b><span>매달 나가는 돈</span></button>
+          <button data-act="goal"><i>🎯</i><b>남길 돈 정하기</b><span>쓸 수 있는 돈 기준</span></button>
+          <button data-act="assets"><i>🏦</i><b>자산 맞추기</b><span>계좌 목록 캡처로</span></button>
+        </div>
+        <div class="ch-ex-h">이렇게 말해도 돼요</div>
+        <div class="chat-ex" id="ch-ex">
+          <button data-ex="오늘 점심 12000원 체크카드로 썼어, 추가해줘">오늘 점심 12,000원 추가해줘</button>
+          <button data-ex="어제 쿠팡 결제는 생활비로 바꿔줘">어제 쿠팡 결제는 생활비로 바꿔줘</button>
+          <button data-ex="두우정보통신으로 나가는 건 인터넷비 고정지출이야">두우정보통신은 인터넷비야</button>
+          <button data-ex="이번 달 배달에 얼마 썼어?">이번 달 배달에 얼마 썼어?</button>
+          <button data-ex="카테고리에 '반려동물' 추가해줘">카테고리에 반려동물 추가해줘</button>
+        </div>
+      </div>
+      <div class="chat-log" id="ch-log"></div>
+      <div class="ch-quick hidden" id="ch-quick">
+        <button data-act="add">✏️ 직접 추가</button><button data-act="scan">📷 사진</button><button data-act="cats">🏷️ 카테고리</button><button data-act="tx">📋 내역</button><button data-act="fixed">📅 고정지출</button><button data-act="new">🔄 새 대화</button>
+      </div>
+      <div class="chat-bar">
+        <div class="chat-in">
+          <button class="ch-attach" id="ch-attach" aria-label="사진 첨부">＋</button>
+          <input type="file" id="ch-file" accept="image/*" multiple class="hidden">
+          <textarea class="input" id="ch-text" rows="1" placeholder="무엇이든 말해 주세요"></textarea>
+          <button class="ch-send" id="ch-send" aria-label="보내기">↑</button>
+        </div>
+      </div>
+    </section>
+
     <section id="v-more" data-view class="hidden">
       <div class="top"><h1>더보기</h1></div>
-      <div class="card">
-        <h2>말로 고치기</h2>
-        <div class="sub" style="font-size:13px;margin:-4px 0 10px">"두우정보통신은 인터넷비야", "어제 쿠팡은 생활비로" 처럼 말하면 찾아서 고칠 내용을 보여 드려요. 적용을 눌러야 바뀌어요.</div>
-        <button class="link-row" data-chat style="width:100%">💬 말로 고치기 <span>›</span></button>
-      </div>
-      <div class="card">
+      <div class="card" id="cat-card">
         <h2>카테고리 <button class="btn small ghost" id="cat-add">+ 추가</button></h2>
         <div class="seg" id="cat-type" style="margin-bottom:10px;width:max-content">
           <button data-t="지출" class="on">지출</button>
@@ -623,7 +684,7 @@ html,body{font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSys
 
   <div class="tabs"><nav>
     <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>홈</button>
-    <button data-tab="tx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>내역</button>
+    <button data-tab="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg>채팅</button>
     <button data-tab="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 12l2 2 4-4"/></svg>확인<span class="tab-badge hidden" id="rv-badge"></span></button>
     <button data-tab="fixed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>고정지출</button>
     <button data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>더보기</button>
@@ -660,19 +721,6 @@ html,body{font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSys
     <button class="btn ghost" data-close>취소</button>
     <button class="btn primary" id="t-save">저장</button>
   </div>
-</div>
-
-<div class="sheet" id="sh-chat" role="dialog" aria-modal="true">
-  <div class="grab"></div>
-  <h3>💬 말로 고치기</h3>
-  <div class="chat-log" id="ch-log"></div>
-  <div class="chat-ex" id="ch-ex">
-    <button data-ex="어제 쿠팡 결제는 생활비로 바꿔줘">어제 쿠팡 결제는 생활비로</button>
-    <button data-ex="이번 달 배달 내역 보여줘">이번 달 배달 내역 보여줘</button>
-    <button data-ex="두우정보통신으로 나가는 건 인터넷비 고정지출이야">두우정보통신은 인터넷비야</button>
-  </div>
-  <div class="chat-in"><textarea class="input" id="ch-text" rows="1" placeholder="고칠 내용을 말해 주세요"></textarea><button class="btn primary" id="ch-send">보내기</button></div>
-  <div class="sub" style="font-size:11px;margin-top:8px">Claude AI가 내 가계부 데이터를 읽고 제안해요. 바꾸는 건 '적용'을 눌러야 반영돼요.</div>
 </div>
 
 <div class="sheet" id="sh-scan" role="dialog" aria-modal="true">
@@ -1731,6 +1779,7 @@ function render() {
   if (S.tab === 'tx') renderTx();
   if (S.tab === 'fixed') renderFixed();
   if (S.tab === 'more') renderMore();
+  if (S.tab === 'chat') renderChat();
   if (S.tab === 'review') renderReview();
   if (S.tab === 'assets') { renderAssets(); refreshPrices(false); }
   if (S.tab === 'home') renderAssetsCard();
@@ -1742,7 +1791,8 @@ function go(tab) {
   S.tab = tab;
   $$('[data-view]').forEach(v => v.classList.toggle('hidden', v.id !== 'v-' + tab));
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  $('#fab').classList.toggle('hidden', ['more', 'fixed', 'review', 'assets', 'together', 'setup'].includes(tab));
+  $('#fab').classList.toggle('hidden', ['more', 'fixed', 'review', 'assets', 'together', 'setup', 'chat'].includes(tab));
+  document.body.classList.toggle('on-chat', tab === 'chat');
   if (tab === 'setup') S.setup = S.setup && S.setup.owner === S.me ? S.setup : null;
   window.scrollTo(0, 0);
   render();
@@ -2140,15 +2190,37 @@ function renderChat() {
         ${CH.proposal.changes.map((c, k) => `<label><input type="checkbox" data-ch-pick="${k}" ${c.on !== false ? 'checked' : ''}><span>${esc(c.label || `${c.action} ${c.table}`)}</span></label>`).join('')}
         <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost small" id="ch-skip" style="flex:1">안 할래요</button><button class="btn primary small" id="ch-apply" style="flex:1">적용</button></div></div>` : '')
     + (CH.busy ? '<div class="chat-msg bot wait">찾아보는 중… (10~40초)</div>' : '');
-  $('#ch-ex').classList.toggle('hidden', CH.msgs.length > 0);
+  const started = CH.msgs.length > 0;
+  $('#ch-home').classList.toggle('hidden', started);
+  $('#ch-quick').classList.toggle('hidden', !started);
   $('#ch-send').disabled = CH.busy;
-  log.scrollTop = log.scrollHeight;
+  if (started && S.tab === 'chat') requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
 }
-function openChat() { closeSheets(); openSheet('#sh-chat'); renderChat(); setTimeout(() => $('#ch-text').focus(), 250); }
+function openChat() { closeSheets(); go('chat'); }
+function chatAct(act) {
+  if (act === 'add') return openTx(null);
+  if (act === 'scan') return openScan('tx');
+  if (act === 'assets') return openScan('assets');
+  if (act === 'goal') return openGoal();
+  if (act === 'new') { CH.msgs = []; CH.proposal = null; return renderChat(); }
+  if (act === 'cats') { go('more'); const c = $('#cat-card'); if (c) setTimeout(() => c.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); return; }
+  go(act);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && b.closest('#v-chat')) chatAct(b.dataset.act); });
+$('#ch-attach').addEventListener('click', () => { if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`); $('#ch-file').click(); });
+$('#ch-file').addEventListener('change', e => {
+  const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+  if (CH.proposal) { CH.msgs.push({ role: 'assistant', content: '(제안은 적용하지 않았어요)' }); CH.proposal = null; }
+  CH.msgs.push({ role: 'user', content: `📷 사진 ${files.length}장` });
+  CH.msgs.push({ role: 'assistant', content: '사진에서 내역을 읽을게요. 읽은 목록을 확인하고 저장을 눌러 주세요.' });
+  renderChat();
+  openScan('tx'); runScan(files);
+});
+$('#ch-text').addEventListener('input', e => { const t = e.target; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; });
 async function sendChat(text) {
   text = (text || '').trim(); if (!text || CH.busy) return;
   if (CH.proposal) { CH.msgs.push({ role: 'assistant', content: '(제안은 적용하지 않았어요)' }); CH.proposal = null; }
-  CH.msgs.push({ role: 'user', content: text }); CH.busy = true; $('#ch-text').value = ''; renderChat();
+  CH.msgs.push({ role: 'user', content: text }); CH.busy = true; $('#ch-text').value = ''; $('#ch-text').style.height = ''; renderChat();
   try {
     const r = await api('assistant', { method: 'POST', body: { messages: CH.msgs.slice(-12) } });
     CH.msgs.push({ role: 'assistant', content: r.reply || '...' });
@@ -2169,10 +2241,10 @@ async function applyChat() {
   } catch (e) { toast('적용 실패: ' + e.message); }
   renderChat();
 }
-document.addEventListener('click', e => { if (e.target.closest('[data-chat]')) openChat(); });
+
 $('#ch-send').addEventListener('click', () => sendChat($('#ch-text').value));
 $('#ch-text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat($('#ch-text').value); } });
-$('#ch-ex').addEventListener('click', e => { const b = e.target.closest('[data-ex]'); if (b) sendChat(b.dataset.ex); });
+$('#ch-ex').addEventListener('click', e => { const b = e.target.closest('[data-ex]'); if (b) { $('#ch-text').value = b.dataset.ex; $('#ch-text').dispatchEvent(new Event('input')); $('#ch-text').focus(); } });
 $('#ch-log').addEventListener('click', e => {
   if (e.target.closest('#ch-apply')) applyChat();
   else if (e.target.closest('#ch-skip')) { CH.msgs.push({ role: 'assistant', content: '알겠어요. 바꾸지 않았어요.' }); CH.proposal = null; renderChat(); }
