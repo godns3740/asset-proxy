@@ -226,6 +226,18 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
 .pick button.on{border-color:var(--text);color:var(--text)}
 .check{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--sub)}
 .check input{width:18px;height:18px;accent-color:var(--accent)}
+.scan-drop{display:block;border:1.5px dashed var(--border);border-radius:14px;padding:18px;text-align:center;color:var(--sub);font-size:14px;margin-bottom:12px;cursor:pointer}
+.scan-drop b{display:block;color:var(--text);font-size:15px;margin-bottom:4px}
+.scan-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
+.scan-row:last-child{border-bottom:0}
+.scan-row input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.scan-row .t1{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scan-row .t2{font-size:12px;color:var(--sub);display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:2px}
+.scan-row select{background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:16px;padding:1px 4px;max-width:140px}
+.scan-row .amt{font-size:14px;font-weight:600;text-align:right;white-space:nowrap}
+.scan-row.off .t1,.scan-row.off .amt{color:var(--muted);text-decoration:line-through}
+.scan-sum{font-size:13px;color:var(--sub);margin:10px 0 12px;line-height:1.6}
+.scan-warn{font-size:13px;color:var(--yellow);background:rgba(251,191,36,.1);border-radius:10px;padding:8px 10px;margin-bottom:10px;line-height:1.5}
 .sheet-actions{display:flex;gap:8px;margin-top:6px}
 .sheet-actions .btn{flex:1}
 .colors{display:flex;flex-wrap:wrap;gap:8px}
@@ -333,7 +345,7 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
 
     <!-- ASSETS -->
     <section id="v-assets" data-view class="hidden">
-      <div class="top"><h1>내 돈은 어디에</h1><div style="display:flex;gap:6px"><button class="btn small ghost" id="as-refresh">시세 ↻</button><button class="btn small ghost" data-go="home">닫기</button></div></div>
+      <div class="top"><h1>내 돈은 어디에</h1><div style="display:flex;gap:6px"><button class="btn small ghost" data-scan="assets">📷 캡처</button><button class="btn small ghost" id="as-refresh">시세 ↻</button><button class="btn small ghost" data-go="home">닫기</button></div></div>
       <div class="card hero">
         <div class="label">전체</div>
         <div class="big num" id="as-total">—</div>
@@ -457,7 +469,7 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
   <div class="grab"></div>
   <h3 id="sh-tx-title">내역 추가</h3>
   <div id="t-sms-box" class="hidden" style="margin:-6px 0 14px">
-    <button class="btn ghost small" id="t-sms-toggle">📋 문자 붙여 넣어 기록하기</button>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn ghost small" id="t-sms-toggle">📋 문자 붙여 넣어 기록하기</button><button class="btn ghost small" data-scan="tx">📷 캡처로 여러 건 넣기</button></div>
     <div id="t-sms-area" class="hidden" style="margin-top:8px">
       <textarea class="input" id="t-sms-text" rows="5" placeholder="놓친 결제·입출금 문자를 길게 눌러 복사해서 붙여 넣으세요"></textarea>
       <button class="btn primary" id="t-sms-send" style="width:100%;margin-top:8px">문자로 기록하기</button>
@@ -479,6 +491,21 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
     <button class="btn danger hidden" id="t-del">삭제</button>
     <button class="btn ghost" data-close>취소</button>
     <button class="btn primary" id="t-save">저장</button>
+  </div>
+</div>
+
+<div class="sheet" id="sh-scan" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h3 id="sc-title">캡처로 내역 넣기</h3>
+  <label class="scan-drop" id="sc-drop"><input type="file" id="sc-file" accept="image/*" multiple hidden><b id="sc-drop-t">캡처 고르기</b><span id="sc-drop-s">은행·카드 앱의 거래내역 화면을 여러 장 골라도 돼요. 길게 캡처한 화면도 괜찮아요.</span></label>
+  <div class="sub" id="sc-status" style="font-size:13px;margin-bottom:8px"></div>
+  <div id="sc-warn"></div>
+  <div id="sc-list"></div>
+  <div class="scan-sum" id="sc-sum"></div>
+  <div class="sub" style="font-size:11px;margin-bottom:12px">캡처는 내용을 읽는 데만 쓰고(Claude AI) 저장하지 않아요. 저장하기 전에 꼭 확인해 주세요.</div>
+  <div class="sheet-actions">
+    <button class="btn ghost" data-close>닫기</button>
+    <button class="btn primary" id="sc-save" disabled>저장</button>
   </div>
 </div>
 
@@ -1802,6 +1829,126 @@ $('#rp-send').addEventListener('click', async () => {
   catch (e) { toast(e.message); }
 });
 $('#c-del').addEventListener('click', deleteCat);
+// ─── 캡처로 내역·자산 넣기 ────────────────────────────────────
+// 긴 캡처는 세로로 잘라서(조금씩 겹치게) 한 조각씩 서버로 보내 읽고, 확인 목록을 보여 준 뒤 저장
+const SC = { kind: 'tx', rows: [], busy: false };
+const scKey = r => [r.date, r.time, r.type, r.amount, r.merchant.replace(/\s/g, '')].join('|');
+async function imageSlices(file) {
+  const bmp = await createImageBitmap(file);
+  const W = Math.min(bmp.width, 1000), scale = W / bmp.width, H = Math.round(bmp.height * scale);
+  const SLICE = 1500, OVER = 160, out = [];
+  for (let y = 0; y < H; y += SLICE - OVER) {
+    const h = Math.min(SLICE, H - y);
+    const c = document.createElement('canvas'); c.width = W; c.height = h;
+    c.getContext('2d').drawImage(bmp, 0, y / scale, bmp.width, h / scale, 0, 0, W, h);
+    out.push(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+    if (y + h >= H) break;
+  }
+  if (bmp.close) bmp.close();
+  return out;
+}
+function openScan(kind) {
+  if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
+  SC.kind = kind; SC.rows = []; SC.busy = false;
+  $('#sc-title').textContent = kind === 'assets' ? '캡처로 자산 맞추기' : '캡처로 내역 넣기';
+  $('#sc-drop-s').textContent = kind === 'assets' ? '토스 "내 계좌"나 은행 앱의 계좌 목록 화면을 골라 주세요.' : '은행·카드 앱의 거래내역 화면을 여러 장 골라도 돼요. 길게 캡처한 화면도 괜찮아요.';
+  $('#sc-file').value = ''; $('#sc-status').textContent = ''; $('#sc-warn').innerHTML = ''; $('#sc-list').innerHTML = ''; $('#sc-sum').textContent = '';
+  $('#sc-save').disabled = true;
+  closeSheets(); openSheet('#sh-scan');
+}
+async function runScan(files) {
+  if (SC.busy || !files.length) return;
+  SC.busy = true; $('#sc-save').disabled = true;
+  const slices = [];
+  try { for (const f of files) slices.push(...await imageSlices(f)); }
+  catch (e) { SC.busy = false; return toast('이미지를 열 수 없어요: ' + e.message); }
+  let hint = '', fail = 0;
+  for (let i = 0; i < slices.length; i++) {
+    $('#sc-status').textContent = `읽는 중… ${i + 1}/${slices.length} 조각 (조각마다 10~30초 걸려요)`;
+    try {
+      const r = await api('scan', { method: 'POST', body: { kind: SC.kind, image: slices[i], mediaType: 'image/jpeg', hint } });
+      if (SC.kind === 'assets') r.accounts.forEach(a => SC.rows.push(assetRow(a)));
+      else {
+        r.items.forEach(t => { if (!SC.rows.some(x => scKey(x) === scKey(t))) SC.rows.push(txRowFromScan(t)); });   // 겹친 부분 중복 제거
+        if (r.items.length) hint = r.items[r.items.length - 1].date;
+      }
+    } catch (e) { fail++; toast(e.message); if (e.message === 'unauthorized') break; }
+    renderScan();
+  }
+  SC.busy = false;
+  $('#sc-status').textContent = `${slices.length}조각 읽기 끝${fail ? ` · ${fail}조각 실패` : ''}. 아래 목록을 확인하고 저장하세요.`;
+  renderScan();
+}
+function txRowFromScan(t) {
+  const memo = t.time ? `${t.merchant} · ${t.time}` : t.merchant;
+  // 이미 있는 내역: 같은 날짜·금액·종류에 이름이 비슷하거나 시간이 같으면 중복
+  const dup = S.tx.some(x => x.date === t.date && Number(x.amount) === t.amount && x.type === t.type
+    && (memoTime(x) && t.time ? memoTime(x) === t.time : (memoName(x).includes(t.merchant) || t.merchant.includes(memoName(x)) || normName(memoName(x)).includes(normName(t.merchant)))));
+  const note = dup ? '이미 있음' : t.self ? '내 계좌 이체' : t.cardBill ? '카드값' : t.cancel ? '취소' : '';
+  return { ...t, memo, dup, note, on: !note };
+}
+function assetRow(a) {
+  const name = a.institution && !a.name.includes(a.institution) ? `${a.institution} ${a.name}` : a.name;
+  const type = { 입출금: '현금', 예금: '적금', 적금: '적금', 청약: '적금', 투자: '국내주식', 연금: '퇴직연금', 모임통장: '기타', 기타: '기타' }[a.kind] || '기타';
+  const n = normName(name);
+  const match = S.assets.find(x => normName(x.name) === n) || S.assets.find(x => normName(x.name).includes(normName(a.name)) && normName(a.name).length >= 4);
+  const note = a.excluded ? '합계 제외' : match ? (Number(match.amount) === a.amount ? '변동 없음' : `${W(Number(match.amount))} → 바꿈`) : '새로 추가';
+  return { ...a, name, type, match, note, on: !a.excluded && !(match && Number(match.amount) === a.amount) };
+}
+function renderScan() {
+  const rows = SC.rows;
+  if (SC.kind === 'assets') {
+    $('#sc-list').innerHTML = rows.map((r, i) => `<label class="scan-row ${r.on ? '' : 'off'}"><input type="checkbox" data-sc="${i}" ${r.on ? 'checked' : ''}>
+      <span><span class="t1" style="display:block">${esc(r.name)}</span><span class="t2"><span>${esc(r.kind)}</span><span class="badge">${esc(r.note)}</span></span></span>
+      <span class="amt num">${W(r.amount)}</span></label>`).join('');
+    const on = rows.filter(r => r.on);
+    $('#sc-sum').textContent = rows.length ? `${on.length}개 저장 · 새로 추가 ${on.filter(r => !r.match).length} · 잔액 바꿈 ${on.filter(r => r.match).length}` : '';
+  } else {
+    const sorted = rows.map((r, i) => [r, i]).sort((a, b) => (b[0].date + b[0].time).localeCompare(a[0].date + a[0].time));
+    const catOpts = type => S.cats.filter(c => c.type === type).map(c => c.name);
+    $('#sc-list').innerHTML = sorted.map(([r, i]) => `<div class="scan-row ${r.on ? '' : 'off'}"><input type="checkbox" data-sc="${i}" ${r.on ? 'checked' : ''}>
+      <span><span class="t1" style="display:block">${esc(r.merchant)}</span><span class="t2"><span class="num">${esc(r.date.slice(5).replace('-', '/'))}${r.time ? ' ' + esc(r.time) : ''}</span>
+        <select data-sc-cat="${i}">${[...new Set([r.category, ...catOpts(r.type)])].map(c => `<option ${c === r.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+        ${r.fixedName ? `<span class="badge">고정 · ${esc(r.fixedName)}</span>` : ''}${r.note ? `<span class="badge">${esc(r.note)}</span>` : ''}</span></span>
+      <span class="amt num ${r.type === '수입' ? 'up' : ''}">${r.type === '수입' ? '+' : '-'}${W(r.amount).replace(/^-/, '')}</span></div>`).join('');
+    const on = rows.filter(r => r.on);
+    const out = on.filter(r => r.type === '지출').reduce((a, r) => a + r.amount, 0), inc = on.filter(r => r.type === '수입').reduce((a, r) => a + r.amount, 0);
+    $('#sc-sum').innerHTML = rows.length ? `${on.length}건 저장 · 지출 ${W(out)} · 수입 ${W(inc)}<br>회색 줄(이미 있음·내 계좌 이체·카드값·취소)은 빼고 저장해요. 필요하면 체크하세요.` : '';
+    // 잔액 이어짐 확인: 시간순으로 앞 잔액 ± 금액 = 다음 잔액
+    const chain = rows.filter(r => r.balance != null && r.time).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    let gaps = 0;
+    for (let k = 1; k < chain.length; k++) { const p = chain[k - 1], c = chain[k]; if (p.balance + (c.type === '수입' ? c.amount : -c.amount) !== c.balance) gaps++; }
+    $('#sc-warn').innerHTML = gaps ? `<div class="scan-warn">⚠️ 잔액이 이어지지 않는 곳이 ${gaps}군데 있어요. 그 사이 캡처가 빠졌거나 같은 시각 거래 순서가 바뀐 것일 수 있어요.</div>` : (chain.length > 2 ? '<div class="sub" style="font-size:12px;margin-bottom:8px">✓ 잔액이 처음부터 끝까지 이어져요. 빠진 거래가 없어요.</div>' : '');
+  }
+  $('#sc-save').disabled = SC.busy || !rows.some(r => r.on);
+}
+async function saveScan() {
+  const on = SC.rows.filter(r => r.on);
+  if (!on.length) return;
+  const btn = $('#sc-save'); btn.disabled = true;
+  try {
+    if (SC.kind === 'assets') {
+      const stamp = `[직접 ${fmtMD(today())}]`;
+      for (const r of on.filter(r => r.match)) await api('assets', { method: 'PATCH', body: { id: r.match.id, amount: r.amount, memo: (String(r.match.memo || '').replace(STAMP_RE, '') + ' ' + stamp).trim() } });
+      const add = on.filter(r => !r.match).map(r => ({ name: r.name, type: r.type, amount: r.amount, status: '운용중', monthly: 0, rate: 0, start_date: null, maturity: null, memo: `${r.kind === '모임통장' || r.excluded ? '모임통장 · 합계 제외 ' : ''}${stamp}` }));
+      if (add.length) await api('assets', { method: 'POST', body: add });
+    } else {
+      const body = on.map(r => ({ date: r.date, type: r.type, category: r.category, payment: r.payment, amount: r.amount, is_fixed: !!r.fixedName,
+        memo: r.fixedName && !normName(r.merchant).includes(normName(r.fixedName)) ? `${r.fixedName} (${r.merchant})${r.time ? ' · ' + r.time : ''}` : r.memo }));
+      for (let k = 0; k < body.length; k += 50) await api('transactions', { method: 'POST', body: body.slice(k, k + 50) });
+    }
+    closeSheets(); toast(`${on.length}${SC.kind === 'assets' ? '개 자산' : '건'} 저장했어요`);
+    await loadAll(); render();
+  } catch (e) { toast('저장 실패: ' + e.message); btn.disabled = false; }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-scan]'); if (b) openScan(b.dataset.scan); });
+$('#sc-file').addEventListener('change', e => runScan([...e.target.files]));
+$('#sc-list').addEventListener('change', e => {
+  const c = e.target.closest('[data-sc]'); if (c) { SC.rows[+c.dataset.sc].on = c.checked; renderScan(); return; }
+  const s = e.target.closest('[data-sc-cat]'); if (s) SC.rows[+s.dataset.scCat].category = s.value;
+});
+$('#sc-save').addEventListener('click', saveScan);
+
 // 남길 돈 (목표)
 function goalHint() {
   const s = cycleSummary(cycleOf(today())), g = digits($('#g-amount').value), base = s.income - s.fixed;

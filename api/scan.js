@@ -1,0 +1,141 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { requireAuth } from './_auth.js';
+import { pickCategory } from './_sms-parse.js';
+import { matchFixed } from './sms.js';
+
+// 캡처(스크린샷) 한 장을 읽어 거래내역 또는 자산 목록으로 돌려줍니다. 저장은 하지 않아요 (앱에서 확인 후 저장).
+// POST /api/scan  { kind: 'tx' | 'assets', image: base64(JPEG/PNG), mediaType, hint? }
+// 이미지는 Claude API 로만 보내고 서버에 남기지 않습니다.
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_KEY = process.env.SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+const headers = () => ({ apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` });
+const enc = encodeURIComponent;
+const MODEL = 'claude-opus-5-5';
+
+const TX_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['source', 'items'],
+  properties: {
+    source: { type: 'string', description: '은행·카드사·앱 이름 (예: 새마을금고, 현대카드, 카카오뱅크, 토스). 모르면 빈 문자열' },
+    items: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['date', 'time', 'kind', 'merchant', 'amount', 'balance', 'method'],
+        properties: {
+          date: { type: 'string', description: 'YYYY-MM-DD' },
+          time: { type: 'string', description: 'HH:MM, 화면에 없으면 빈 문자열' },
+          kind: { type: 'string', enum: ['입금', '출금', '결제', '취소'] },
+          merchant: { type: 'string', description: '가맹점·상대방 이름. 보조 설명(예: 네이버페이 아래 작은 글씨 가게명)이 있으면 "네이버페이 (가게명)" 형태' },
+          amount: { type: 'integer', description: '원 단위 양수' },
+          balance: { anyOf: [{ type: 'integer' }, { type: 'null' }], description: '거래 후 잔액. 없으면 null' },
+          method: { type: 'string', description: '화면에 보이는 거래 방식 (카드, 스마트뱅킹, 오픈, CMS, 지로, 타행, 일시불, 할부 등). 없으면 빈 문자열' },
+        },
+      },
+    },
+  },
+};
+const ASSET_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['accounts'],
+  properties: {
+    accounts: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false, required: ['institution', 'name', 'kind', 'amount', 'excluded'],
+        properties: {
+          institution: { type: 'string', description: '은행·증권사 이름. 로고만 있으면 추정, 모르면 빈 문자열' },
+          name: { type: 'string', description: '계좌·상품 이름 (화면 그대로)' },
+          kind: { type: 'string', enum: ['입출금', '예금', '적금', '청약', '투자', '연금', '모임통장', '기타'] },
+          amount: { type: 'integer', description: '잔액(원)' },
+          excluded: { type: 'boolean', description: '화면에서 "합계에 포함되지 않아요" 등 합계 제외로 표시된 계좌면 true' },
+        },
+      },
+    },
+  },
+};
+
+function prompt(kind, hint, today) {
+  if (kind === 'assets') return `이 휴대폰 캡처는 금융 앱의 계좌·자산 목록이에요. 보이는 계좌를 빠짐없이 순서대로 적어 주세요.
+- 합계 줄(예: "입출금 1,619,022원")은 계좌가 아니니 빼요. 0원 계좌도 적어요.
+- 계좌번호 전체나 개인 이름은 name 에 넣지 말아요.`;
+  return `이 휴대폰 캡처는 은행·카드 앱의 거래내역 화면이에요. 오늘은 ${today}예요. 보이는 거래를 빠짐없이 화면 순서대로 적어 주세요.
+- 날짜 머리글(예: "2026.10.21", "26. 11. 10 (화)")이 그 아래 거래들의 날짜예요. 연도가 없으면 오늘 기준으로 가장 최근 과거 연도로 정해요.
+- 화면 맨 위가 날짜 머리글 없이 시작하면 앞 화면에 이어지는 거래예요.${hint ? ` 앞 화면의 마지막 날짜는 ${hint}예요. 목록이 최신순이면 이 부분은 그 날짜이거나 더 이전이에요.` : ' 날짜를 알 수 없으면 바로 아래 머리글 날짜를 기준으로 추정해요.'}
+- 위아래로 잘려서 금액이나 이름이 다 보이지 않는 거래는 빼요.
+- 명세서 맨 위 총액, 적립 예정, "분할결제 신청하기" 같은 안내는 거래가 아니에요.
+- 입금(파란 글씨, + 표시)은 "입금", 빠져나간 돈은 "출금", 카드 명세서의 사용 내역은 "결제", 취소는 "취소"예요.`;
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-app-token');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!requireAuth(req, res)) return;
+  if (req.method !== 'POST') return res.status(405).json({ message: 'POST로 보내 주세요' });
+  if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ message: '서버에 ANTHROPIC_API_KEY 가 설정되지 않았어요 (Vercel 환경변수)' });
+
+  const { kind = 'tx', image, mediaType = 'image/jpeg', hint = '' } = req.body || {};
+  if (!image || typeof image !== 'string') return res.status(400).json({ message: '이미지가 없어요' });
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(mediaType)) return res.status(400).json({ message: 'JPEG·PNG 이미지만 읽을 수 있어요' });
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+
+  try {
+    const client = new Anthropic();
+    const response = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',   // 드물게 거절되면 다른 모델이 이어서 처리
+      output_config: { format: { type: 'json_schema', schema: kind === 'assets' ? ASSET_SCHEMA : TX_SCHEMA } },
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: mediaType, data: image } },
+          { type: 'text', text: prompt(kind, String(hint).slice(0, 20), today) },
+        ],
+      }],
+    });
+    if (response.stop_reason === 'refusal') return res.status(422).json({ message: '이 이미지는 읽을 수 없었어요' });
+    if (response.stop_reason === 'max_tokens') return res.status(422).json({ message: '내역이 너무 많아요. 캡처를 나눠서 올려 주세요' });
+    const textBlock = response.content.find(b => b.type === 'text');
+    const data = JSON.parse(textBlock ? textBlock.text : '{}');
+    const usage = { input: response.usage.input_tokens, output: response.usage.output_tokens };
+    if (kind === 'assets') return res.status(200).json({ ok: true, accounts: data.accounts || [], usage });
+
+    // 거래내역: 카테고리·내 계좌 이체·카드값·고정지출 표시를 붙여서 돌려줌
+    const me = req.owner, mine = `&owner=eq.${enc(me)}`;
+    const [pr, cr, fr] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/profiles?owner=eq.${enc(me)}&limit=1`, { headers: headers() }).then(r => r.json()).catch(() => []),
+      fetch(`${SUPABASE_URL}/rest/v1/categories?select=name,type${mine}`, { headers: headers() }).then(r => r.json()).catch(() => []),
+      fetch(`${SUPABASE_URL}/rest/v1/fixed_expenses?select=name,category,is_active,amount${mine}`, { headers: headers() }).then(r => r.json()).catch(() => []),
+    ]);
+    const profile = (Array.isArray(pr) && pr[0]) || {}, settings = profile.settings || {};
+    const ownerName = String(profile.owner_name || (me === (process.env.APP_OWNER || '규원') ? process.env.OWNER_NAME || '' : '')).trim();
+    const fixedList = Array.isArray(fr) ? fr : [];
+    const aliasMap = settings.fixedAliases || {};
+    const cardBills = (settings.cardBills || []).filter(Boolean);
+    const salaryNames = (settings.salaryNames || []).filter(Boolean);
+    const isCardStatement = /카드/.test(data.source || '');
+    const items = (data.items || []).filter(t => t && t.amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(t.date)).map(t => {
+      const type = t.kind === '입금' ? '수입' : '지출';
+      const names = (Array.isArray(cr) ? cr : []).filter(c => c.type === type).map(c => c.name);
+      const merchant = String(t.merchant || '').trim() || '알 수 없음';
+      let category = pickCategory(merchant, type, names, t.time);
+      if (type === '수입' && salaryNames.some(n => merchant.includes(n))) category = names.find(n => n === '월급') || category;
+      const alias = type === '지출' ? fixedList.find(f => f.is_active !== false && (aliasMap[f.name] || []).some(k => k && merchant.includes(k))) : null;
+      const fixed = alias || (type === '지출' ? matchFixed(merchant, fixedList, t.amount) : null);
+      if (fixed && fixed.category && names.includes(fixed.category)) category = fixed.category;
+      const self = !!ownerName && merchant.replace(/\s/g, '') === ownerName;
+      const cardBill = type === '지출' && cardBills.some(c => merchant.includes(c));
+      const payment = isCardStatement || /카드|일시불|할부/.test(t.method) ? (isCardStatement ? (data.source || '신용카드') : '체크카드') : '계좌이체';
+      return { date: t.date, time: /^\d{2}:\d{2}$/.test(t.time) ? t.time : '', type, cancel: t.kind === '취소', merchant, amount: t.amount, balance: t.balance, method: t.method,
+        category, payment, fixedName: fixed ? fixed.name : null, self, cardBill };
+    });
+    return res.status(200).json({ ok: true, source: data.source || '', items, usage });
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) return res.status(500).json({ message: 'ANTHROPIC_API_KEY 가 올바르지 않아요' });
+    if (e instanceof Anthropic.RateLimitError) return res.status(429).json({ message: '잠시 후 다시 시도해 주세요 (요청이 많아요)' });
+    if (e instanceof Anthropic.APIError) return res.status(502).json({ message: `이미지 읽기 실패 (${e.status})`, error: e.message });
+    return res.status(500).json({ message: `서버 오류: ${e.message}` });
+  }
+}
