@@ -15,7 +15,7 @@ const enc = encodeURIComponent;
 const db = (path, opts = {}) => fetch(`${DB()}/${path}`, { ...opts, headers: dbHeaders() });
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const fail = (res, status, message) => res.status(status).json({ error: message, message });
-const dbMissing = msg => /does not exist|relation|column/.test(String(msg));
+const dbMissing = msg => /does not exist|relation|column|Could not find the table|schema cache/.test(String(msg));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function issueToken(owner, kind = 'login', label = null) {
