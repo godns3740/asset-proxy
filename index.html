@@ -457,6 +457,27 @@ body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
 .md-btns{display:flex;gap:8px;margin-top:22px}
 .md-btns .btn{flex:1;padding:14px 0}
 .md-btns .btn.danger{background:var(--red);color:#fff}
+
+/* 채팅 다듬기 */
+.input,textarea.input{color:var(--text);-webkit-text-fill-color:var(--text);caret-color:var(--accent)}
+.input::placeholder{color:var(--muted);-webkit-text-fill-color:var(--muted)}
+@keyframes msgUp{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.chat-msg.pop{animation:msgUp .32s cubic-bezier(.2,.8,.2,1) both}
+.chat-msg.user.pop{transform-origin:bottom right}
+.chat-msg.bot.pop{transform-origin:bottom left}
+.typing{display:inline-flex;gap:5px;align-items:center;height:18px;padding:0 2px}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--sub);animation:dot 1.2s infinite ease-in-out}
+.typing i:nth-child(2){animation-delay:.15s}
+.typing i:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,60%,100%{transform:translateY(0);opacity:.35}30%{transform:translateY(-5px);opacity:1}}
+#ch-notes .note{max-width:100%;margin-bottom:12px;white-space:normal;animation:msgUp .32s cubic-bezier(.2,.8,.2,1) both}
+.note b{font-weight:700}
+.note-sub{display:block;font-size:13px;color:var(--sub);margin-top:6px}
+.note-btns{display:flex;gap:8px;margin-top:12px}
+.note-btns .btn{flex:1}
+.note-btns .btn.ghost{background:var(--surface3)}
+body.kb .tabs,body.kb .fab{display:none!important}
+body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 </style>
 </head>
 <body>
@@ -633,6 +654,7 @@ body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
     <!-- MORE -->
     <section id="v-chat" data-view class="hidden">
       <div class="top"><h1>무엇을 도와드릴까요?</h1></div>
+      <div id="ch-notes"></div>
       <div id="ch-home">
         <div class="ch-acts">
           <button data-act="add"><i>✏️</i><b>내역 직접 추가</b><span>손으로 바로 적어요</span></button>
@@ -723,7 +745,7 @@ body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
     <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>홈</button>
     <button data-tab="fixed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>고정지출</button>
     <button data-tab="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 12l2 2 4-4"/></svg>확인<span class="tab-badge hidden" id="rv-badge"></span></button>
-    <button data-tab="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg>채팅</button>
+    <button data-tab="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg>채팅<span class="tab-badge hidden" id="ch-badge"></span></button>
     <button data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>더보기</button>
   </nav></div>
 </div>
@@ -1864,6 +1886,7 @@ function render() {
   const n = reviewAll().length, badge = $('#rv-badge');
   badge.textContent = n > 99 ? '99+' : n;
   badge.classList.toggle('hidden', !n);
+  if (S.tab !== 'chat') updateChatBadge();
 }
 function go(tab) {
   S.tab = tab;
@@ -2328,20 +2351,70 @@ $('#rp-send').addEventListener('click', async () => {
 });
 $('#c-del').addEventListener('click', deleteCat);
 // ─── 말로 고치기 ─────────────────────────────────────────────
-const CH = { msgs: [], busy: false, proposal: null };
+const CH = { msgs: [], busy: false, proposal: null, shown: 0 };
 function renderChat() {
   const log = $('#ch-log');
-  log.innerHTML = CH.msgs.map(m => `<div class="chat-msg ${m.role === 'user' ? 'user' : 'bot'}">${esc(m.content)}</div>`).join('')
+  log.innerHTML = CH.msgs.map((m, k) => `<div class="chat-msg ${m.role === 'user' ? 'user' : 'bot'}${k >= CH.shown ? ' pop' : ''}">${esc(m.content)}</div>`).join('')
     + (CH.proposal ? `<div class="chat-prop"><div style="font-size:13px;font-weight:600;margin-bottom:4px">바꿀 내용</div>
         ${CH.proposal.changes.map((c, k) => `<label><input type="checkbox" data-ch-pick="${k}" ${c.on !== false ? 'checked' : ''}><span>${esc(c.label || `${c.action} ${c.table}`)}</span></label>`).join('')}
         <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost small" id="ch-skip" style="flex:1">안 할래요</button><button class="btn primary small" id="ch-apply" style="flex:1">적용</button></div></div>` : '')
-    + (CH.busy ? '<div class="chat-msg bot wait">찾아보는 중… (10~40초)</div>' : '');
+    + (CH.busy ? '<div class="chat-msg bot wait pop" aria-label="찾아보는 중"><span class="typing"><i></i><i></i><i></i></span></div>' : '');
+  CH.shown = CH.msgs.length;
+  renderNotes();
   const started = CH.msgs.length > 0;
   $('#ch-home').classList.toggle('hidden', started);
   $('#ch-quick').classList.toggle('hidden', !started);
   $('#ch-send').disabled = CH.busy;
-  if (started && S.tab === 'chat') requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
+  if (started && S.tab === 'chat') requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }));
 }
+
+// ─── 먼저 물어보기: 환불 같은 입금 ─────────────────────────────
+// 입금과 같은 금액·같은 곳(또는 '환불·취소')의 결제가 14일 안에 있으면 환불인지 물어봄
+function refundCandidates() {
+  if (readOnly() || !S.tx) return [];
+  const since = addDays(today(), -45), out = [], used = new Set();
+  const norm = t => normName(memoName(t)).replace(/주식회사|㈜|\(주\)/g, '');
+  S.tx.filter(t => t.type === '수입' && t.date >= since && !isSettle(t) && !t.subcategory && !/월급|급여|이자/.test(t.category || ''))
+    .sort((a, b) => b.date.localeCompare(a.date)).forEach(t => {
+      const kw = /환불|취소|반품|refund/i.test(t.memo || ''), n = norm(t);
+      const e = S.tx.filter(x => x.type === '지출' && x.amount === t.amount && !used.has(x.id) && x.date <= t.date && x.date >= addDays(t.date, -14) && !settledOf(x.id)
+        && (kw || (n.length >= 2 && norm(x).length >= 2 && (norm(x).includes(n) || n.includes(norm(x))))))
+        .sort((a, b) => a.date.localeCompare(b.date) || String(a.memo).localeCompare(String(b.memo)))[0];
+      if (e) { used.add(e.id); out.push({ inc: t, exp: e }); }
+    });
+  return out;
+}
+function renderNotes() {
+  const c = refundCandidates().slice(0, 3);
+  $('#ch-notes').innerHTML = c.map(({ inc, exp }) => `<div class="chat-msg bot note">
+      <b>${fmtMD(inc.date)} ${esc(memoName(inc) || '입금')} ${inc.amount.toLocaleString('ko-KR')}원</b>이 들어왔어요.
+      ${fmtMD(exp.date)}에 ${esc(memoName(exp) || '같은 곳')}에서 같은 금액을 결제한 기록이 있어요. 환불받은 건가요?
+      <span class="note-sub">맞으면 수입에서 빼고, 그 결제와 서로 없앤 것으로 정리할게요.</span>
+      <div class="note-btns"><button class="btn ghost small" data-refund-no="${inc.id}">아니에요</button><button class="btn primary small" data-refund-yes="${inc.id}" data-exp="${exp.id}">네, 환불이에요</button></div>
+    </div>`).join('');
+  updateChatBadge(c.length);
+}
+function updateChatBadge(n) {
+  const b = $('#ch-badge'); if (!b) return;
+  if (n === undefined) n = refundCandidates().length;
+  b.textContent = n; b.classList.toggle('hidden', !n);
+}
+$('#ch-notes').addEventListener('click', async e => {
+  const yes = e.target.closest('[data-refund-yes]'), no = e.target.closest('[data-refund-no]');
+  if (!yes && !no) return;
+  const id = +(yes || no).dataset[yes ? 'refundYes' : 'refundNo'], t = S.tx.find(x => x.id === id); if (!t) return;
+  const patch = yes ? { category: '정산', subcategory: `정산:${+yes.dataset.exp}` } : { subcategory: '확인함' };
+  (yes || no).disabled = true;
+  try {
+    await api('transactions', { method: 'PATCH', body: { id, ...patch } });
+    Object.assign(t, patch);
+    toast(yes ? '환불로 정리했어요. 수입에서 빠졌어요' : '알겠어요. 수입으로 둘게요');
+    render();
+  } catch (err) { toast(err.message); (yes || no).disabled = false; }
+});
+// 키보드가 올라오면 하단 탭 숨김
+document.addEventListener('focusin', e => { if (e.target.matches('textarea, input:not([type=checkbox]):not([type=radio]):not([type=file]), select')) document.body.classList.add('kb'); });
+document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('textarea, input, select')) document.body.classList.remove('kb'); }, 80));
 function openChat() { closeSheets(); go('chat'); }
 function chatAct(act) {
   if (act === 'add') return openTx(null);
