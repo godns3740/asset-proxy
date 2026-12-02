@@ -36,7 +36,7 @@ const TX_SCHEMA = {
   },
 };
 const ASSET_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['accounts'],
+  type: 'object', additionalProperties: false, required: ['accounts', 'stocks'],
   properties: {
     accounts: {
       type: 'array',
@@ -51,6 +51,22 @@ const ASSET_SCHEMA = {
         },
       },
     },
+    stocks: {
+      type: 'array', description: '종목별 보유 내역 (주식·ETF). 종목 목록이 안 보이면 빈 배열',
+      items: {
+        type: 'object', additionalProperties: false, required: ['name', 'ticker', 'market', 'value_krw', 'value_usd', 'qty', 'price', 'price_currency'],
+        properties: {
+          name: { type: 'string', description: '종목 이름 (화면 그대로)' },
+          ticker: { type: 'string', description: '국내는 6자리 종목코드(예: 005930), 미국은 티커(예: NVDA). 확실하지 않으면 빈 문자열' },
+          market: { type: 'string', enum: ['KR', 'US', ''] },
+          value_krw: { type: 'integer', description: '평가금액(원). 원화로 안 보이면 0' },
+          value_usd: { type: 'number', description: '평가금액(달러). 달러로 안 보이면 0' },
+          qty: { type: 'number', description: '보유 수량(주). 화면에 없으면 0' },
+          price: { type: 'number', description: '1주 현재가. 화면에 없으면 0' },
+          price_currency: { type: 'string', enum: ['KRW', 'USD', ''] },
+        },
+      },
+    },
   },
 };
 
@@ -58,7 +74,9 @@ function prompt(kind, hint, today) {
   if (kind === 'assets') return `이 휴대폰 캡처는 금융 앱의 계좌·자산 목록이에요. 보이는 계좌를 빠짐없이 순서대로 적어 주세요.
 - 합계 줄(예: "입출금 1,619,022원")은 계좌가 아니니 빼요. 0원 계좌도 적어요.
 - 계좌번호 전체나 개인 이름은 name 에 넣지 말아요.
-- 화면 위아래 끝이나 떠 있는 버튼에 가려 계좌 이름이나 금액이 다 보이지 않으면 빼요.`;
+- 화면 위아래 끝이나 떠 있는 버튼에 가려 계좌 이름이나 금액이 다 보이지 않으면 빼요.
+- 주식·ETF 종목이 하나씩 보이면(예: 토스증권 "내 주식", 증권 앱 잔고) 종목마다 stocks 에 적어요. 이때 그 종목들을 합친 증권 계좌 총액은 accounts 에 넣지 말아요 (겹치니까). 예수금·현금은 accounts 에 따로 적어요.
+- 종목의 ticker 는 이름으로 알 수 있으면 적고(국내 6자리 코드, 미국 티커), 확실하지 않으면 비워요. 수량·현재가는 화면에 보일 때만 적어요. 평가금액에서 수량을 계산하지 말아요.`;
   return `이 휴대폰 캡처는 은행·카드 앱의 거래내역 화면이에요. 오늘은 ${today}예요. 보이는 거래를 빠짐없이 화면 순서대로 적어 주세요.
 - 날짜 머리글(예: "2026.10.21", "26. 11. 10 (화)")이 그 아래 거래들의 날짜예요. 연도가 없으면 오늘 기준으로 가장 최근 과거 연도로 정해요.
 - 화면 맨 위가 날짜 머리글 없이 시작하면, 그 거래들은 앞 화면에서 이어지는 거래예요.${hint ? ` 그 거래들의 날짜는 앞 화면의 마지막 날짜인 ${hint}예요 (date_guessed 는 false).` : ' 그 날짜는 이 화면만으로는 알 수 없어요. 아래쪽 머리글 날짜를 그대로 쓰지 말고, 목록이 최신순이면 그 머리글보다 하루 뒤 날짜를 넣고 date_guessed 를 true 로 해요.'}
@@ -102,7 +120,7 @@ export default async function handler(req, res) {
     const textBlock = response.content.find(b => b.type === 'text');
     const data = JSON.parse(textBlock ? textBlock.text : '{}');
     const usage = { input: response.usage.input_tokens, output: response.usage.output_tokens };
-    if (kind === 'assets') return res.status(200).json({ ok: true, accounts: data.accounts || [], usage });
+    if (kind === 'assets') return res.status(200).json({ ok: true, accounts: data.accounts || [], stocks: data.stocks || [], usage });
 
     // 거래내역: 카테고리·내 계좌 이체·카드값·고정지출 표시를 붙여서 돌려줌
     const me = req.owner, mine = `&owner=eq.${enc(me)}`;
