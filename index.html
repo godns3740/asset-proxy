@@ -500,6 +500,13 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 .sp-dots{margin-top:26px}
 .sp-msg{font-size:14px;color:var(--sub);margin-top:14px;transition:opacity .2s;min-height:20px}
 @keyframes spIn{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+
+.paste-btn{width:100%;margin-top:8px}
+.attach-row{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:14px 4px;border-radius:14px}
+.attach-row:active{background:var(--surface2)}
+.attach-row i{font-style:normal;font-size:24px;width:44px;height:44px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.attach-row b{display:block;font-size:16px;font-weight:600}
+.attach-row em{display:block;font-style:normal;font-size:13px;color:var(--sub);margin-top:2px}
 </style>
 </head>
 <body>
@@ -847,10 +854,18 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
   </div>
 </div>
 
+<div class="sheet" id="sh-attach" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h3>사진으로 내역 넣기</h3>
+  <button class="attach-row" id="at-album"><i>🖼️</i><span><b>앨범에서 고르기</b><em>저장해 둔 캡처를 골라요</em></span></button>
+  <button class="attach-row" id="at-paste"><i>📋</i><span><b>복사한 캡처 붙여넣기</b><em>캡처 후 '복사'를 눌러 뒀다면 바로 넣어요</em></span></button>
+</div>
+
 <div class="sheet" id="sh-scan" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <h3 id="sc-title">캡처로 내역 넣기</h3>
   <label class="scan-drop" id="sc-drop"><input type="file" id="sc-file" accept="image/*" multiple hidden><b id="sc-drop-t">캡처 고르기</b><span id="sc-drop-s">은행·카드 앱의 거래내역 화면을 여러 장 골라도 돼요. 길게 캡처한 화면도 괜찮아요.</span></label>
+  <button class="btn ghost paste-btn" id="sc-paste">📋 복사한 캡처 붙여넣기</button>
   <div class="sub" id="sc-status" style="font-size:13px;margin-bottom:8px"></div>
   <div id="sc-warn"></div>
   <div id="sc-list"></div>
@@ -2469,15 +2484,35 @@ function chatAct(act) {
   go(act);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && b.closest('#v-chat')) chatAct(b.dataset.act); });
-$('#ch-attach').addEventListener('click', () => { if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`); $('#ch-file').click(); });
-$('#ch-file').addEventListener('change', e => {
-  const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+$('#ch-attach').addEventListener('click', () => { if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`); openSheet('#sh-attach'); });
+$('#at-album').addEventListener('click', () => { closeSheets(); $('#ch-file').click(); });
+$('#at-paste').addEventListener('click', async () => { const f = await pasteImages(); if (f.length) { closeSheets(); chatImages(f); } });
+// 클립보드의 캡처 읽기 (iOS 는 '붙여넣기' 확인 말풍선이 떠요)
+async function pasteImages() {
+  if (!navigator.clipboard || !navigator.clipboard.read) { toast('여기서는 붙여넣기 버튼이 안 돼요. 채팅 입력칸을 길게 눌러 붙여넣어 주세요'); return []; }
+  const files = [];
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find(t => t.startsWith('image/')); if (!type) continue;
+      const blob = await item.getType(type);
+      files.push(new File([blob], `paste-${files.length + 1}.${type.split('/')[1] || 'png'}`, { type }));
+    }
+  } catch (e) { if (e.name === 'NotAllowedError') { toast('붙여넣기를 허용해 주세요'); return []; } }
+  if (!files.length) toast('복사한 캡처가 없어요. 캡처 화면에서 공유 → 복사를 먼저 눌러 주세요');
+  return files;
+}
+const imagesOf = dt => [...((dt && dt.files) || [])].filter(f => f.type.startsWith('image/'));
+// 채팅 입력칸에 바로 붙여넣기
+$('#ch-text').addEventListener('paste', e => { const f = imagesOf(e.clipboardData); if (!f.length) return; e.preventDefault(); if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`); chatImages(f); });
+$('#ch-file').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; chatImages(files); });
+function chatImages(files) {
+  if (!files.length) return;
   if (CH.proposal) { CH.msgs.push({ role: 'assistant', content: '(제안은 적용하지 않았어요)' }); CH.proposal = null; }
   CH.msgs.push({ role: 'user', content: `📷 사진 ${files.length}장` });
   CH.msgs.push({ role: 'assistant', content: '사진에서 내역을 읽을게요. 읽은 목록을 확인하고 저장을 눌러 주세요.' });
   renderChat();
   openScan('tx'); runScan(files);
-});
+}
 $('#ch-text').addEventListener('input', e => { const t = e.target; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; });
 async function sendChat(text) {
   text = (text || '').trim(); if (!text || CH.busy) return;
@@ -2712,6 +2747,8 @@ async function saveScan() {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-scan]'); if (b) openScan(b.dataset.scan); });
 $('#sc-file').addEventListener('change', e => runScan([...e.target.files]));
+$('#sc-paste').addEventListener('click', async () => { const f = await pasteImages(); if (f.length) runScan(f); });
+document.addEventListener('paste', e => { if (!$('#sh-scan').classList.contains('open')) return; const f = imagesOf(e.clipboardData); if (f.length) { e.preventDefault(); runScan(f); } });
 $('#sc-list').addEventListener('change', e => {
   const c = e.target.closest('[data-sc]'); if (c) { SC.rows[+c.dataset.sc].on = c.checked; renderScan(); return; }
   const s = e.target.closest('[data-sc-cat]'); if (s) SC.rows[+s.dataset.scCat].category = s.value;
