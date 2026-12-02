@@ -1,7 +1,7 @@
-import { requireAuth, actAs } from './_auth.js';
+import { requireAuth, actAs, canSee } from './_auth.js';
 
 // 사람별 데이터 공통 처리
-//  GET    ?owner=이름 (생략하면 내 것, all 이면 모두)  → 누구 것이든 볼 수 있음
+//  GET    ?owner=이름 (생략하면 내 것, all 이면 같은 그룹 모두)  → 같은 그룹(함께 쓰기) 사람 것만 볼 수 있음
 //  POST   항상 내 이름으로 저장
 //  PATCH  / DELETE  내 것만 고칠 수 있음
 //  (첫 번째 사용자만 ?as=이름 으로 다른 사람 것을 대신 추가·수정·삭제 가능)
@@ -34,14 +34,15 @@ export function crudHandler(table, { order = 'id.asc', extraFilters } = {}) {
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-app-token');
     if (req.method === 'OPTIONS') return res.status(200).end();
-    if (!requireAuth(req, res)) return;
+    if (!(await requireAuth(req, res))) return;
     const base = `${SUPABASE_URL}/rest/v1/${table}`;
     const q = req.query || {};
     const me = req.method === 'GET' ? req.owner : actAs(req, res);
     if (!me) return;
     try {
       if (req.method === 'GET') {
-        const who = q.owner === 'all' ? '' : `&owner=eq.${enc(q.owner || me)}`;
+        if (q.owner && q.owner !== 'all' && !canSee(req, q.owner)) return res.status(403).json({ error: 'forbidden', message: '볼 수 없는 사용자예요' });
+        const who = q.owner === 'all' ? `&owner=in.(${req.members.map(m => `"${String(m).replace(/"/g, '')}"`).map(enc).join(',')})` : `&owner=eq.${enc(q.owner || me)}`;
         const r = await fetch(`${base}?order=${order}${who}${extraFilters ? extraFilters(q) : ''}`, { headers: headers() });
         return relay(r, res, 200);
       }

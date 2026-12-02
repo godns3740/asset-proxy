@@ -1,9 +1,16 @@
-import { timingSafeEqual } from 'crypto';
+import { timingSafeEqual, createHash, randomBytes, scryptSync } from 'crypto';
 
-// 사람별 비밀번호 → 이름
-//  APP_TOKEN  : 첫 번째 사용자 비밀번호 (이름은 APP_OWNER, 기본 '규원')
-//  APP_USERS  : 추가 사용자 "이름:비밀번호" (여러 명이면 쉼표로 구분) 예) 성재:abcd1234
+// 인증
+//  1) 기존 방식: 환경변수 비밀번호 (APP_TOKEN = 첫 사용자 APP_OWNER(기본 '규원'), APP_USERS = "이름:비밀번호,...")
+//  2) 회원가입 계정: 로그인하면 기기마다 토큰 발급 (app_tokens 표에 해시만 저장). 단축어용 토큰(kind 'sms')은 문자 기록에만 쓰임
+//  함께 쓰기: profiles.household 가 같은 사람끼리만 서로 데이터를 볼 수 있음 (초대 코드로 연결)
 // 파일명이 _ 로 시작하므로 Vercel 은 이 파일을 API 엔드포인트로 노출하지 않습니다.
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_KEY = process.env.SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+export const dbHeaders = () => ({ apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=representation' });
+export const DB = () => `${SUPABASE_URL}/rest/v1`;
+const enc = encodeURIComponent;
+
 function users() {
   const list = [];
   if (process.env.APP_TOKEN) list.push([process.env.APP_OWNER || '규원', process.env.APP_TOKEN]);
@@ -15,16 +22,21 @@ function users() {
 }
 const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
-// 첫 번째 사용자(APP_TOKEN 주인)는 다른 사람 대신 내역을 추가할 수 있어요 (캡처 정리 등)
+// 첫 번째 사용자(APP_TOKEN 주인)는 같은 그룹 사람 대신 내역을 고칠 수 있어요 (캡처 정리 등)
 export const primaryOwner = () => (process.env.APP_TOKEN ? (process.env.APP_OWNER || '규원') : null);
-export const isUser = name => users().some(([n]) => n === name);
+export const isLegacyUser = name => users().some(([n]) => n === name);
 
-// ?as=이름 : 첫 번째 사용자만 다른 사람 데이터를 대신 고칠 수 있음. 아니면 403 을 보내고 null
-export function actAs(req, res) {
-  const as = (req.query || {}).as;
-  if (!as || as === req.owner) return req.owner;
-  if (req.owner !== primaryOwner() || !isUser(as)) { res.status(403).json({ error: 'forbidden', message: '다른 사람 이름으로는 고칠 수 없어요' }); return null; }
-  return as;
+// ── 비밀번호·토큰 ──
+export const hashToken = t => createHash('sha256').update(String(t)).digest('hex');
+export const newToken = () => randomBytes(32).toString('base64url');
+export function hashPassword(pw) {
+  const salt = randomBytes(16).toString('hex');
+  return `scrypt$${salt}$${scryptSync(String(pw), salt, 64).toString('hex')}`;
+}
+export function checkPassword(pw, stored) {
+  const [alg, salt, hex] = String(stored || '').split('$');
+  if (alg !== 'scrypt' || !salt || !hex) return false;
+  return same(scryptSync(String(pw), salt, 64).toString('hex'), hex);
 }
 
 export function ownerFor(token) {
@@ -32,17 +44,59 @@ export function ownerFor(token) {
   return hit ? hit[0] : null;
 }
 
-// 통과하면 req.owner 에 사용자 이름을 넣고 true
-export function requireAuth(req, res) {
-  if (!users().length) {
-    res.status(500).json({ error: 'APP_TOKEN is not configured', message: '서버에 APP_TOKEN이 설정되지 않았어요 (Vercel 환경변수 확인)' });
-    return false;
+// 같은 그룹(household) 사람 목록. DB 준비 전이면 기존 방식(환경변수 사용자끼리 한 그룹)
+async function householdOf(owner) {
+  try {
+    const r = await fetch(`${DB()}/profiles?select=owner,household&owner=eq.${enc(owner)}&limit=1`, { headers: dbHeaders() });
+    const rows = await r.json();
+    if (!r.ok) throw new Error('no household column');
+    const h = Array.isArray(rows) && rows[0] && rows[0].household;
+    if (!h) return { household: null, members: isLegacyUser(owner) ? users().map(([n]) => n) : [owner] };
+    const mr = await fetch(`${DB()}/profiles?select=owner&household=eq.${enc(h)}`, { headers: dbHeaders() });
+    const members = (await mr.json()).map(x => x.owner);
+    return { household: h, members: members.includes(owner) ? members : [owner, ...members] };
+  } catch (e) {
+    return { household: null, members: isLegacyUser(owner) ? users().map(([n]) => n) : [owner] };
   }
-  const owner = ownerFor(req.headers['x-app-token']);
+}
+
+async function ownerFromDbToken(token) {
+  if (!token || !SUPABASE_URL) return null;
+  try {
+    const h = hashToken(token);
+    const r = await fetch(`${DB()}/app_tokens?select=owner,kind,token_hash&token_hash=eq.${h}&limit=1`, { headers: dbHeaders() });
+    const rows = await r.json();
+    if (!r.ok || !Array.isArray(rows) || !rows[0] || rows[0].token_hash !== h) return null;   // 돌아온 행이 정말 이 토큰인지 한 번 더 확인
+    fetch(`${DB()}/app_tokens?token_hash=eq.${h}`, { method: 'PATCH', headers: dbHeaders(), body: JSON.stringify({ last_used_at: new Date().toISOString() }) }).catch(() => {});
+    return rows[0];
+  } catch (e) { return null; }
+}
+
+// 통과하면 req.owner(내 이름), req.members(같은 그룹), req.household 를 넣고 true
+//  opts.sms: 단축어용 토큰도 허용 (문자 기록 엔드포인트만)
+export async function requireAuth(req, res, opts = {}) {
+  const token = String(req.headers['x-app-token'] || '');
+  let owner = ownerFor(token), kind = 'legacy';
   if (!owner) {
-    res.status(401).json({ error: 'unauthorized', message: '비밀번호가 맞지 않아요 (단축어 x-app-token 값과 Vercel 비밀번호 확인)' });
+    const t = await ownerFromDbToken(token);
+    if (t && (t.kind !== 'sms' || opts.sms)) { owner = t.owner; kind = t.kind; }
+  }
+  if (!owner) {
+    res.status(401).json({ error: 'unauthorized', message: '로그인이 필요해요 (단축어라면 x-app-token 값 확인)' });
     return false;
   }
-  req.owner = owner;
+  req.owner = owner; req.authKind = kind; req.token = token;
+  const h = await householdOf(owner);
+  req.household = h.household; req.members = h.members;
   return true;
+}
+
+export const canSee = (req, owner) => owner === req.owner || (req.members || []).includes(owner);
+
+// ?as=이름 : 첫 번째 사용자만, 같은 그룹 사람 데이터를 대신 고칠 수 있음. 아니면 403 을 보내고 null
+export function actAs(req, res) {
+  const as = (req.query || {}).as;
+  if (!as || as === req.owner) return req.owner;
+  if (req.owner !== primaryOwner() || !canSee(req, as)) { res.status(403).json({ error: 'forbidden', message: '다른 사람 이름으로는 고칠 수 없어요' }); return null; }
+  return as;
 }

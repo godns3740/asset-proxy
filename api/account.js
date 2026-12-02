@@ -1,0 +1,127 @@
+import { randomBytes } from 'crypto';
+import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPassword } from './_auth.js';
+
+// 계정: 회원가입·로그인·로그아웃, 단축어 키, 함께 쓰기(초대 코드)
+// POST /api/account?action=signup  { email, password, name }        → { token }
+// POST /api/account?action=login   { email, password }              → { token }
+// POST /api/account?action=logout                                    (이 기기 토큰 삭제)
+// GET  /api/account                                                  → { owner, email, household, members }
+// POST /api/account?action=link    { email, password }   기존 비밀번호 사용자가 이메일 로그인 추가
+// POST /api/account?action=sms-token                    → { token }   단축어 키 새로 만들기 (예전 키는 사용 중지)
+// POST /api/account?action=invite                       → { code, expires_at }
+// POST /api/account?action=join    { code }             초대 코드로 그룹 합치기
+// POST /api/account?action=leave                        그룹에서 나가기 (내 데이터는 그대로)
+const enc = encodeURIComponent;
+const db = (path, opts = {}) => fetch(`${DB()}/${path}`, { ...opts, headers: dbHeaders() });
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const fail = (res, status, message) => res.status(status).json({ error: message, message });
+const dbMissing = msg => /does not exist|relation|column/.test(String(msg));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function issueToken(owner, kind = 'login', label = null) {
+  const token = newToken();
+  const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: hashToken(token), owner, kind, label }) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'token');
+  return token;
+}
+async function findUser(email) {
+  const r = await db(`app_users?select=email,pw_hash,owner&email=eq.${enc(email)}&limit=1`);
+  const rows = await r.json();
+  if (!r.ok) throw new Error(rows && rows.message);
+  return rows[0] || null;
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-app-token');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  const action = (req.query || {}).action || '';
+  const body = req.body || {};
+  const email = String(body.email || '').trim().toLowerCase();
+  const password = String(body.password || '');
+
+  try {
+    // ── 로그인 없이 ──
+    if (req.method === 'POST' && action === 'signup') {
+      const name = String(body.name || '').trim().slice(0, 20);
+      if (!EMAIL_RE.test(email)) return fail(res, 400, '이메일 형식을 확인해 주세요');
+      if (password.length < 8) return fail(res, 400, '비밀번호는 8자 이상으로 해 주세요');
+      if (!name) return fail(res, 400, '이름(별명)을 적어 주세요');
+      if (await findUser(email)) return fail(res, 409, '이미 가입된 이메일이에요. 로그인해 주세요');
+      const owner = 'u_' + randomBytes(6).toString('hex');
+      const ur = await db('app_users', { method: 'POST', body: JSON.stringify({ email, pw_hash: hashPassword(password), owner }) });
+      if (!ur.ok) return fail(res, 409, '가입하지 못했어요. 이미 가입된 이메일인지 확인해 주세요');
+      await db('profiles', { method: 'POST', body: JSON.stringify({ owner, display_name: name, payday: 25, payday_rule: 'before', settings: {}, setup_done: false, household: 'h-' + owner }) });
+      return res.status(201).json({ ok: true, token: await issueToken(owner) });
+    }
+    if (req.method === 'POST' && action === 'login') {
+      const u = EMAIL_RE.test(email) ? await findUser(email) : null;
+      if (!u || !checkPassword(password, u.pw_hash)) { await sleep(600); return fail(res, 401, '이메일 또는 비밀번호가 맞지 않아요'); }
+      return res.status(200).json({ ok: true, token: await issueToken(u.owner) });
+    }
+
+    // ── 로그인 필요 ──
+    if (!(await requireAuth(req, res))) return;
+    const me = req.owner;
+
+    if (req.method === 'GET') {
+      const ur = await db(`app_users?select=email&owner=eq.${enc(me)}&limit=1`);
+      const u = ur.ok ? (await ur.json())[0] : null;
+      return res.status(200).json({ owner: me, email: u ? u.email : null, legacy: req.authKind === 'legacy', household: req.household, members: req.members });
+    }
+    if (req.method !== 'POST') return fail(res, 405, '지원하지 않는 요청이에요');
+
+    if (action === 'logout') {
+      if (req.authKind === 'login') await db(`app_tokens?token_hash=eq.${hashToken(req.token)}`, { method: 'DELETE' });
+      return res.status(200).json({ ok: true });
+    }
+    if (action === 'link') {
+      if (!EMAIL_RE.test(email)) return fail(res, 400, '이메일 형식을 확인해 주세요');
+      if (password.length < 8) return fail(res, 400, '비밀번호는 8자 이상으로 해 주세요');
+      const mine = await db(`app_users?select=email&owner=eq.${enc(me)}&limit=1`).then(r => r.json());
+      if (mine[0]) return fail(res, 409, `이미 ${mine[0].email} 로 로그인할 수 있어요`);
+      if (await findUser(email)) return fail(res, 409, '다른 계정이 쓰는 이메일이에요');
+      const ur = await db('app_users', { method: 'POST', body: JSON.stringify({ email, pw_hash: hashPassword(password), owner: me }) });
+      if (!ur.ok) return fail(res, 500, '저장하지 못했어요');
+      return res.status(201).json({ ok: true, email });
+    }
+    if (action === 'sms-token') {
+      await db(`app_tokens?owner=eq.${enc(me)}&kind=eq.sms`, { method: 'DELETE' });   // 예전 단축어 키는 사용 중지
+      return res.status(201).json({ ok: true, token: await issueToken(me, 'sms', '단축어') });
+    }
+    if (action === 'invite') {
+      let household = req.household;
+      if (!household) {
+        household = 'h-' + me;
+        await db(`profiles?owner=eq.${enc(me)}`, { method: 'PATCH', body: JSON.stringify({ household }) });
+      }
+      const code = randomBytes(5).toString('hex').toUpperCase().slice(0, 8);
+      const expires_at = new Date(Date.now() + 3 * 86400e3).toISOString();
+      const r = await db('app_invites', { method: 'POST', body: JSON.stringify({ code, household, created_by: me, expires_at }) });
+      if (!r.ok) return fail(res, 500, '초대 코드를 만들지 못했어요');
+      return res.status(201).json({ ok: true, code, expires_at });
+    }
+    if (action === 'join') {
+      const code = String(body.code || '').trim().toUpperCase();
+      const rows = await db(`app_invites?code=eq.${enc(code)}&limit=1`).then(r => r.json());
+      const inv = rows && rows[0];
+      if (!inv || inv.used_by || Date.parse(inv.expires_at) < Date.now()) { await sleep(600); return fail(res, 400, '코드가 맞지 않거나 만료됐어요'); }
+      if (inv.created_by === me) return fail(res, 400, '내가 만든 코드예요. 함께 쓸 사람에게 보내 주세요');
+      if (req.members.length > 1 && req.household !== inv.household) return fail(res, 409, '이미 다른 사람과 함께 쓰고 있어요. 먼저 그룹에서 나가 주세요');
+      const mr = await db(`profiles?select=owner&household=eq.${enc(inv.household)}`).then(r => r.json());
+      if (Array.isArray(mr) && mr.length >= 6) return fail(res, 409, '한 그룹은 6명까지예요');
+      await db(`profiles?owner=eq.${enc(me)}`, { method: 'PATCH', body: JSON.stringify({ household: inv.household }) });
+      await db(`app_invites?code=eq.${enc(code)}`, { method: 'PATCH', body: JSON.stringify({ used_by: me, used_at: new Date().toISOString() }) });
+      return res.status(200).json({ ok: true });
+    }
+    if (action === 'leave') {
+      await db(`profiles?owner=eq.${enc(me)}`, { method: 'PATCH', body: JSON.stringify({ household: 'h-' + me }) });
+      return res.status(200).json({ ok: true });
+    }
+    return fail(res, 400, '알 수 없는 요청이에요');
+  } catch (e) {
+    if (dbMissing(e.message)) return fail(res, 500, 'DB 준비가 안 됐어요. docs/supabase-accounts.sql 을 Supabase에서 실행해 주세요');
+    return fail(res, 500, `서버 오류: ${e.message}`);
+  }
+}

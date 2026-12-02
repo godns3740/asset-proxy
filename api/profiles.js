@@ -1,7 +1,7 @@
 import { requireAuth, actAs } from './_auth.js';
 
 // 사람별 설정
-//  GET   → { me, profiles: [...] }  (둘 다 볼 수 있음)
+//  GET   → { me, household, profiles: [...] }  (같은 그룹 사람만)
 //  PATCH → 내 설정만 수정 (display_name, payday, payday_rule, owner_name, settings, setup_done)
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -13,14 +13,15 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET,PATCH,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-app-token');
   if (req.method === 'OPTIONS') return res.status(200).end();
-  if (!requireAuth(req, res)) return;
+  if (!(await requireAuth(req, res))) return;
   const base = `${SUPABASE_URL}/rest/v1/profiles`;
   try {
     if (req.method === 'GET') {
-      const r = await fetch(`${base}?order=created_at.asc`, { headers: headers() });
+      const list = req.members.map(m => `"${String(m).replace(/"/g, '')}"`).map(encodeURIComponent).join(',');
+      const r = await fetch(`${base}?order=created_at.asc&owner=in.(${list})`, { headers: headers() });
       const data = await r.json();
       if (!r.ok) return res.status(500).json({ error: data?.message, message: 'profiles 표가 없어요. docs/supabase-multiuser.sql 을 Supabase에서 실행해 주세요.' });
-      return res.status(200).json({ me: req.owner, profiles: data });
+      return res.status(200).json({ me: req.owner, household: req.household, profiles: data });
     }
     if (req.method === 'PATCH') {
       const who = actAs(req, res);

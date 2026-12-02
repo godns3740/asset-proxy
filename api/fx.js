@@ -4,7 +4,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-app-token');
   if (req.method === 'OPTIONS') return res.status(200).end();
-  if (!requireAuth(req, res)) return;
+  if (!(await requireAuth(req, res))) return;
 
   // USD/KRW 환율: Yahoo가 막히면 무료 환율 API로 대신 받아옵니다
   const sources = [

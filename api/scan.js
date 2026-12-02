@@ -70,7 +70,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-app-token');
   if (req.method === 'OPTIONS') return res.status(200).end();
-  if (!requireAuth(req, res)) return;
+  if (!(await requireAuth(req, res))) return;
   if (req.method !== 'POST') return res.status(405).json({ message: 'POST로 보내 주세요' });
   if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ message: '서버에 ANTHROPIC_API_KEY 가 설정되지 않았어요 (Vercel 환경변수)' });
 
