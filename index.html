@@ -473,6 +473,7 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
         <button class="link-row" id="ac-sms" style="width:100%">단축어 키 새로 만들기 <span>›</span></button>
         <div id="ac-sms-box" class="hidden"><div class="sub" style="font-size:12px;margin:6px 0 4px">단축어 '헤더' 값을 아래 키로 바꿔 주세요. 예전 키는 이제 안 돼요.</div><div id="ac-sms-key"></div></div>
         <button class="link-row" id="logout" style="width:100%">로그아웃 <span>›</span></button>
+        <button class="link-row hidden" id="ac-delete" style="width:100%;color:var(--red)">회원 탈퇴 (데이터 전부 삭제) <span>›</span></button>
       </div>
     </section>
 
@@ -1837,7 +1838,14 @@ async function renderAccount() {
   $('#ac-leave').classList.toggle('hidden', !others.length);
   $('#ac-email').textContent = a.email ? `${a.email} 로 로그인해요` : '예전 비밀번호로 들어와 있어요.';
   $('#ac-link').classList.toggle('hidden', !!a.email);
+  $('#ac-delete').classList.toggle('hidden', !!a.legacy || !a.email);
 }
+$('#ac-delete').addEventListener('click', async () => {
+  if (!confirm('정말 탈퇴할까요? 내역·고정지출·자산·설정이 모두 지워지고 되돌릴 수 없어요.')) return;
+  const password = prompt('확인을 위해 비밀번호를 입력해 주세요') || ''; if (!password) return;
+  try { await api('account?action=delete', { method: 'POST', body: { password } }); setToken(''); toast('탈퇴했어요. 그동안 고마웠어요'); showLock(false); }
+  catch (e) { toast(e.message); }
+});
 $('#ac-invite').addEventListener('click', async () => {
   try {
     const r = await api('account?action=invite', { method: 'POST', body: {} });

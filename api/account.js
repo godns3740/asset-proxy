@@ -11,6 +11,7 @@ import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPas
 // POST /api/account?action=invite                       → { code, expires_at }
 // POST /api/account?action=join    { code }             초대 코드로 그룹 합치기
 // POST /api/account?action=leave                        그룹에서 나가기 (내 데이터는 그대로)
+// POST /api/account?action=delete  { password }         회원 탈퇴: 내 데이터 전부 삭제 (예전 비밀번호 사용자는 불가)
 const enc = encodeURIComponent;
 const db = (path, opts = {}) => fetch(`${DB()}/${path}`, { ...opts, headers: dbHeaders() });
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -113,6 +114,18 @@ export default async function handler(req, res) {
       if (Array.isArray(mr) && mr.length >= 6) return fail(res, 409, '한 그룹은 6명까지예요');
       await db(`profiles?owner=eq.${enc(me)}`, { method: 'PATCH', body: JSON.stringify({ household: inv.household }) });
       await db(`app_invites?code=eq.${enc(code)}`, { method: 'PATCH', body: JSON.stringify({ used_by: me, used_at: new Date().toISOString() }) });
+      return res.status(200).json({ ok: true });
+    }
+    if (action === 'delete') {
+      // 회원 탈퇴: 비밀번호 확인 후 내 데이터 전부 삭제. 예전 비밀번호(환경변수) 사용자는 실수 방지를 위해 막음
+      if (req.authKind === 'legacy') return fail(res, 403, '이 계정은 앱에서 탈퇴할 수 없어요');
+      const u = await db(`app_users?select=pw_hash&owner=eq.${enc(me)}&limit=1`).then(r => r.json());
+      if (!u[0] || !checkPassword(password, u[0].pw_hash)) { await sleep(600); return fail(res, 401, '비밀번호가 맞지 않아요'); }
+      for (const t of ['transactions', 'fixed_expenses', 'categories', 'assets', 'app_tokens', 'profiles', 'app_users']) {
+        const r = await db(`${t}?owner=eq.${enc(me)}`, { method: 'DELETE' });
+        if (!r.ok) return fail(res, 500, `일부만 지워졌어요 (${t}). 다시 시도해 주세요`);
+      }
+      await db(`app_invites?created_by=eq.${enc(me)}`, { method: 'DELETE' });
       return res.status(200).json({ ok: true });
     }
     if (action === 'leave') {
