@@ -257,6 +257,18 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
 .lock form .input{text-align:left}
 .lock .alt{margin-top:18px;font-size:13px;color:var(--sub)}
 .lock .alt button{color:var(--accent);font-size:13px;text-decoration:underline}
+.chat-log{max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px;padding-right:2px}
+.chat-msg{max-width:88%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.chat-msg.user{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+.chat-msg.bot{align-self:flex-start;background:var(--surface2);border-bottom-left-radius:4px}
+.chat-msg.wait{color:var(--sub)}
+.chat-prop{align-self:stretch;border:1px solid var(--accent);border-radius:14px;padding:10px 12px;background:var(--accent-dim)}
+.chat-prop label{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:4px 0}
+.chat-prop input{margin-top:2px;accent-color:var(--accent)}
+.chat-in{display:flex;gap:8px;align-items:flex-end}
+.chat-in textarea{flex:1;min-height:44px;max-height:120px;resize:none}
+.chat-ex{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chat-ex button{font-size:12px;padding:6px 10px;border-radius:999px;background:var(--surface2);color:var(--sub)}
 .acct-code{font-size:26px;font-weight:700;letter-spacing:.18em;text-align:center;padding:10px;border-radius:12px;background:var(--surface2);margin:8px 0}
 </style>
 </head>
@@ -377,7 +389,7 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
     <!-- TRANSACTIONS -->
     <section id="v-tx" data-view class="hidden">
       <div class="top">
-        <h1 id="tx-title">내역</h1>
+        <h1 id="tx-title">내역</h1><button class="btn small ghost" data-chat style="margin-left:auto;margin-right:6px">💬 말로 고치기</button>
         <div class="cycle-nav">
           <button data-cycle="-1" aria-label="이전 달">‹</button>
           <button data-cycle="1" aria-label="다음 달">›</button>
@@ -434,6 +446,11 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
     <!-- MORE -->
     <section id="v-more" data-view class="hidden">
       <div class="top"><h1>더보기</h1></div>
+      <div class="card">
+        <h2>말로 고치기</h2>
+        <div class="sub" style="font-size:13px;margin:-4px 0 10px">"두우정보통신은 인터넷비야", "어제 쿠팡은 생활비로" 처럼 말하면 찾아서 고칠 내용을 보여 드려요. 적용을 눌러야 바뀌어요.</div>
+        <button class="link-row" data-chat style="width:100%">💬 말로 고치기 <span>›</span></button>
+      </div>
       <div class="card">
         <h2>카테고리 <button class="btn small ghost" id="cat-add">+ 추가</button></h2>
         <div class="seg" id="cat-type" style="margin-bottom:10px;width:max-content">
@@ -522,6 +539,19 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
     <button class="btn ghost" data-close>취소</button>
     <button class="btn primary" id="t-save">저장</button>
   </div>
+</div>
+
+<div class="sheet" id="sh-chat" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h3>💬 말로 고치기</h3>
+  <div class="chat-log" id="ch-log"></div>
+  <div class="chat-ex" id="ch-ex">
+    <button data-ex="어제 쿠팡 결제는 생활비로 바꿔줘">어제 쿠팡 결제는 생활비로</button>
+    <button data-ex="이번 달 배달 내역 보여줘">이번 달 배달 내역 보여줘</button>
+    <button data-ex="두우정보통신으로 나가는 건 인터넷비 고정지출이야">두우정보통신은 인터넷비야</button>
+  </div>
+  <div class="chat-in"><textarea class="input" id="ch-text" rows="1" placeholder="고칠 내용을 말해 주세요"></textarea><button class="btn primary" id="ch-send">보내기</button></div>
+  <div class="sub" style="font-size:11px;margin-top:8px">Claude AI가 내 가계부 데이터를 읽고 제안해요. 바꾸는 건 '적용'을 눌러야 반영돼요.</div>
 </div>
 
 <div class="sheet" id="sh-scan" role="dialog" aria-modal="true">
@@ -1979,6 +2009,54 @@ $('#rp-send').addEventListener('click', async () => {
   catch (e) { toast(e.message); }
 });
 $('#c-del').addEventListener('click', deleteCat);
+// ─── 말로 고치기 ─────────────────────────────────────────────
+const CH = { msgs: [], busy: false, proposal: null };
+function renderChat() {
+  const log = $('#ch-log');
+  log.innerHTML = CH.msgs.map(m => `<div class="chat-msg ${m.role === 'user' ? 'user' : 'bot'}">${esc(m.content)}</div>`).join('')
+    + (CH.proposal ? `<div class="chat-prop"><div style="font-size:13px;font-weight:600;margin-bottom:4px">바꿀 내용</div>
+        ${CH.proposal.changes.map((c, k) => `<label><input type="checkbox" data-ch-pick="${k}" ${c.on !== false ? 'checked' : ''}><span>${esc(c.label || `${c.action} ${c.table}`)}</span></label>`).join('')}
+        <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost small" id="ch-skip" style="flex:1">안 할래요</button><button class="btn primary small" id="ch-apply" style="flex:1">적용</button></div></div>` : '')
+    + (CH.busy ? '<div class="chat-msg bot wait">찾아보는 중… (10~40초)</div>' : '');
+  $('#ch-ex').classList.toggle('hidden', CH.msgs.length > 0);
+  $('#ch-send').disabled = CH.busy;
+  log.scrollTop = log.scrollHeight;
+}
+function openChat() { closeSheets(); openSheet('#sh-chat'); renderChat(); setTimeout(() => $('#ch-text').focus(), 250); }
+async function sendChat(text) {
+  text = (text || '').trim(); if (!text || CH.busy) return;
+  if (CH.proposal) { CH.msgs.push({ role: 'assistant', content: '(제안은 적용하지 않았어요)' }); CH.proposal = null; }
+  CH.msgs.push({ role: 'user', content: text }); CH.busy = true; $('#ch-text').value = ''; renderChat();
+  try {
+    const r = await api('assistant', { method: 'POST', body: { messages: CH.msgs.slice(-12) } });
+    CH.msgs.push({ role: 'assistant', content: r.reply || '...' });
+    CH.proposal = r.proposal && r.proposal.changes && r.proposal.changes.length ? r.proposal : null;
+  } catch (e) { CH.msgs.push({ role: 'assistant', content: '⚠️ ' + e.message }); }
+  CH.busy = false; renderChat();
+}
+async function applyChat() {
+  const picked = CH.proposal.changes.filter(c => c.on !== false);
+  if (!picked.length) return toast('적용할 항목을 골라 주세요');
+  $('#ch-apply').disabled = true;
+  try {
+    const r = await api('assistant?action=apply', { method: 'POST', body: { changes: picked } });
+    const ok = r.results.filter(x => x.ok).length, bad = r.results.filter(x => !x.ok);
+    CH.msgs.push({ role: 'assistant', content: `✅ ${ok}개 적용했어요.${bad.length ? `\n⚠️ 못 한 것: ${bad.map(x => `${x.label} (${x.message || '실패'})`).join(', ')}` : ''}` });
+    CH.proposal = null;
+    await loadAll(); render();
+  } catch (e) { toast('적용 실패: ' + e.message); }
+  renderChat();
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-chat]')) openChat(); });
+$('#ch-send').addEventListener('click', () => sendChat($('#ch-text').value));
+$('#ch-text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat($('#ch-text').value); } });
+$('#ch-ex').addEventListener('click', e => { const b = e.target.closest('[data-ex]'); if (b) sendChat(b.dataset.ex); });
+$('#ch-log').addEventListener('click', e => {
+  if (e.target.closest('#ch-apply')) applyChat();
+  else if (e.target.closest('#ch-skip')) { CH.msgs.push({ role: 'assistant', content: '알겠어요. 바꾸지 않았어요.' }); CH.proposal = null; renderChat(); }
+});
+$('#ch-log').addEventListener('change', e => { const c = e.target.closest('[data-ch-pick]'); if (c && CH.proposal) CH.proposal.changes[+c.dataset.chPick].on = c.checked; });
+
 // ─── 캡처로 내역·자산 넣기 ────────────────────────────────────
 // 긴 캡처는 세로로 잘라서(조금씩 겹치게) 한 조각씩 서버로 보내 읽고, 확인 목록을 보여 준 뒤 저장
 const SC = { kind: 'tx', mode: 'save', rows: [], busy: false };
@@ -2157,7 +2235,7 @@ async function saveScan() {
     const d = setupDraft();
     if (SC.kind === 'assets') on.forEach(r => { if (!d.scanAssets.some(x => x.name === r.name && x.amount === r.amount)) d.scanAssets.push(r); });
     else on.forEach(r => { if (!d.scanTx.some(x => scKey(x) === scKey(r))) d.scanTx.push(r); });
-    closeSheets(); renderSetup(); toast(`${on.length}${SC.kind === 'assets' ? '개 계좌를' : '건을'}읽었어요`);
+    closeSheets(); renderSetup(); toast(`${on.length}${SC.kind === 'assets' ? '개 계좌를' : '건을'} 읽었어요`);
     return;
   }
   const btn = $('#sc-save'); btn.disabled = true;

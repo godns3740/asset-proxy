@@ -1,0 +1,174 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { betaTool } from '@anthropic-ai/sdk/helpers/beta/json-schema';
+import { requireAuth, canSee, primaryOwner, dbHeaders, DB } from './_auth.js';
+
+// 대화로 고치기: "두우정보통신은 인터넷비야" 처럼 말하면 내역·고정지출·카테고리·자산·설정을 찾아보고 바꿀 내용을 제안합니다.
+//  POST /api/assistant                 { messages: [{role, content}] }  → { reply, proposal: { summary, changes } | null }
+//  POST /api/assistant?action=apply    { changes }                      → 사용자가 '적용'을 눌렀을 때만 실제로 바꿈
+// AI 는 읽기만 하고, 바꾸는 건 항상 사용자 확인 뒤 apply 에서 같은 권한 규칙으로 처리합니다.
+const MODEL = 'claude-opus-5-5';
+const enc = encodeURIComponent;
+const db = (path, opts = {}) => fetch(`${DB()}/${path}`, { ...opts, headers: dbHeaders() });
+const TABLE = { transactions: 'transactions', fixed: 'fixed_expenses', categories: 'categories', assets: 'assets' };
+const FIELDS = {
+  transactions: ['date', 'type', 'category', 'subcategory', 'payment', 'memo', 'amount', 'is_fixed'],
+  fixed: ['name', 'amount', 'category', 'is_active'],
+  categories: ['name', 'type', 'color'],
+  assets: ['name', 'type', 'amount', 'memo', 'status', 'rate', 'monthly', 'start_date', 'maturity'],
+  settings: ['display_name', 'payday', 'payday_rule', 'owner_name', 'settings'],
+};
+const pick = (obj, keys) => Object.fromEntries(Object.entries(obj || {}).filter(([k]) => keys.includes(k)));
+
+function systemPrompt(me, people, today) {
+  return `당신은 개인 가계부 앱 안의 도우미예요. 사용자가 잘못 기록된 것을 말하거나 고쳐 달라고 하면, 도구로 데이터를 찾아보고 바꿀 내용을 propose_changes 로 제안해요. 직접 바꾸지는 못하고, 사용자가 화면에서 '적용'을 눌러야 반영돼요.
+오늘: ${today} (한국 시간). 지금 사용자: ${me}. 같은 그룹 사람(owner = 표시 이름): ${people}.
+다른 사람 데이터는 그 owner 를 지정해서 볼 수 있어요. 고치는 건 사용자 본인 것이 기본이고, 다른 사람 것을 고칠 수 있는지는 적용할 때 서버가 확인해요.
+
+데이터 규칙
+- transactions: date(YYYY-MM-DD), type(수입|지출), category(카테고리 이름), payment, amount(원, 양수), memo, is_fixed(고정지출 여부), subcategory 표시값:
+  '확인함'(사용자가 정리함), '예산 제외'(특별 지출: 쓴 돈 계산에서 빠짐), '고정 실제'(고정지출 실제 금액 직접 입력), '정산:<결제 id>'(대신 낸 결제를 돌려받은 입금. category 는 '정산').
+- memo 는 보통 "가게·상대방 이름 · HH:MM". 고정지출로 연결하려면 memo 앞에 고정지출 이름을 붙여요: "대출이자 (9301249535118) · 05:11".
+- fixed(고정지출): name, amount(예상 금액), category, is_active. 문자 이름이 고정지출 이름과 달라서 자동 연결이 안 되면 설정 fixedAliases 에 { "고정지출 이름": ["문자에 찍히는 이름"] } 를 추가해요.
+- settings(사용자 설정, 바꿀 키만 넣으면 기존 값과 합쳐짐): payday(월급날), payday_rule(before|after), owner_name(예금주 실명), settings 안의 salaryNames(월급 입금 이름), cardBills(카드값 출금 건너뛸 카드), balanceAssets({은행: 자산 이름}), fixedAliases, selfFixed(내 계좌로 보내 내는 고정지출 이름), preTransfer({fromBank,toBank,names}: 미리 옮겨두기), fixedRefunds([{from, fixed}]: 고정지출 환급), saveGoal(매달 남길 돈).
+- 한 달은 월급날부터 다음 월급날 전날까지예요.
+
+진행 방법
+1. 먼저 find_transactions 등으로 정확한 대상을 찾아요. 추측으로 id 를 만들지 말아요.
+2. 대상이 여러 개거나 애매하면 제안하지 말고 짧게 되물어요.
+3. 바꿀 게 정해지면 propose_changes 를 한 번 호출해요. 각 change 의 label 은 사용자가 읽을 한 줄 설명이에요 (예: "11/23 운호개발 117,462원 → 고정지출 관리비로").
+4. 같은 일이 앞으로도 자동으로 되게 하려면 설정(fixedAliases 등) 변경도 함께 제안해요.
+5. 답은 한국어로 짧게, 존댓말로 해요.`;
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-app-token');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!(await requireAuth(req, res))) return;
+  if (req.method !== 'POST') return res.status(405).json({ message: 'POST로 보내 주세요' });
+  const me = req.owner;
+  const action = (req.query || {}).action;
+  try {
+    if (action === 'apply') return await apply(req, res);
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ message: '서버에 ANTHROPIC_API_KEY 가 설정되지 않았어요' });
+
+    const raw = Array.isArray((req.body || {}).messages) ? req.body.messages : [];
+    const messages = raw.slice(-12).filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+      .map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
+    if (!messages.length || messages[messages.length - 1].role !== 'user') return res.status(400).json({ message: '보낼 말을 적어 주세요' });
+    while (messages[0].role !== 'user') messages.shift();
+
+    const profs = await db(`profiles?select=owner,display_name&owner=in.(${req.members.map(m => `"${m.replace(/"/g, '')}"`).map(enc).join(',')})`).then(r => r.json()).catch(() => []);
+    const people = (Array.isArray(profs) ? profs : []).map(p => `${p.owner} = ${p.display_name || p.owner}`).join(', ') || me;
+    const ownerOf = o => { const who = o || me; if (!canSee(req, who)) throw new Error(`볼 수 없는 사용자예요: ${who}`); return who; };
+    const rows = async path => { const r = await db(path); const d = await r.json(); if (!r.ok) throw new Error(d && d.message); return d; };
+    let proposal = null;
+
+    const ownerProp = { type: 'string', description: '누구 데이터인지 (owner). 비우면 지금 사용자' };
+    const tools = [
+      betaTool({
+        name: 'find_transactions', description: '내역 찾기. 조건은 모두 선택. 최신순으로 돌려줘요.',
+        inputSchema: { type: 'object', properties: {
+          owner: ownerProp, text: { type: 'string', description: 'memo 에 들어간 글자 (가게·사람 이름 등)' },
+          date_from: { type: 'string' }, date_to: { type: 'string' }, category: { type: 'string' },
+          type: { type: 'string', enum: ['수입', '지출'] }, min_amount: { type: 'integer' }, max_amount: { type: 'integer' },
+          fixed_only: { type: 'boolean' }, limit: { type: 'integer', description: '기본 30, 최대 100' },
+        }, additionalProperties: false },
+        run: async a => {
+          const q = [`owner=eq.${enc(ownerOf(a.owner))}`, 'order=date.desc,id.desc', `limit=${Math.min(100, Math.max(1, a.limit || 30))}`,
+            'select=id,owner,date,type,category,subcategory,payment,amount,memo,is_fixed'];
+          if (a.text) q.push(`memo=ilike.${enc('*' + a.text.replace(/[*,()]/g, ' ') + '*')}`);
+          if (a.date_from) q.push(`date=gte.${enc(a.date_from)}`);
+          if (a.date_to) q.push(`date=lte.${enc(a.date_to)}`);
+          if (a.category) q.push(`category=eq.${enc(a.category)}`);
+          if (a.type) q.push(`type=eq.${enc(a.type)}`);
+          if (a.min_amount != null) q.push(`amount=gte.${a.min_amount}`);
+          if (a.max_amount != null) q.push(`amount=lte.${a.max_amount}`);
+          if (a.fixed_only) q.push('is_fixed=eq.true');
+          return JSON.stringify(await rows(`transactions?${q.join('&')}`));
+        },
+      }),
+      betaTool({ name: 'list_fixed', description: '고정지출 목록', inputSchema: { type: 'object', properties: { owner: ownerProp }, additionalProperties: false },
+        run: async a => JSON.stringify(await rows(`fixed_expenses?select=id,name,amount,category,is_active&owner=eq.${enc(ownerOf(a.owner))}&order=id.asc`)) }),
+      betaTool({ name: 'list_categories', description: '카테고리 목록', inputSchema: { type: 'object', properties: { owner: ownerProp }, additionalProperties: false },
+        run: async a => JSON.stringify(await rows(`categories?select=id,name,type&owner=eq.${enc(ownerOf(a.owner))}&order=type.asc,name.asc`)) }),
+      betaTool({ name: 'list_assets', description: '자산(통장·적금·주식 등) 목록', inputSchema: { type: 'object', properties: { owner: ownerProp }, additionalProperties: false },
+        run: async a => JSON.stringify(await rows(`assets?select=id,name,type,amount,memo,status,rate,maturity&owner=eq.${enc(ownerOf(a.owner))}&order=id.asc`)) }),
+      betaTool({ name: 'get_settings', description: '사용자 설정 (월급날, 예금주, 자동 처리 규칙 등)', inputSchema: { type: 'object', properties: { owner: ownerProp }, additionalProperties: false },
+        run: async a => JSON.stringify(await rows(`profiles?select=owner,display_name,payday,payday_rule,owner_name,settings&owner=eq.${enc(ownerOf(a.owner))}`)) }),
+      betaTool({
+        name: 'propose_changes', description: '바꿀 내용을 사용자에게 보여 주고 확인을 받아요. 사용자가 적용을 눌러야 반영돼요.',
+        inputSchema: { type: 'object', required: ['summary', 'changes'], additionalProperties: false, properties: {
+          summary: { type: 'string', description: '무엇을 왜 바꾸는지 한두 문장' },
+          changes: { type: 'array', items: { type: 'object', required: ['action', 'table', 'label'], additionalProperties: false, properties: {
+            action: { type: 'string', enum: ['update', 'create', 'delete'] },
+            table: { type: 'string', enum: ['transactions', 'fixed', 'categories', 'assets', 'settings'] },
+            id: { type: 'integer', description: 'update/delete 할 행의 id (settings 는 비움)' },
+            owner: { type: 'string', description: '누구 데이터인지. 비우면 지금 사용자' },
+            fields: { type: 'object', description: '바꾸거나 새로 만들 값. settings 의 settings 키는 바꿀 키만' },
+            label: { type: 'string', description: '사용자가 읽을 한 줄 설명' },
+          } } },
+        } },
+        run: async a => { proposal = { summary: a.summary, changes: a.changes || [] }; return '사용자 화면에 제안을 보여 줬어요. 적용 버튼을 눌러야 반영돼요. 무엇을 바꾸는지 한두 문장으로 말하고 끝내요.'; },
+      }),
+    ];
+
+    const client = new Anthropic();
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const final = await client.beta.messages.toolRunner({
+      model: MODEL, max_tokens: 16000, max_iterations: 8,
+      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      output_config: { effort: 'medium' },
+      system: systemPrompt(me, people, today),
+      tools, messages,
+    });
+    if (final.stop_reason === 'refusal') return res.status(200).json({ reply: '이 요청은 도와드리기 어려워요.', proposal: null });
+    const reply = final.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+    return res.status(200).json({ reply: reply || (proposal ? proposal.summary : '다시 말씀해 주세요.'), proposal });
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) return res.status(500).json({ message: 'ANTHROPIC_API_KEY 가 올바르지 않아요' });
+    if (e instanceof Anthropic.RateLimitError) return res.status(429).json({ message: '잠시 후 다시 시도해 주세요' });
+    if (e instanceof Anthropic.APIError) return res.status(502).json({ message: `AI 응답 실패 (${e.status})` });
+    return res.status(500).json({ message: `서버 오류: ${e.message}` });
+  }
+}
+
+// 사용자가 확인한 변경만 적용. 권한: 내 것, 또는 첫 번째 사용자가 같은 그룹 사람 것
+async function apply(req, res) {
+  const me = req.owner;
+  const changes = Array.isArray((req.body || {}).changes) ? req.body.changes.slice(0, 50) : [];
+  const done = [];
+  for (const c of changes) {
+    const owner = c.owner || me;
+    const label = String(c.label || '').slice(0, 200);
+    if (owner !== me && !(me === primaryOwner() && canSee(req, owner))) { done.push({ label, ok: false, message: '다른 사람 데이터는 바꿀 수 없어요' }); continue; }
+    const fields = pick(c.fields, FIELDS[c.table] || []);
+    try {
+      if (c.table === 'settings') {
+        const cur = (await db(`profiles?select=settings&owner=eq.${enc(owner)}`).then(r => r.json()))[0] || {};
+        const body = pick(fields, ['display_name', 'payday', 'payday_rule', 'owner_name']);
+        if (fields.settings && typeof fields.settings === 'object') {
+          const merged = { ...(cur.settings || {}) };
+          for (const [k, v] of Object.entries(fields.settings)) merged[k] = v && typeof v === 'object' && !Array.isArray(v) && merged[k] && typeof merged[k] === 'object' && !Array.isArray(merged[k]) ? { ...merged[k], ...v } : v;
+          body.settings = merged;
+        }
+        const r = await db(`profiles?owner=eq.${enc(owner)}`, { method: 'PATCH', body: JSON.stringify(body) });
+        done.push({ label, ok: r.ok });
+        continue;
+      }
+      const table = TABLE[c.table];
+      if (!table) { done.push({ label, ok: false, message: '알 수 없는 표' }); continue; }
+      if (c.action === 'create') {
+        const r = await db(table, { method: 'POST', body: JSON.stringify({ ...fields, owner }) });
+        done.push({ label, ok: r.ok });
+      } else if (c.action === 'update' || c.action === 'delete') {
+        if (!Number.isInteger(c.id)) { done.push({ label, ok: false, message: 'id 가 없어요' }); continue; }
+        const r = await db(`${table}?id=eq.${c.id}&owner=eq.${enc(owner)}`, c.action === 'delete' ? { method: 'DELETE' } : { method: 'PATCH', body: JSON.stringify(fields) });
+        const d = await r.json().catch(() => []);
+        done.push({ label, ok: r.ok && Array.isArray(d) && d.length > 0, message: Array.isArray(d) && !d.length ? '대상을 찾지 못했어요' : undefined });
+      } else done.push({ label, ok: false, message: '알 수 없는 동작' });
+    } catch (e) { done.push({ label, ok: false, message: e.message }); }
+  }
+  return res.status(200).json({ ok: done.every(x => x.ok), results: done });
+}
