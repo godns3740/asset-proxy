@@ -17,7 +17,7 @@ const won = n => n.toLocaleString('ko-KR') + '원';
 const norm = s => String(s || '').toLowerCase().replace(/[\s()（）\[\]·._-]/g, '');
 // 고정지출 이름과 문자에 찍히는 이름이 다른 경우의 별칭
 const FIXED_ALIASES = [
-  [/휴대폰|통신|핸드폰/, /SK텔레콤|SKT|KT|LG유플러스|U\+|알뜰/i],
+  [/휴대폰|통신|핸드폰/, /SK텔레콤|SKT|(^|[^A-Z])KT([^A-Z]|$)|LG유플러스|U\+|알뜰/i],
   [/클로드|claude/i, /ANTHROPIC|CLAUDE/i],
   [/넷플릭스/, /NETFLIX|넷플릭스/i],
   [/icloud|아이클라우드/i, /APPLE|ICLOUD/i],
@@ -28,7 +28,7 @@ const FIXED_ALIASES = [
   [/티빙/, /TVING|티빙/i],
   [/노션/, /NOTION|노션/i],
   [/이모티콘/, /이모티콘/],
-  [/인터넷/, /인터넷|SK브로드밴드|KT|LG유플러스|두우정보통신/i],
+  [/인터넷/, /인터넷|SK브로드밴드|(^|[^A-Z])KT([^A-Z]|$)|LG유플러스|두우정보통신/i],
 ];
 // ─── 사람별 설정 (profiles 표) ───────────────────────────────
 const enc = s => encodeURIComponent(s);
@@ -87,7 +87,7 @@ export function matchFixed(merchant, list, amount) {
     if (f.is_active === false) return false;
     const n = norm(f.name);
     if (n.length >= 2 && (m.includes(n) || (m.length >= 2 && n.includes(m)))) return true;
-    return FIXED_ALIASES.some(([fixedRe, smsRe]) => fixedRe.test(f.name) && (smsRe.test(merchant) || fixedRe.test(merchant)));
+    return FIXED_ALIASES.some(([fixedRe, smsRe]) => fixedRe.test(f.name) && smsRe.test(merchant));
   });
   // 여러 개가 걸리면 금액이 가장 비슷한 것 (예: 앱스토어 → iCloud / CapCut)
   const best = hits.sort((a, b) => Math.abs(Number(a.amount) - amount) - Math.abs(Number(b.amount) - amount))[0];

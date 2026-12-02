@@ -693,7 +693,7 @@ function cycleBounds() {
 // ─── 고정지출: 예상 vs 실제 ──────────────────────────────────
 // 고정지출 이름과 문자에 찍히는 이름이 다른 경우의 별칭 (api/sms.js 와 같은 목록)
 const FIXED_ALIASES = [
-  [/휴대폰|통신|핸드폰/, /SK텔레콤|SKT|KT|LG유플러스|U\+|알뜰/i],
+  [/휴대폰|통신|핸드폰/, /SK텔레콤|SKT|(^|[^A-Z])KT([^A-Z]|$)|LG유플러스|U\+|알뜰/i],
   [/클로드|claude/i, /ANTHROPIC|CLAUDE/i],
   [/넷플릭스/, /NETFLIX|넷플릭스/i],
   [/icloud|아이클라우드/i, /APPLE|ICLOUD/i],
@@ -704,7 +704,7 @@ const FIXED_ALIASES = [
   [/티빙/, /TVING|티빙/i],
   [/노션/, /NOTION|노션/i],
   [/이모티콘/, /이모티콘/],
-  [/인터넷/, /인터넷|SK브로드밴드|KT|LG유플러스|두우정보통신/i],
+  [/인터넷/, /인터넷|SK브로드밴드|(^|[^A-Z])KT([^A-Z]|$)|LG유플러스|두우정보통신/i],
 ];
 const normName = x => String(x || '').toLowerCase().replace(/[\s()（）\[\]·._+\-]/g, '');
 const FIXED_MANUAL = '고정 실제';   // 직접 입력한 실제 금액 표시 (subcategory)
@@ -715,7 +715,7 @@ function fixedItemsFor(t, items) {
   // 강한 일치: 문자 이름에 고정지출 이름이 들어 있음 ("대출이자+청약" → 대출이자, 청약)
   let c = items.filter(f => { const n = normName(f.name); return n.length >= 2 && m.includes(n); });
   if (!c.length) {
-    c = items.filter(f => { const n = normName(f.name); return (m.length >= 2 && n.includes(m)) || FIXED_ALIASES.some(([fr, sr]) => fr.test(f.name) && (sr.test(memoName(t)) || fr.test(memoName(t)))); });
+    c = items.filter(f => { const n = normName(f.name); return (m.length >= 2 && n.includes(m)) || FIXED_ALIASES.some(([fr, sr]) => fr.test(f.name) && sr.test(memoName(t))); });
     if (c.length > 1) c = [c.sort((a, b) => Math.abs(a.amount - t.amount) - Math.abs(b.amount - t.amount))[0]];   // 금액이 가장 비슷한 것
   }
   return c;
@@ -1981,21 +1981,22 @@ function openScan(kind) {
 async function runScan(files) {
   if (SC.busy || !files.length) return;
   SC.busy = true; $('#sc-save').disabled = true;
-  const slices = [];
-  try { for (const f of files) slices.push(...await imageSlices(f)); }
+  const slices = [];   // [base64, 새 파일의 첫 조각인지]
+  try { for (const f of files) (await imageSlices(f)).forEach((b, k) => slices.push([b, k === 0])); }
   catch (e) { SC.busy = false; return toast('이미지를 열 수 없어요: ' + e.message); }
   let hint = '', fail = 0;
   for (let i = 0; i < slices.length; i++) {
     $('#sc-status').textContent = `읽는 중… ${i + 1}/${slices.length} 조각 (조각마다 10~30초 걸려요)`;
     try {
-      const r = await api('scan', { method: 'POST', body: { kind: SC.kind, image: slices[i], mediaType: 'image/jpeg', hint } });
-      if (SC.kind === 'assets') r.accounts.forEach(a => SC.rows.push(assetRow(a)));
+      if (slices[i][1]) hint = '';   // 다른 캡처로 넘어가면 앞 날짜를 이어 쓰지 않음
+      const r = await api('scan', { method: 'POST', body: { kind: SC.kind, image: slices[i][0], mediaType: 'image/jpeg', hint } });
+      if (SC.kind === 'assets') r.accounts.forEach(a => { const row = assetRow(a); if (!SC.rows.some(x => x.amount === row.amount && (normName(x.name).includes(normName(a.name)) || normName(a.name).includes(normName(x.raw))))) SC.rows.push(row); });
       else {
         r.items.forEach(t => { if (!SC.rows.some(x => scKey(x) === scKey(t))) SC.rows.push(txRowFromScan(t)); });   // 겹친 부분 중복 제거
         if (r.items.length) hint = r.items[r.items.length - 1].date;
       }
     } catch (e) { fail++; toast(e.message); if (e.message === 'unauthorized') break; }
-    renderScan();
+    resolveGuessedDates(); renderScan();
   }
   SC.busy = false;
   $('#sc-status').textContent = `${slices.length}조각 읽기 끝${fail ? ` · ${fail}조각 실패` : ''}. 아래 목록을 확인하고 저장하세요.`;
@@ -2007,7 +2008,7 @@ function txRowFromScan(t) {
   const dup = S.tx.some(x => x.date === t.date && Number(x.amount) === t.amount && x.type === t.type
     && (memoTime(x) && t.time ? memoTime(x) === t.time : (memoName(x).includes(t.merchant) || t.merchant.includes(memoName(x)) || normName(memoName(x)).includes(normName(t.merchant)))));
   const note = dup ? '이미 있음' : t.self ? '내 계좌 이체' : t.cardBill ? '카드값' : t.cancel ? '취소' : '';
-  return { ...t, memo, dup, note, on: !note };
+  return { ...t, memo, dup, note, on: !note && !t.guessed };
 }
 function assetRow(a) {
   const name = a.institution && !a.name.includes(a.institution) ? `${a.institution} ${a.name}` : a.name;
@@ -2015,7 +2016,17 @@ function assetRow(a) {
   const n = normName(name);
   const match = S.assets.find(x => normName(x.name) === n) || S.assets.find(x => normName(x.name).includes(normName(a.name)) && normName(a.name).length >= 4);
   const note = a.excluded ? '합계 제외' : match ? (Number(match.amount) === a.amount ? '변동 없음' : `${W(Number(match.amount))} → 바꿈`) : '새로 추가';
-  return { ...a, name, type, match, note, on: !a.excluded && !(match && Number(match.amount) === a.amount) };
+  return { ...a, raw: a.name, name, type, match, note, on: !a.excluded && !(match && Number(match.amount) === a.amount) };
+}
+// 날짜를 추정한 줄: 잔액이 바로 앞·뒤 거래와 이어지면 그 날짜로 채움 (앞뒤 날짜가 같을 때만)
+function resolveGuessedDates() {
+  const sure = SC.rows.filter(r => !r.guessed && r.balance != null);
+  SC.rows.filter(r => r.guessed && r.balance != null).forEach(g => {
+    const before = g.balance - (g.type === '수입' ? g.amount : -g.amount);
+    const prev = sure.find(r => r.balance === before), next = sure.find(r => r.balance - (r.type === '수입' ? r.amount : -r.amount) === g.balance);
+    const d = prev && next ? (prev.date === next.date ? prev.date : null) : prev && prev.time && g.time && g.time > prev.time ? prev.date : next && next.time && g.time && g.time < next.time ? next.date : null;
+    if (d) { g.date = d; g.guessed = false; if (!g.note) g.on = true; }
+  });
 }
 function renderScan() {
   const rows = SC.rows;
@@ -2029,7 +2040,7 @@ function renderScan() {
     const sorted = rows.map((r, i) => [r, i]).sort((a, b) => (b[0].date + b[0].time).localeCompare(a[0].date + a[0].time));
     const catOpts = type => S.cats.filter(c => c.type === type).map(c => c.name);
     $('#sc-list').innerHTML = sorted.map(([r, i]) => `<div class="scan-row ${r.on ? '' : 'off'}"><input type="checkbox" data-sc="${i}" ${r.on ? 'checked' : ''}>
-      <span><span class="t1" style="display:block">${esc(r.merchant)}</span><span class="t2"><span class="num">${esc(r.date.slice(5).replace('-', '/'))}${r.time ? ' ' + esc(r.time) : ''}</span>
+      <span><span class="t1" style="display:block">${esc(r.merchant)}</span><span class="t2">${r.guessed ? `<input type="date" data-sc-date="${i}" value="${esc(r.date)}" style="background:var(--surface2);border:1px solid var(--yellow);border-radius:8px;color:var(--text);font-size:16px;padding:0 4px"><span class="badge" style="color:var(--yellow)">날짜 확인</span>` : `<span class="num">${esc(r.date.slice(5).replace('-', '/'))}</span>`}${r.time ? ' <span class="num">' + esc(r.time) + '</span>' : ''}</span>
         <select data-sc-cat="${i}">${[...new Set([r.category, ...catOpts(r.type)])].map(c => `<option ${c === r.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
         ${r.fixedName ? `<span class="badge">고정 · ${esc(r.fixedName)}</span>` : ''}${r.note ? `<span class="badge">${esc(r.note)}</span>` : ''}</span></span>
       <span class="amt num ${r.type === '수입' ? 'up' : ''}">${r.type === '수입' ? '+' : '-'}${W(r.amount).replace(/^-/, '')}</span></div>`).join('');
@@ -2068,6 +2079,7 @@ $('#sc-file').addEventListener('change', e => runScan([...e.target.files]));
 $('#sc-list').addEventListener('change', e => {
   const c = e.target.closest('[data-sc]'); if (c) { SC.rows[+c.dataset.sc].on = c.checked; renderScan(); return; }
   const s = e.target.closest('[data-sc-cat]'); if (s) SC.rows[+s.dataset.scCat].category = s.value;
+  const dt = e.target.closest('[data-sc-date]'); if (dt && dt.value) { const row = SC.rows[+dt.dataset.scDate]; row.date = dt.value; row.guessed = false; row.on = !row.note; row.memo = row.time ? `${row.merchant} · ${row.time}` : row.merchant; renderScan(); }
 });
 $('#sc-save').addEventListener('click', saveScan);
 
