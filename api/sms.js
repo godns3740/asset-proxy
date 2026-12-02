@@ -81,7 +81,7 @@ function guessPayment(p, ruleCategory, fixedHit) {
   if (personLike && ruleCategory === '기타') return '계좌이체';        // 사람에게 보낸 돈
   return '체크카드';                                                 // 가게 이름 → 카드 결제
 }
-function matchFixed(merchant, list, amount) {
+export function matchFixed(merchant, list, amount) {
   const m = norm(merchant);
   const hits = list.filter(f => {
     if (f.is_active === false) return false;
