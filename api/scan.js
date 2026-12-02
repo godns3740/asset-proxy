@@ -20,9 +20,10 @@ const TX_SCHEMA = {
       type: 'array',
       items: {
         type: 'object', additionalProperties: false,
-        required: ['date', 'time', 'kind', 'merchant', 'amount', 'balance', 'method'],
+        required: ['date', 'date_guessed', 'time', 'kind', 'merchant', 'amount', 'balance', 'method'],
         properties: {
           date: { type: 'string', description: 'YYYY-MM-DD' },
+          date_guessed: { type: 'boolean', description: '이 거래 위에 날짜 머리글이 화면에 없어서 날짜를 추정했으면 true' },
           time: { type: 'string', description: 'HH:MM, 화면에 없으면 빈 문자열' },
           kind: { type: 'string', enum: ['입금', '출금', '결제', '취소'] },
           merchant: { type: 'string', description: '가맹점·상대방 이름. 보조 설명(예: 네이버페이 아래 작은 글씨 가게명)이 있으면 "네이버페이 (가게명)" 형태' },
@@ -56,10 +57,11 @@ const ASSET_SCHEMA = {
 function prompt(kind, hint, today) {
   if (kind === 'assets') return `이 휴대폰 캡처는 금융 앱의 계좌·자산 목록이에요. 보이는 계좌를 빠짐없이 순서대로 적어 주세요.
 - 합계 줄(예: "입출금 1,619,022원")은 계좌가 아니니 빼요. 0원 계좌도 적어요.
-- 계좌번호 전체나 개인 이름은 name 에 넣지 말아요.`;
+- 계좌번호 전체나 개인 이름은 name 에 넣지 말아요.
+- 화면 위아래 끝이나 떠 있는 버튼에 가려 계좌 이름이나 금액이 다 보이지 않으면 빼요.`;
   return `이 휴대폰 캡처는 은행·카드 앱의 거래내역 화면이에요. 오늘은 ${today}예요. 보이는 거래를 빠짐없이 화면 순서대로 적어 주세요.
 - 날짜 머리글(예: "2026.10.21", "26. 11. 10 (화)")이 그 아래 거래들의 날짜예요. 연도가 없으면 오늘 기준으로 가장 최근 과거 연도로 정해요.
-- 화면 맨 위가 날짜 머리글 없이 시작하면 앞 화면에 이어지는 거래예요.${hint ? ` 앞 화면의 마지막 날짜는 ${hint}예요. 목록이 최신순이면 이 부분은 그 날짜이거나 더 이전이에요.` : ' 날짜를 알 수 없으면 바로 아래 머리글 날짜를 기준으로 추정해요.'}
+- 화면 맨 위가 날짜 머리글 없이 시작하면, 그 거래들은 앞 화면에서 이어지는 거래예요.${hint ? ` 그 거래들의 날짜는 앞 화면의 마지막 날짜인 ${hint}예요 (date_guessed 는 false).` : ' 그 날짜는 이 화면만으로는 알 수 없어요. 아래쪽 머리글 날짜를 그대로 쓰지 말고, 목록이 최신순이면 그 머리글보다 하루 뒤 날짜를 넣고 date_guessed 를 true 로 해요.'}
 - 위아래로 잘려서 금액이나 이름이 다 보이지 않는 거래는 빼요.
 - 명세서 맨 위 총액, 적립 예정, "분할결제 신청하기" 같은 안내는 거래가 아니에요.
 - 입금(파란 글씨, + 표시)은 "입금", 빠져나간 돈은 "출금", 카드 명세서의 사용 내역은 "결제", 취소는 "취소"예요.`;
@@ -128,7 +130,7 @@ export default async function handler(req, res) {
       const self = !!ownerName && merchant.replace(/\s/g, '') === ownerName;
       const cardBill = type === '지출' && cardBills.some(c => merchant.includes(c));
       const payment = isCardStatement || /카드|일시불|할부/.test(t.method) ? (isCardStatement ? (data.source || '신용카드') : '체크카드') : '계좌이체';
-      return { date: t.date, time: /^\d{2}:\d{2}$/.test(t.time) ? t.time : '', type, cancel: t.kind === '취소', merchant, amount: t.amount, balance: t.balance, method: t.method,
+      return { date: t.date, guessed: !!t.date_guessed, time: /^\d{2}:\d{2}$/.test(t.time) ? t.time : '', type, cancel: t.kind === '취소', merchant, amount: t.amount, balance: t.balance, method: t.method,
         category, payment, fixedName: fixed ? fixed.name : null, self, cardBill };
     });
     return res.status(200).json({ ok: true, source: data.source || '', items, usage });
