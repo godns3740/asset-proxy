@@ -673,6 +673,23 @@ body.onb .tabs,body.onb .fab{display:none!important}
 body.onb{padding-bottom:calc(var(--safe-b) + 40px)}
 body.onb .st-nav{position:sticky;bottom:0;z-index:5;margin:24px -20px 0;padding:16px 20px calc(14px + var(--safe-b));background:linear-gradient(to bottom,rgba(16,16,20,0),var(--bg) 18px)}
 body.onb .st-nav .btn{padding:17px;font-size:17px}
+
+/* 확인: 고정지출로 정리 */
+.rv-kind{display:flex;width:100%}
+.rv-kind button{flex:1;padding:11px 0;font-weight:600}
+.rv-hint-fx{background:var(--accent-dim)!important;border-color:rgba(49,130,246,.35)!important;color:#9cc3ff!important}
+.rv-hint-fx b{color:#fff}
+.rv-fx-form{background:var(--surface2);border-radius:16px;padding:16px 16px 2px;margin:-4px 0 16px}
+.rv-fx-form .input{background:var(--surface3)}
+.rv-fx-form .pick button{background:var(--surface3)}
+.rv-fx-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rv-alias{align-items:flex-start!important;font-size:14px;color:var(--text);line-height:1.5;margin-bottom:6px}
+.rv-alias input{margin-top:-1px}
+.rv-actions.fx{grid-template-columns:auto 1fr}
+.rv-card .pick button{box-shadow:none;color:var(--text)}
+.rv-card .pick button.on{background:var(--accent);color:#fff;box-shadow:none}
+.rv-card .pick button.on .dot{box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.rv-card .rv-fx-new:not(.on){color:var(--accent)!important}
 </style>
 </head>
 <body>
@@ -1865,7 +1882,9 @@ function renderReview() {
   const t = queue[0];
   const name = memoName(t), toss = isTossUnknown(t);
   const learned = toss ? '' : learnedCategory(name);
-  if (!S.rvDraft || S.rvDraft.id !== t.id) S.rvDraft = { id: t.id, name: toss ? '' : name, category: learned, same: true };
+  const prev = toss || isPlatformPay(t) ? null : prevSimilar(t);
+  if (!S.rvDraft || S.rvDraft.id !== t.id) S.rvDraft = { id: t.id, name: toss ? '' : name, category: learned, same: false,
+    kind: prev ? 'fixed' : 'var', fx: null, fxName: '', fxAmt: t.amount, fxCycle: 0, fxCat: '', alias: true };
   const d = S.rvDraft, dd = parseD(t.date);
   const sameCount = toss ? 0 : all.filter(x => x.id !== t.id && memoName(x) === name).length;
   const [hi, ht] = reviewHint(t);
@@ -1877,19 +1896,77 @@ function renderReview() {
       <div class="rv-when num">${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]}${memoTime(t) ? ' · ' + memoTime(t) : ''} · ${esc(t.payment || '')}</div>
       <div class="rv-amt num">-${W(t.amount)}</div>
       <div class="rv-orig">${esc(name || '(이름 없음)')}</div>
-      <div class="rv-hint"><span>${hi}</span><span>${ht}</span></div>
+      ${prev ? `<div class="rv-hint rv-hint-fx"><span>💡</span><span>${fmtMD(prev.date)}에도 <b>${esc(name)}</b>에 ${W(prev.amount)}을 보냈어요. 매달 나가는 돈인가요?</span></div>` : `<div class="rv-hint"><span>${hi}</span><span>${ht}</span></div>`}
       <div class="field"><label>어디서 / 무엇</label><input class="input" id="rv-name" value="${esc(d.name)}" placeholder="${toss ? '예: 스타벅스 역삼점' : '예: 더치페이, 생일선물'}" autocomplete="off"></div>
+      ${toss || isPlatformPay(t) ? '' : `<div class="field"><label>어떤 돈인가요?</label><div class="seg rv-kind"><button data-kind="var" class="${d.kind === 'var' ? 'on' : ''}">그때그때 쓴 돈</button><button data-kind="fixed" class="${d.kind === 'fixed' ? 'on' : ''}">매달 나가는 돈</button></div></div>`}
+      ${d.kind === 'fixed' ? rvFixedHtml(t, d) : `
       <div class="field"><label>카테고리</label>
         ${learned ? `<div class="rv-sugg">↺ 지난번에 '${esc(learned)}'(으)로 정리했어요</div>` : ''}
         <div class="pick big" id="rv-cats">${cats.map(c => `<button data-c="${esc(c.name)}" class="${c.name === d.category ? 'on' : ''}"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`).join('')}</div>
       </div>
-      ${sameCount ? `<label class="check"><input type="checkbox" id="rv-same" ${d.same ? 'checked' : ''}> 같은 이름 ${sameCount}건도 같이 정리</label>` : ''}
-      <div class="rv-actions">
+      ${sameCount ? `<label class="check"><input type="checkbox" id="rv-same" ${d.same ? 'checked' : ''}> 같은 이름 ${sameCount}건도 같이 정리</label>` : ''}`}
+      <div class="rv-actions ${d.kind === 'fixed' ? 'fx' : ''}">
         <button class="btn ghost" id="rv-skip">건너뛰기</button>
-        <button class="btn ghost" id="rv-keep">기타로 둘게요</button>
-        <button class="btn primary" id="rv-save" ${d.category ? '' : 'disabled'}>저장하고 다음</button>
+        ${d.kind === 'fixed' ? `<button class="btn primary" id="rv-fx-save" ${d.fx ? '' : 'disabled'}>고정지출로 저장</button>` : `<button class="btn ghost" id="rv-keep">기타로 둘게요</button>
+        <button class="btn primary" id="rv-save" ${d.category ? '' : 'disabled'}>저장하고 다음</button>`}
       </div>
     </div>`;
+}
+// 지난달에도 같은 곳에 비슷한 금액이 나갔는지 (20~45일 전, ±10%)
+function prevSimilar(t) {
+  const n = memoName(t); if (!n) return null;
+  return S.tx.filter(x => x.id !== t.id && x.type === '지출' && memoName(x).replace(/^.*\((.+)\)$/, '$1') === n.replace(/^.*\((.+)\)$/, '$1')
+    && Math.abs(x.amount - t.amount) <= t.amount * 0.1 && (parseD(t.date) - parseD(x.date)) / 864e5 >= 20 && (parseD(t.date) - parseD(x.date)) / 864e5 <= 45)
+    .sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+}
+const FX_CATS = ['주거', '통신', '보험', '대출', '저축', '구독', '교통', '가족', '기타'];
+function rvFixedHtml(t, d) {
+  const items = S.fixed.filter(f => f.is_active !== false);
+  const orig = memoName(t);
+  const picked = d.fx === 'new' ? { name: d.fxName || d.name || orig } : items.find(f => f.id === d.fx);
+  return `<div class="field"><label>어떤 고정지출인가요?</label>
+      <div class="pick big" id="rv-fx-list">${items.map(f => `<button data-fxpick="${f.id}" class="${d.fx === f.id ? 'on' : ''}">${esc(f.name)}</button>`).join('')}
+        <button data-fxpick="new" class="rv-fx-new ${d.fx === 'new' ? 'on' : ''}">+ 새 고정지출로 등록</button></div>
+    </div>
+    ${d.fx === 'new' ? `<div class="rv-fx-form">
+      <div class="field"><label>이름</label><input class="input" id="rv-fx-name" value="${esc(d.fxName || d.name || orig)}" placeholder="예: 가족 여행 적금" autocomplete="off"></div>
+      <div class="rv-fx-2">
+        <div class="field"><label>금액</label><input class="input num" id="rv-fx-amt" inputmode="numeric" value="${d.fxAmt ? Number(d.fxAmt).toLocaleString('ko-KR') : ''}"></div>
+        <div class="field"><label>주기</label><select class="input" id="rv-fx-cycle"><option value="0">매달</option>${Array.from({ length: 12 }, (_, m) => `<option value="${m + 1}" ${d.fxCycle === m + 1 ? 'selected' : ''}>매년 ${m + 1}월</option>`).join('')}</select></div>
+      </div>
+      <div class="field"><label>분류</label><div class="pick" id="rv-fx-cats">${FX_CATS.map(c => `<button data-fxcat="${c}" class="${(d.fxCat || '저축') === c ? 'on' : ''}">${c}</button>`).join('')}</div></div>
+    </div>` : ''}
+    ${picked && orig && !normName(orig).includes(normName(picked.name)) ? `<label class="check rv-alias"><input type="checkbox" id="rv-alias" ${d.alias ? 'checked' : ''}><span>앞으로 <b>${esc(orig)}</b>(으)로 나가는 돈도 <b>${esc(picked.name)}</b>(으)로 기록</span></label>` : ''}`;
+}
+async function saveReviewFixed() {
+  const t = S.tx.find(x => x.id === S.rvDraft.id); if (!t) return;
+  const d = S.rvDraft, orig = memoName(t);
+  $$('#rv-card button').forEach(b => b.disabled = true);
+  try {
+    let f;
+    if (d.fx === 'new') {
+      const name = (d.fxName || d.name || orig).trim(), amount = digits(String(d.fxAmt || ''));
+      if (!name || !amount) { toast('이름과 금액을 넣어 주세요'); renderReview(); return; }
+      const r = await api('fixed', { method: 'POST', body: { name, amount, category: d.fxCat || '저축', is_active: true } });
+      f = r && r[0] ? r[0] : { id: Date.now(), name, amount, category: d.fxCat || '저축', is_active: true };
+      S.fixed.push(f);
+      if (d.fxCycle && r && r[0]) await saveFxYearly(f.id, d.fxCycle);
+    } else f = S.fixed.find(x => x.id === d.fx);
+    if (!f) { renderReview(); return; }
+    const label = normName(orig).includes(normName(f.name)) ? orig : `${f.name} (${orig})`;
+    const body = { id: t.id, memo: label + (memoTime(t) ? ' · ' + memoTime(t) : ''), category: f.category || t.category, is_fixed: true, subcategory: REVIEWED };
+    await api('transactions', { method: 'PATCH', body }); Object.assign(t, body);
+    // 앞으로 같은 이름은 자동으로 이 고정지출 (문자 기록 규칙: 설정 fixedAliases)
+    if (d.alias && orig && !normName(orig).includes(normName(f.name))) {
+      const settings = { ...(S.profile.settings || {}) }, al = { ...(settings.fixedAliases || {}) };
+      al[f.name] = [...new Set([...(al[f.name] || []), orig])];
+      settings.fixedAliases = al;
+      await api('profiles', { method: 'PATCH', body: { settings } }); S.profile.settings = settings;
+    }
+    S.rvDoneCount += 1; S.rvDraft = null;
+    toast(`${f.name} 고정지출로 정리했어요`);
+    render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (e) { toast('저장 실패: ' + e.message); renderReview(); }
 }
 async function saveReview(keepEtc) {
   const t = S.tx.find(x => x.id === S.rvDraft.id);
@@ -3390,6 +3467,15 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(
 document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && getToken() && !$('#app').classList.contains('hidden')) { try { await loadAll(); render(); } catch (e) {} } });
 
 $('#rv-body').addEventListener('click', e => {
+  const kd = e.target.closest('[data-kind]'), fp = e.target.closest('[data-fxpick]'), fc = e.target.closest('[data-fxcat]');
+  if (kd || fp || fc) {
+    const d = S.rvDraft; const nm = $('#rv-name'); if (nm) d.name = nm.value;
+    if (kd) d.kind = kd.dataset.kind;
+    if (fp) d.fx = fp.dataset.fxpick === 'new' ? 'new' : +fp.dataset.fxpick;
+    if (fc) d.fxCat = fc.dataset.fxcat;
+    renderReview(); return;
+  }
+  if (e.target.closest('#rv-fx-save')) { saveReviewFixed(); return; }
   const c = e.target.closest('[data-c]');
   if (c) { S.rvDraft.category = c.dataset.c; $$('#rv-cats button').forEach(b => b.classList.toggle('on', b === c)); $('#rv-save').disabled = false; return; }
   const b = e.target.closest('button');
@@ -3440,7 +3526,17 @@ $('#st-body').addEventListener('click', async e => {
   }
 });
 $('#rv-body').addEventListener('input', e => { if (e.target.id === 'rv-name' && S.rvDraft) S.rvDraft.name = e.target.value; });
-$('#rv-body').addEventListener('change', e => { if (e.target.id === 'rv-same' && S.rvDraft) S.rvDraft.same = e.target.checked; });
+$('#rv-body').addEventListener('change', e => {
+  if (!S.rvDraft) return;
+  if (e.target.id === 'rv-same') S.rvDraft.same = e.target.checked;
+  if (e.target.id === 'rv-alias') S.rvDraft.alias = e.target.checked;
+  if (e.target.id === 'rv-fx-cycle') S.rvDraft.fxCycle = +e.target.value;
+});
+$('#rv-body').addEventListener('input', e => {
+  if (!S.rvDraft) return;
+  if (e.target.id === 'rv-fx-name') S.rvDraft.fxName = e.target.value;
+  if (e.target.id === 'rv-fx-amt') { const n = digits(e.target.value); S.rvDraft.fxAmt = n; e.target.value = n ? n.toLocaleString('ko-KR') : ''; }
+});
 
 // 홈 화면 앱: 화면을 휴대폰에 저장해서 빠르게 열기
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

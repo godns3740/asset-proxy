@@ -131,7 +131,7 @@ export default async function handler(req, res) {
     // 사람별 고정지출 별칭 (settings.fixedAliases { '대출이자': ['계좌번호 등'] }) — 문자에 이름 대신 계좌번호만 찍히는 자동이체용
     const aliasMap = profile.settings.fixedAliases || {};
     const aliasHit = p.type === '지출' && Array.isArray(fixedList)
-      ? fixedList.find(f => f.is_active !== false && (aliasMap[f.name] || []).some(k => k && text.includes(k))) : null;
+      ? fixedList.find(f => f.is_active !== false && (aliasMap[f.name] || []).some(k => k && (text.includes(k) || String(p.merchant || '').replace(/\s/g, '') === String(k).replace(/\s/g, ''))))) : null;
     const fixedHit = aliasHit || (p.type === '지출' ? matchFixed(p.merchant, Array.isArray(fixedList) ? fixedList : [], p.amount) : null);
     let category = pickCategory(p.merchant, p.type, names, p.time);
     // 처음 설정에서 적은 "월급 문자에 찍히는 이름"이면 월급으로
