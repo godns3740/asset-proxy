@@ -421,6 +421,30 @@ html,body{font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSys
 .ch-send{background:var(--accent);color:#fff;font-weight:700}
 .ch-send:disabled{opacity:.4}
 body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
+
+/* 상단 사람 선택과 제목 간격 */
+.who{margin:4px 0 22px}
+/* 더보기: 프로필·짝꿍 */
+.pf-row{display:flex;align-items:center;gap:14px}
+.pf-row .grow{flex:1;min-width:0}
+.avatar{width:48px;height:48px;border-radius:50%;background:var(--accent-dim);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;flex-shrink:0}
+.pf-name{font-size:19px;font-weight:700;letter-spacing:-.03em}
+.pf-sub{font-size:13px;color:var(--sub);margin-top:2px;word-break:break-all}
+.pair-row{padding:4px 0 14px}
+.pair-row .avatar{background:rgba(244,114,182,.16);color:#f472b6}
+.pair-empty{display:flex;gap:14px;align-items:center}
+.pair-empty b,.pr-slide b{display:block;font-size:16px;font-weight:700;letter-spacing:-.02em}
+.pair-empty span{display:block;font-size:13px;color:var(--sub);margin-top:3px}
+.pr-ic{font-size:34px;line-height:1}
+.pr-slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -22px;padding:0 22px;gap:12px;scroll-padding:0 22px}
+.pr-slides::-webkit-scrollbar{display:none}
+.pr-slide{flex:0 0 100%;scroll-snap-align:start;background:var(--surface2);border-radius:20px;padding:26px 20px;display:flex;flex-direction:column;gap:10px;min-height:190px}
+.pr-slide b{font-size:19px}
+.pr-slide span{font-size:14px;line-height:1.55;color:var(--sub)}
+.pr-dots{display:flex;justify-content:center;gap:6px;margin-top:12px}
+.pr-dots i{width:6px;height:6px;border-radius:3px;background:var(--surface3);transition:all .2s}
+.pr-dots i.on{width:18px;background:var(--accent)}
+.pr-code{background:var(--surface2);border-radius:18px;padding:22px;text-align:center;font-size:32px;font-weight:700;letter-spacing:.14em;user-select:all;-webkit-user-select:all}
 </style>
 </head>
 <body>
@@ -631,15 +655,33 @@ body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
       </div>
     </section>
 
-    <section id="v-more" data-view class="hidden">
-      <div class="top"><h1>더보기</h1></div>
+    <section id="v-cats" data-view class="hidden">
+      <div class="top"><button class="back-btn" data-go="more" aria-label="더보기로">‹</button><h1 style="margin-right:auto">카테고리</h1><button class="btn small ghost" id="cat-add">+ 추가</button></div>
       <div class="card" id="cat-card">
-        <h2>카테고리 <button class="btn small ghost" id="cat-add">+ 추가</button></h2>
         <div class="seg" id="cat-type" style="margin-bottom:10px;width:max-content">
           <button data-t="지출" class="on">지출</button>
           <button data-t="수입">수입</button>
         </div>
         <div id="cat-list"></div>
+      </div>
+      <div class="sub" style="font-size:12px;margin:0 4px">짝꿍과 이름이 같은 카테고리는 '함께' 화면에서 하나로 묶여 보여요.</div>
+    </section>
+
+    <section id="v-more" data-view class="hidden">
+      <div class="top"><h1>더보기</h1></div>
+      <div class="card me-card">
+        <div class="pf-row"><div class="avatar" id="pf-av"></div><div class="grow"><div class="pf-name" id="pf-name"></div><div class="pf-sub" id="ac-email"></div></div><button class="btn small ghost" id="pf-edit">이름 바꾸기</button></div>
+      </div>
+      <div class="card" id="pair-card">
+        <h2>짝꿍</h2>
+        <div id="pair-body"></div>
+      </div>
+      <div class="card">
+        <h2>가계부 설정</h2>
+        <button class="link-row" data-go="cats" style="width:100%">카테고리 수정 <span>›</span></button>
+        <button class="link-row" data-go="setup" style="width:100%">월급날 · 고정지출 · 통장 · 문자 연결 <span>›</span></button>
+        <button class="link-row" data-scan="tx" style="width:100%">빠진 내역 캡처로 넣기 <span>›</span></button>
+        <button class="link-row" data-scan="assets" style="width:100%">자산 캡처로 맞추기 <span>›</span></button>
       </div>
       <div class="card">
         <h2>자산 · 계획</h2>
@@ -648,28 +690,13 @@ body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
         <a class="link-row" href="/old/">내집마련 계산기 (예전 화면) <span>›</span></a>
       </div>
       <div class="card">
-        <h2>내 설정</h2>
-        <button class="link-row" data-go="setup" style="width:100%">월급날 · 카테고리 · 고정지출 · 통장 · 문자 연결 <span>›</span></button>
-        <button class="link-row" data-scan="tx" style="width:100%">빠진 내역 캡처로 넣기 <span>›</span></button>
-        <button class="link-row" data-scan="assets" style="width:100%">자산 캡처로 맞추기 <span>›</span></button>
-      </div>
-      <div class="card">
         <h2>월급날 리포트</h2>
         <div class="sub" style="font-size:13px;margin:-4px 0 10px">월급날 아침마다 지난 기간 결산을 PDF로 메일 보내 드려요.</div>
         <button class="link-row" id="rp-pdf" style="width:100%">지난 기간 리포트 PDF 보기 <span>›</span></button>
         <button class="link-row" id="rp-send" style="width:100%">지난 기간 리포트 메일로 보내기 <span>›</span></button>
       </div>
-      <div class="card" id="acct-card">
-        <h2>함께 쓰기</h2>
-        <div class="sub" id="ac-members" style="font-size:13px;margin:-4px 0 10px"></div>
-        <button class="link-row" id="ac-invite" style="width:100%">초대 코드 만들기 <span>›</span></button>
-        <div id="ac-code-box" class="hidden"><div class="acct-code num" id="ac-code"></div><div class="sub" id="ac-code-sub" style="font-size:12px;margin-bottom:8px"></div></div>
-        <button class="link-row" id="ac-join" style="width:100%">받은 코드로 연결하기 <span>›</span></button>
-        <button class="link-row hidden" id="ac-leave" style="width:100%">함께 쓰기 그만두기 <span>›</span></button>
-      </div>
       <div class="card">
         <h2>계정</h2>
-        <div class="sub" id="ac-email" style="font-size:13px;margin:-4px 0 10px"></div>
         <button class="link-row hidden" id="ac-link" style="width:100%">이메일로 로그인할 수 있게 만들기 <span>›</span></button>
         <button class="link-row" id="ac-sms" style="width:100%">단축어 키 새로 만들기 <span>›</span></button>
         <div id="ac-sms-box" class="hidden"><div class="sub" style="font-size:12px;margin:6px 0 4px">단축어 '헤더' 값을 아래 키로 바꿔 주세요. 예전 키는 이제 안 돼요.</div><div id="ac-sms-key"></div></div>
@@ -720,6 +747,35 @@ body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
     <button class="btn danger hidden" id="t-del">삭제</button>
     <button class="btn ghost" data-close>취소</button>
     <button class="btn primary" id="t-save">저장</button>
+  </div>
+</div>
+
+<div class="sheet" id="sh-pair" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h3 id="pr-title">짝꿍 연결하기</h3>
+  <div id="pr-intro">
+    <div class="pr-slides" id="pr-slides">
+      <div class="pr-slide"><div class="pr-ic">👀</div><b>서로의 내역이 보여요</b><span>연결하면 상단에서 짝꿍 이름을 눌러 짝꿍의 이번 달 쓴 돈·내역·고정지출을 볼 수 있어요.</span></div>
+      <div class="pr-slide"><div class="pr-ic">🤝</div><b>'함께'에서 한눈에</b><span>둘이 쓴 돈을 카테고리별로 나란히 비교해요. 이름이 같은 카테고리는 하나로 묶어요.</span></div>
+      <div class="pr-slide"><div class="pr-ic">🔒</div><b>고치는 건 각자</b><span>짝꿍 것은 보기만 할 수 있어요. 언제든 연결을 끊을 수 있고, 끊어도 내 데이터는 그대로예요.</span></div>
+    </div>
+    <div class="pr-dots" id="pr-dots"><i class="on"></i><i></i><i></i></div>
+    <div class="sub" style="font-size:13px;margin:14px 2px 12px;text-align:center">둘 다 각자 가입한 뒤, 한 사람이 초대 코드를 만들고 다른 사람이 입력하면 돼요.</div>
+    <button class="btn primary" id="pr-invite" style="width:100%;margin-bottom:8px">짝꿍 초대하기</button>
+    <button class="btn ghost" id="pr-enter" style="width:100%">초대 코드 입력하기</button>
+  </div>
+  <div id="pr-code-view" class="hidden">
+    <div class="sub" style="font-size:14px;margin-bottom:12px">짝꿍에게 이 코드를 보내 주세요. 짝꿍이 더보기 → 짝꿍 → '초대 코드 입력하기'에 넣으면 연결돼요.</div>
+    <div class="pr-code num" id="pr-code"></div>
+    <div class="sub" style="font-size:12px;text-align:center;margin:8px 0 14px">3일 동안 한 번 쓸 수 있어요</div>
+    <button class="btn primary" id="pr-copy" style="width:100%;margin-bottom:8px">복사하기</button>
+    <button class="btn ghost" id="pr-back1" style="width:100%">처음으로</button>
+  </div>
+  <div id="pr-enter-view" class="hidden">
+    <div class="sub" style="font-size:14px;margin-bottom:12px">짝꿍에게 받은 초대 코드 8자리를 넣어 주세요.</div>
+    <input class="input num" id="pr-input" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="예: AB12CD34" style="text-align:center;font-size:22px;letter-spacing:.12em;margin-bottom:12px">
+    <button class="btn primary" id="pr-join" style="width:100%;margin-bottom:8px">연결하기</button>
+    <button class="btn ghost" id="pr-back2" style="width:100%">처음으로</button>
   </div>
 </div>
 
@@ -1272,6 +1328,8 @@ function renderFixed() {
 // ─── 렌더: 더보기 ────────────────────────────────────────────
 function renderMore() {
   renderAccount();
+}
+function renderCats() {
   $$('#cat-type button').forEach(b => b.classList.toggle('on', b.dataset.t === S.catType));
   const cats = S.cats.filter(c => c.type === S.catType).sort((a, b) => a.name.localeCompare(b.name));
   const counts = {};
@@ -1780,6 +1838,7 @@ function render() {
   if (S.tab === 'fixed') renderFixed();
   if (S.tab === 'more') renderMore();
   if (S.tab === 'chat') renderChat();
+  if (S.tab === 'cats') renderCats();
   if (S.tab === 'review') renderReview();
   if (S.tab === 'assets') { renderAssets(); refreshPrices(false); }
   if (S.tab === 'home') renderAssetsCard();
@@ -1791,7 +1850,7 @@ function go(tab) {
   S.tab = tab;
   $$('[data-view]').forEach(v => v.classList.toggle('hidden', v.id !== 'v-' + tab));
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  $('#fab').classList.toggle('hidden', ['more', 'fixed', 'review', 'assets', 'together', 'setup', 'chat'].includes(tab));
+  $('#fab').classList.toggle('hidden', ['more', 'fixed', 'review', 'assets', 'together', 'setup', 'chat', 'cats'].includes(tab));
   document.body.classList.toggle('on-chat', tab === 'chat');
   if (tab === 'setup') S.setup = S.setup && S.setup.owner === S.me ? S.setup : null;
   window.scrollTo(0, 0);
@@ -2058,15 +2117,81 @@ $('#logout').addEventListener('click', async () => {
   try { await api('account?action=logout', { method: 'POST', body: {} }); } catch (e) {}
   setToken(''); showLock(false);
 });
-// 계정·함께 쓰기 (더보기)
+// 계정·짝꿍 (더보기)
+const avatarOf = name => `<div class="avatar">${esc([...(name || '?')][0])}</div>`;
+function renderPair() {
+  const mine = S.profiles.find(p => p.owner === S.me) || {};
+  const myName = mine.display_name || S.me;
+  $('#pf-name').textContent = myName;
+  $('#pf-av').textContent = [...myName][0] || '?';
+  const others = S.profiles.filter(p => p.owner !== S.me);
+  $('#pair-body').innerHTML = others.length
+    ? others.map(p => `<div class="pf-row pair-row">${avatarOf(p.display_name || p.owner)}<div class="grow"><div class="pf-name" style="font-size:16px">${esc(p.display_name || p.owner)}</div><div class="pf-sub">연결됨 · 서로의 내역을 볼 수 있어요</div></div></div>`).join('')
+      + `<button class="link-row" id="pair-off" style="width:100%;color:var(--sub)">연결 끊기 <span>›</span></button>`
+    : `<div class="pair-empty"><div class="pr-ic">💑</div><div><b>아직 연결된 짝꿍이 없어요</b><span>연결하면 서로의 내역을 함께 볼 수 있어요</span></div></div>
+       <button class="btn primary" data-pair-open style="width:100%;margin-top:12px">짝꿍 연결하기</button>`;
+}
+function pairStep(step) {
+  $('#pr-intro').classList.toggle('hidden', step !== 'intro');
+  $('#pr-code-view').classList.toggle('hidden', step !== 'code');
+  $('#pr-enter-view').classList.toggle('hidden', step !== 'enter');
+  $('#pr-title').textContent = step === 'code' ? '짝꿍 초대하기' : step === 'enter' ? '초대 코드 입력하기' : '짝꿍 연결하기';
+}
+function openPair() { pairStep('intro'); $('#pr-slides').scrollLeft = 0; openSheet('#sh-pair'); }
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-pair-open]')) openPair();
+  else if (e.target.closest('#pair-off')) leavePair();
+});
+$('#pr-slides').addEventListener('scroll', e => {
+  const el = e.target, k = Math.round(el.scrollLeft / el.clientWidth);
+  $$('#pr-dots i').forEach((d, i) => d.classList.toggle('on', i === k));
+});
+$('#pr-invite').addEventListener('click', async () => {
+  try {
+    const r = await api('account?action=invite', { method: 'POST', body: {} });
+    $('#pr-code').textContent = r.code; pairStep('code');
+  } catch (e) { toast(e.message); }
+});
+$('#pr-copy').addEventListener('click', async () => {
+  const code = $('#pr-code').textContent;
+  let ok = false;
+  try { await navigator.clipboard.writeText(code); ok = true; } catch (e) {}
+  if (!ok) { const t = document.createElement('textarea'); t.value = code; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); }
+  toast(ok ? '초대 코드를 복사했어요' : '복사가 안 돼요. 코드를 길게 눌러 복사해 주세요');
+});
+$('#pr-enter').addEventListener('click', () => { pairStep('enter'); $('#pr-input').value = ''; setTimeout(() => $('#pr-input').focus(), 200); });
+$('#pr-back1').addEventListener('click', () => pairStep('intro'));
+$('#pr-back2').addEventListener('click', () => pairStep('intro'));
+$('#pr-join').addEventListener('click', async () => {
+  const code = $('#pr-input').value.trim().toUpperCase();
+  if (!code) return toast('초대 코드를 넣어 주세요');
+  $('#pr-join').disabled = true;
+  try { await api('account?action=join', { method: 'POST', body: { code } }); closeSheets(); toast('짝꿍과 연결했어요'); await loadAll(); render(); renderAccount(); }
+  catch (e) { toast(e.message); }
+  $('#pr-join').disabled = false;
+});
+async function leavePair() {
+  const names = S.profiles.filter(p => p.owner !== S.me).map(p => p.display_name || p.owner).join(', ');
+  if (!confirm(`${names}님과 연결을 끊을까요? 서로의 내역이 더 이상 보이지 않아요. 내 데이터는 그대로예요.`)) return;
+  try { await api('account?action=leave', { method: 'POST', body: {} }); toast('연결을 끊었어요'); await loadAll(); setView(S.me); render(); renderAccount(); }
+  catch (e) { toast(e.message); }
+}
+$('#pf-edit').addEventListener('click', async () => {
+  const cur = (S.profiles.find(p => p.owner === S.me) || {}).display_name || S.me;
+  const name = (prompt('앱에서 보일 내 이름', cur) || '').trim();
+  if (!name || name === cur) return;
+  try {
+    await api('profiles', { method: 'PATCH', body: { display_name: name.slice(0, 20) } });
+    const p = S.profiles.find(x => x.owner === S.me); if (p) p.display_name = name.slice(0, 20);
+    toast('이름을 바꿨어요'); render();
+  } catch (e) { toast(e.message); }
+});
 async function renderAccount() {
   let a = null;
   try { a = await api('account'); } catch (e) { return; }
   S.account = a;
-  const others = S.profiles.filter(p => p.owner !== S.me).map(p => p.display_name || p.owner);
-  $('#ac-members').textContent = others.length ? `${others.join(', ')}님과 함께 쓰고 있어요. 서로의 내역을 볼 수 있어요 (고치기는 각자).` : '혼자 쓰고 있어요. 초대 코드를 보내면 서로의 내역을 볼 수 있어요.';
-  $('#ac-leave').classList.toggle('hidden', !others.length);
-  $('#ac-email').textContent = a.email ? `${a.email} 로 로그인해요` : '예전 비밀번호로 들어와 있어요.';
+  renderPair();
+  $('#ac-email').textContent = a.email ? a.email : '예전 비밀번호로 들어와 있어요';
   $('#ac-link').classList.toggle('hidden', !!a.email);
   $('#ac-delete').classList.toggle('hidden', !!a.legacy || !a.email);
 }
@@ -2074,26 +2199,6 @@ $('#ac-delete').addEventListener('click', async () => {
   if (!confirm('정말 탈퇴할까요? 내역·고정지출·자산·설정이 모두 지워지고 되돌릴 수 없어요.')) return;
   const password = prompt('확인을 위해 비밀번호를 입력해 주세요') || ''; if (!password) return;
   try { await api('account?action=delete', { method: 'POST', body: { password } }); setToken(''); toast('탈퇴했어요. 그동안 고마웠어요'); showLock(false); }
-  catch (e) { toast(e.message); }
-});
-$('#ac-invite').addEventListener('click', async () => {
-  try {
-    const r = await api('account?action=invite', { method: 'POST', body: {} });
-    $('#ac-code').textContent = r.code;
-    $('#ac-code-sub').textContent = `3일 동안 한 번 쓸 수 있어요. 함께 쓸 사람이 가입한 뒤 더보기 → '받은 코드로 연결하기'에 넣으면 돼요.`;
-    $('#ac-code-box').classList.remove('hidden');
-    try { await navigator.clipboard.writeText(r.code); toast('코드를 복사했어요'); } catch (e) {}
-  } catch (e) { toast(e.message); }
-});
-$('#ac-join').addEventListener('click', async () => {
-  const code = (prompt('받은 초대 코드 8자리를 넣어 주세요') || '').trim();
-  if (!code) return;
-  try { await api('account?action=join', { method: 'POST', body: { code } }); toast('연결했어요'); await loadAll(); render(); renderAccount(); }
-  catch (e) { toast(e.message); }
-});
-$('#ac-leave').addEventListener('click', async () => {
-  if (!confirm('함께 쓰기를 그만둘까요? 서로의 내역이 더 이상 보이지 않아요. 내 데이터는 그대로예요.')) return;
-  try { await api('account?action=leave', { method: 'POST', body: {} }); toast('함께 쓰기를 그만뒀어요'); await loadAll(); setView(S.me); render(); renderAccount(); }
   catch (e) { toast(e.message); }
 });
 $('#ac-link').addEventListener('click', async () => {
@@ -2161,7 +2266,7 @@ $('#fx-add').addEventListener('click', () => openFx(null));
 $('#f-save').addEventListener('click', saveFx);
 $('#f-del').addEventListener('click', deleteFx);
 $('#cat-add').addEventListener('click', () => openCat(null));
-$('#cat-type').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; S.catType = b.dataset.t; renderMore(); });
+$('#cat-type').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; S.catType = b.dataset.t; renderCats(); });
 $('#c-colors').addEventListener('click', e => { const b = e.target.closest('[data-col]'); if (!b) return; catColorDraft = b.dataset.col; $$('#c-colors button').forEach(x => x.classList.toggle('on', x === b)); });
 $('#c-save').addEventListener('click', saveCat);
 $('#a-save').addEventListener('click', saveAsset);
@@ -2203,7 +2308,6 @@ function chatAct(act) {
   if (act === 'assets') return openScan('assets');
   if (act === 'goal') return openGoal();
   if (act === 'new') { CH.msgs = []; CH.proposal = null; return renderChat(); }
-  if (act === 'cats') { go('more'); const c = $('#cat-card'); if (c) setTimeout(() => c.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); return; }
   go(act);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && b.closest('#v-chat')) chatAct(b.dataset.act); });
