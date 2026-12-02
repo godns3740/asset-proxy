@@ -545,6 +545,16 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 .sc-done-q{color:var(--text)!important}
 .sc-done-q b{color:var(--accent)}
 .sc-done-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:24px}
+
+.fx-cycle{display:flex;width:100%}
+.fx-cycle button{flex:1;padding:10px 0}
+.fx-empty{text-align:center;padding:30px 22px 22px}
+.fx-empty-ic{font-size:40px;margin-bottom:12px}
+.fx-empty b{display:block;font-size:20px;font-weight:700;letter-spacing:-.03em}
+.fx-empty span{display:block;font-size:14px;color:var(--sub);line-height:1.55;margin-top:8px;word-break:keep-all}
+.fx-cand{display:flex;align-items:center;gap:12px}
+.fx-cand .amt{font-weight:700}
+.fx-cand .btn{flex-shrink:0}
 </style>
 </head>
 <body>
@@ -785,7 +795,7 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
       <div class="card">
         <h2>가계부 설정</h2>
         <button class="link-row" data-go="cats" style="width:100%">카테고리 수정 <span>›</span></button>
-        <button class="link-row" data-go="setup" style="width:100%">월급날 · 고정지출 · 통장 · 문자 연결 <span>›</span></button>
+        <button class="link-row" data-go="setup" style="width:100%">월급날 · 통장 · 문자 연결 <span>›</span></button>
         <button class="link-row" data-scan="tx" style="width:100%">빠진 내역 캡처로 넣기 <span>›</span></button>
         <button class="link-row" data-scan="assets" style="width:100%">자산 캡처로 맞추기 <span>›</span></button>
       </div>
@@ -935,6 +945,10 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
   <h3 id="sh-fx-title">고정지출 추가</h3>
   <div class="field"><label>이름 (문자에 찍히는 이름과 같게 하면 자동 구분돼요)</label><input class="input" id="f-name" placeholder="예: 넷플릭스" autocomplete="off"></div>
   <div class="field"><label>금액</label><input class="input num" id="f-amount" inputmode="numeric" placeholder="0원" autocomplete="off"></div>
+  <div class="field"><label>언제 나가요?</label>
+    <div class="seg fx-cycle" id="f-cycle"><button data-c="month" class="on">매달</button><button data-c="year">매년</button></div>
+    <select class="input hidden" id="f-month" style="margin-top:8px"></select>
+  </div>
   <div class="field"><label>분류</label><input class="input" id="f-cat" placeholder="예: 구독, 통신, 보험" list="f-cat-list" autocomplete="off"><datalist id="f-cat-list"></datalist></div>
   <div class="field"><label class="check"><input type="checkbox" id="f-active" checked> 고정지출 합계에 포함</label></div>
   <div class="field hidden" id="f-actual-box">
@@ -1102,6 +1116,7 @@ function fixedItemsFor(t, items) {
   }
   return c;
 }
+const fxYearMonth = f => +((((S.profile || {}).settings || {}).fixedYearly || {})[f.id]) || 0;
 function fixedStatus(key) {
   if (_fxCache.has(key)) return _fxCache.get(key);
   const { start, end } = cycleRange(key);
@@ -1136,14 +1151,20 @@ function fixedStatus(key) {
     (r.more || []).forEach(t => { if (!used.has(t.id)) { used.add(t.id); paid += t.amount; r.moreSum += t.amount; } });
   });
   const extra = unmatched.reduce((a, t) => a + t.amount, 0);
-  const res = { start, end, rows, unmatched, paid: paid + extra, pending: 0, total: 0 };
+  // 매년 나가는 고정지출: 그 달이 아니고 이번에 빠져나간 것도 없으면 이번 달 합계에서 뺌
+  const kMonth = +key.slice(5);
+  rows.forEach(r => { r.yearly = fxYearMonth(r.f); r.later = r.yearly && !r.tx && r.yearly !== kMonth; });
+  const later = rows.filter(r => r.later);
+  const res = { start, end, rows: rows.filter(r => !r.later), later, unmatched, paid: paid + extra, pending: 0, total: 0 };
   _fxCache.set(key, res);
-  rows.forEach(r => { r.exp = expectedFixed(r.f, key); if (!r.tx) pending += r.exp.amount; });
+  res.rows.forEach(r => { r.exp = expectedFixed(r.f, key); if (!r.tx) pending += r.exp.amount; });
+  later.forEach(r => { r.exp = { amount: Number(r.f.amount), avg: 0 }; });
   res.pending = pending; res.total = res.paid + pending;
   return res;
 }
 // 예상 금액: 최근 3달 실제 금액 평균, 기록이 없으면 등록한 금액
 function expectedFixed(f, key) {
+  if (fxYearMonth(f)) return { amount: Number(f.amount), avg: 0 };
   const vals = [];
   for (let i = 1; i <= 6 && vals.length < 3; i++) {
     const k = ymShift(key, -i);
@@ -1438,17 +1459,66 @@ function renderFixed() {
       : `<span class="fx-st wait" style="display:block">아직 · ${expTxt}</span>`;
     const diff = (r.back ? `<span class="sub2 num" style="display:block;color:var(--accent)">${W(r.tx.amount)} − 돌려받음 ${W(r.back)}</span>` : '')
       + (r.tx && r.group === 1 && amt !== r.exp.amount ? `<span class="sub2 num" style="display:block">${expTxt}</span>` : '');
-    return `<button class="row" data-fx="${r.f.id}"><span class="grow"><span class="t1" style="display:block">${esc(r.f.name)}</span>${status}</span>
+    return `<button class="row" data-fx="${r.f.id}"><span class="grow"><span class="t1" style="display:block">${esc(r.f.name)}${r.yearly ? `<span class="badge">매년 ${r.yearly}월</span>` : ''}</span>${status}</span>
       <span class="amt-col"><span class="amt num ${r.tx ? '' : 'muted'}">${r.tx && r.group > 1 ? '—' : W(amt)}</span>${diff}</span></button>`;
   };
   let html = names.map(g => {
     const sum = groups[g].filter(r => !r.off).reduce((a, r) => a + (r.tx ? (r.group > 1 ? 0 : r.tx.amount - (r.back || 0) + (r.moreSum || 0)) : r.exp.amount), 0);
     return `<div class="card"><h2>${esc(g)} <span class="num" style="color:var(--text)">${W(sum)}</span></h2>${groups[g].map(rowHtml).join('')}</div>`;
   }).join('');
+  if (st.later.length) {
+    const nextOf = m => { const y = +S.cycle.slice(0, 4), cm = +S.cycle.slice(5); return `${m > cm ? y : y + 1}년 ${m}월`; };
+    html += `<div class="card"><h2>매년 나가는 고정지출 <span class="sub" style="font-size:13px;font-weight:500">이번 달엔 없어요</span></h2>${st.later.sort((a, b) => a.yearly - b.yearly).map(r => `<button class="row" data-fx="${r.f.id}"><span class="grow"><span class="t1" style="display:block">${esc(r.f.name)}</span><span class="fx-st wait" style="display:block">다음 ${nextOf(r.yearly)}</span></span><span class="amt-col"><span class="amt num muted">${W(Number(r.f.amount))}</span></span></button>`).join('')}</div>`;
+  }
   if (st.unmatched.length) html += `<div class="card"><h2>목록에 없는 고정지출 <span class="num" style="color:var(--text)">${W(st.unmatched.reduce((a, t) => a + t.amount, 0))}</span></h2>${st.unmatched.map(txRow).join('')}</div>`;
-  $('#fx-list').innerHTML = html || '<div class="empty">고정지출을 추가해 보세요</div>';
+  $('#fx-list').innerHTML = S.fixed.length || readOnly() ? (html || '<div class="empty">고정지출이 없어요</div>') : fxEmpty();
   $('#f-cat-list').innerHTML = [...new Set(S.fixed.map(f => f.category).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('');
 }
+
+// 고정지출이 하나도 없을 때: 등록 안내 + 최근 내역에서 매달 나가는 것 같은 후보
+function fxCandidates() {
+  const since = addDays(today(), -100), out = new Map();
+  const tx = S.tx.filter(t => t.type === '지출' && t.date >= since && !isExcluded(t));
+  // 1) 이름으로 아는 것 (통신·보험·대출·자동이체)
+  scanFixed(tx.map(t => ({ type: t.type, merchant: memoName(t), memo: t.memo, amount: t.amount, category: t.category, method: '' })))
+    .forEach(f => out.set(f.name, { ...f, why: '자동이체로 보여요' }));
+  // 2) 같은 곳에 비슷한 금액이 서로 다른 달에 2번 이상
+  const by = {};
+  tx.forEach(t => { const n = memoName(t); if (n && !/^토스페이|ATM|쿠팡|네이버페이|배달|이체$/.test(n)) (by[n] = by[n] || []).push(t); });
+  Object.entries(by).forEach(([n, l]) => {
+    const months = new Set(l.map(t => t.date.slice(0, 7)));
+    const amts = l.map(t => t.amount), max = Math.max(...amts), min = Math.min(...amts);
+    if (months.size >= 2 && min >= max * 0.85 && !out.has(n)) out.set(n, { name: n, amount: l.sort((a, b) => b.date.localeCompare(a.date))[0].amount, category: l[0].category || '기타', why: `${months.size}달 연속 비슷한 금액` });
+  });
+  return [...out.values()].filter(f => !S.fixed.some(x => x.name === f.name)).slice(0, 8);
+}
+function fxEmpty() {
+  const c = fxCandidates();
+  return `<div class="card fx-empty">
+      <div class="fx-empty-ic">📅</div>
+      <b>고정지출을 등록해 보세요</b>
+      <span>월세·통신비·구독·보험처럼 매달(또는 매년) 나가는 돈을 등록하면, 쓸 수 있는 돈에서 미리 빼 두고 빠져나갔는지 알려 드려요.</span>
+      <button class="btn primary" id="fx-empty-add" style="width:100%;margin-top:18px">직접 추가하기</button>
+    </div>
+    ${c.length ? `<div class="card"><h2>내역에서 찾은 후보 <span class="sub" style="font-size:13px;font-weight:500">눌러서 바로 추가</span></h2>
+      ${c.map((f, k) => `<div class="row fx-cand"><span class="grow"><span class="t1" style="display:block">${esc(f.name)}</span><span class="t2" style="display:block">${esc(f.category)} · ${esc(f.why)}</span></span><span class="amt num">${W(f.amount)}</span><button class="btn small primary" data-fx-cand="${k}">추가</button></div>`).join('')}
+    </div>` : ''}`;
+}
+document.addEventListener('click', async e => {
+  if (e.target.closest('#fx-empty-add')) return openFx(null);
+  const b = e.target.closest('[data-fx-cand]'); if (!b) return;
+  const f = fxCandidates()[+b.dataset.fxCand]; if (!f) return;
+  b.disabled = true;
+  try {
+    const r = await api('fixed', { method: 'POST', body: { name: f.name, amount: f.amount, category: f.category || '기타', is_active: true } });
+    const nf = r && r[0] ? r[0] : { id: Date.now(), name: f.name, amount: f.amount, category: f.category, is_active: true };
+    S.fixed.push(nf);
+    // 이미 나간 내역도 고정지출로 표시 (이름이 같거나 자동 연결 규칙에 맞는 것)
+    const hits = S.tx.filter(t => t.type === '지출' && !t.is_fixed && t.date >= addDays(today(), -100) && (memoName(t) === f.name || fixedItemsFor(t, [nf]).length));
+    await Promise.all(hits.map(t => api('transactions', { method: 'PATCH', body: { id: t.id, is_fixed: true } }).then(() => { t.is_fixed = true; })));
+    toast(`${f.name}을(를) 고정지출로 등록했어요`); render();
+  } catch (err) { toast(err.message); b.disabled = false; }
+});
 
 // ─── 렌더: 더보기 ────────────────────────────────────────────
 function renderMore() {
@@ -1807,6 +1877,7 @@ const ST_BANKS = [
 const ST_HOW = { bank: '은행 앱 → 설정(또는 알림 설정) → "입출금 알림" → 문자(SMS)로 받기. 보통 월 몇백 원이에요.', card: '카드사 앱 → 설정(또는 알림 설정) → "결제 알림" / "이용 알림" → 문자(SMS)로 받기. 보통 월 300원 안팎이에요.' };
 // 자산 종류: [이름, DB type, 이름 예시]
 const AS_KINDS = [['입출금', '현금', '예: 카카오뱅크 입출금'], ['적금·예금', '적금', '예: 신한 청년도약계좌'], ['청약', '적금', '예: 주택청약'], ['주식', '국내주식', '예: 삼성전자'], ['연금', '퇴직연금', '예: IRP'], ['전세·보증금', '전세', '예: 전세 보증금 (내 돈)'], ['모임통장', '기타', '예: 커플 통장'], ['기타', '기타', '']];
+const ST_FX_STEP = 4;   // 고정지출은 처음 설정에서 묻지 않고 고정지출 탭에서 등록
 const ST_STEPS = ['기본 정보', '은행·카드 알림', '단축어 연결', '카테고리', '고정지출', '자산', '완료'];
 
 function setupDraft() {
@@ -1834,7 +1905,7 @@ const copyRow = v => `<div class="copy-row"><code>${esc(v)}</code><button class=
 function renderSetup() {
   const d = setupDraft(), i = d.step;
   $('#st-head').textContent = S.profile.setup_done ? '내 설정' : '처음 설정';
-  $('#st-dots').innerHTML = ST_STEPS.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('');
+  $('#st-dots').innerHTML = ST_STEPS.map((_, k) => k === ST_FX_STEP ? '' : `<i class="${k <= i ? 'on' : ''}"></i>`).join('');
   $('#st-prev').classList.toggle('hidden', i === stMin());
   $('#st-next').textContent = i === ST_STEPS.length - 1 ? '저장하고 시작하기' : i === -1 && !d.scanTx.length && !d.scanAssets.length ? '건너뛰고 직접 입력' : '다음';
   const b = $('#st-body');
@@ -1851,7 +1922,7 @@ function renderSetup() {
   }
 
   if (i === 0) b.innerHTML = `
-    <div class="st-title">반가워요 👋</div><div class="st-desc">7단계, 10분 정도 걸려요. 월급날을 기준으로 한 달 예산을 계산해요.</div>
+    <div class="st-title">반가워요 👋</div><div class="st-desc">6단계, 5분 정도 걸려요. 월급날을 기준으로 한 달 예산을 계산해요.</div>
     <div class="field"><label>이름 (앱에 보이는 이름)</label><input class="input" data-k="display_name" value="${esc(d.display_name)}"></div>
     <div class="field"><label>월급날 (매달 며칠)</label><input class="input num" data-k="payday" inputmode="numeric" value="${esc(d.payday)}"></div>
     <div class="field"><label>월급날이 주말·공휴일이면</label><div class="seg" style="display:flex">
@@ -1941,7 +2012,6 @@ function renderSetup() {
       ${stLine('월급날', `매달 ${esc(d.payday)}일 · 주말이면 ${d.payday_rule === 'after' ? '미룸' : '앞당김'}`)}
       ${stLine('은행·카드', picked.length ? esc(picked.map(x => x.k).join(', ')) : '-')}
       ${stLine('새 카테고리', `${nc}개`)}
-      ${stLine('새 고정지출', `${fx.length}개 · 월 ${W(fx.reduce((a, f) => a + digits(f.amount), 0))}`)}
       ${stLine('새 자산', `${as.length}개`)}
       ${d.scanTx.length ? stLine('캡처한 지난 내역', `${d.scanTx.length}건`) : ''}
     </div>
@@ -1977,7 +2047,7 @@ async function saveSetup() {
       // 직접 추가한 이름이 이미 있거나 겹치면 한 번만
       .filter((c, k, arr) => !S.cats.some(x => x.type === c.type && x.name === c.name) && arr.findIndex(y => y.type === c.type && y.name === c.name) === k)
       .map((c, k) => ({ name: c.name, type: c.type, color: PALETTE[k % PALETTE.length] }));
-    const fixed = d.fixed.filter(f => f.on && f.name.trim() && digits(f.amount)).map(f => ({ name: f.name.trim(), amount: digits(f.amount), category: f.category || '기타', is_active: true }));
+    const fixed = [].filter(f => f.on && f.name.trim() && digits(f.amount)).map(f => ({ name: f.name.trim(), amount: digits(f.amount), category: f.category || '기타', is_active: true }));
     // 고정지출이 쓰는 카테고리(주거·통신·보험 등)가 목록에 없으면 같이 만듦
     fixed.forEach(f => { if (!S.cats.some(x => x.type === '지출' && x.name === f.category) && !cats.some(x => x.type === '지출' && x.name === f.category)) cats.push({ name: f.category, type: '지출', color: PALETTE[cats.length % PALETTE.length] }); });
     const assets = d.assets.filter(a => a.name.trim()).map(a => {
@@ -2183,6 +2253,7 @@ function openFx(id) {
   $('#sh-fx-title').textContent = f ? '고정지출 수정' : '고정지출 추가';
   $('#f-name').value = f ? f.name : '';
   $('#f-amount').value = f ? Number(f.amount).toLocaleString('ko-KR') : '';
+  setFxCycle(f ? fxYearMonth(f) : 0);
   $('#f-cat').value = f ? (f.category || '') : '';
   $('#f-active').checked = f ? f.is_active !== false : true;
   $('#f-del').classList.toggle('hidden', !f);
@@ -2198,17 +2269,37 @@ function openFx(id) {
   }
   openSheet('#sh-fx');
 }
+function setFxCycle(month) {
+  const sel = $('#f-month');
+  if (!sel.options.length) sel.innerHTML = Array.from({ length: 12 }, (_, k) => `<option value="${k + 1}">매년 ${k + 1}월에 나가요</option>`).join('');
+  $$('#f-cycle button').forEach(b => b.classList.toggle('on', (b.dataset.c === 'year') === !!month));
+  sel.classList.toggle('hidden', !month);
+  if (month) sel.value = String(month);
+}
+$('#f-cycle').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; setFxCycle(b.dataset.c === 'year' ? (+$('#f-month').value || +S.cycle.slice(5) || 1) : 0); });
+// 매년/매달 저장: 설정의 fixedYearly 에 id → 월
+async function saveFxYearly(id, month) {
+  const settings = { ...(S.profile.settings || {}) }, cur = { ...(settings.fixedYearly || {}) };
+  if ((+cur[id] || 0) === month) return;
+  if (month) cur[id] = month; else delete cur[id];
+  settings.fixedYearly = cur;
+  await api('profiles', { method: 'PATCH', body: { settings } });
+  S.profile.settings = settings;
+  const p = S.profiles.find(x => x.owner === S.view); if (p) p.settings = settings;
+}
 async function saveFx() {
   const name = $('#f-name').value.trim(), amount = digits($('#f-amount').value);
   if (!name || !amount) return toast('이름과 금액을 입력해 주세요');
   const body = { name, amount, category: $('#f-cat').value.trim() || '기타', is_active: $('#f-active').checked };
+  const yearMonth = $('#f-month').classList.contains('hidden') ? 0 : +$('#f-month').value;
   try {
     if (S.edit.fx) {
       const f = S.fixed.find(x => x.id === S.edit.fx);
       await api('fixed', { method: 'PATCH', body: { id: S.edit.fx, ...body } }); Object.assign(f, body);
+      await saveFxYearly(f.id, yearMonth);
       await saveFixedActual(f, $('#f-actual-box').classList.contains('hidden') ? null : digits($('#f-actual').value));
     }
-    else { const r = await api('fixed', { method: 'POST', body }); S.fixed.push(r && r[0] ? r[0] : { id: Date.now(), ...body }); }
+    else { const r = await api('fixed', { method: 'POST', body }); const nf = r && r[0] ? r[0] : { id: Date.now(), ...body }; S.fixed.push(nf); if (yearMonth && r && r[0]) await saveFxYearly(nf.id, yearMonth); }
     closeSheets(); render(); toast('저장했어요');
   } catch (e) { toast('저장 실패: ' + e.message); }
 }
@@ -3021,13 +3112,13 @@ $('#st-next').addEventListener('click', () => {
   if (d.step === 0 && !(parseInt(d.payday, 10) >= 1 && parseInt(d.payday, 10) <= 31)) return toast('월급날을 1~31 사이로 적어 주세요');
   if (d.step === ST_STEPS.length - 1) return saveSetup();
   if (d.step === -1) applyScanToSetup(d);
-  d.step++; renderSetup(); window.scrollTo(0, 0);
+  d.step++; if (d.step === ST_FX_STEP) d.step++; renderSetup(); window.scrollTo(0, 0);
 });
 $('#st-body').addEventListener('input', e => {
   const el = e.target;
   if (el.matches('[data-fx-amt],[data-as-amt]')) { const n = digits(el.value); el.value = n ? n.toLocaleString('ko-KR') : ''; }
 });
-$('#st-prev').addEventListener('click', () => { readSetupInputs(); S.setup.step = Math.max(stMin(), S.setup.step - 1); renderSetup(); window.scrollTo(0, 0); });
+$('#st-prev').addEventListener('click', () => { readSetupInputs(); S.setup.step = Math.max(stMin(), S.setup.step - 1); if (S.setup.step === ST_FX_STEP) S.setup.step--; renderSetup(); window.scrollTo(0, 0); });
 $('#st-later').addEventListener('click', () => { S.setup = null; go('home'); });
 $('#st-body').addEventListener('click', async e => {
   const d = S.setup; if (!d) return;
