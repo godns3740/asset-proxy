@@ -491,9 +491,24 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 .rf-note{font-size:13px;color:var(--sub);margin:12px 2px 0}
 .rf-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}
 .rf-actions .btn{padding:15px 8px;font-size:15px;white-space:nowrap}
+
+/* 시작 화면 */
+#splash{position:fixed;inset:0;z-index:500;background:#101014;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;transition:opacity .35s ease;padding-bottom:8vh}
+#splash.out{opacity:0;pointer-events:none}
+#splash img{border-radius:22px;box-shadow:0 12px 40px rgba(49,130,246,.25);animation:spIn .5s cubic-bezier(.2,.8,.2,1) both}
+.sp-name{font-size:22px;font-weight:700;letter-spacing:-.03em;color:var(--text);margin-top:18px;animation:spIn .5s .08s cubic-bezier(.2,.8,.2,1) both}
+.sp-dots{margin-top:26px}
+.sp-msg{font-size:14px;color:var(--sub);margin-top:14px;transition:opacity .2s;min-height:20px}
+@keyframes spIn{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
+<div id="splash" aria-label="불러오는 중">
+  <img src="/icons/icon-192.png" alt="" width="84" height="84">
+  <div class="sp-name">가계부</div>
+  <div class="typing sp-dots"><i></i><i></i><i></i></div>
+  <div class="sp-msg" id="sp-msg">이번 달 쓴 돈을 계산하고 있어요</div>
+</div>
 
 <div id="lock" class="lock hidden">
   <img src="/icons/icon-192.png" alt="" width="64" height="64" style="border-radius:16px;margin-bottom:10px">
@@ -2137,7 +2152,17 @@ async function deleteCat() {
 }
 
 // ─── 잠금 ────────────────────────────────────────────────────
+function hideSplash() {
+  const sp = $('#splash'); if (!sp || sp.classList.contains('out')) return;
+  clearInterval(window.spTimer); sp.classList.add('out'); setTimeout(() => sp.remove(), 400);
+}
+window.spTimer = setInterval(() => {
+  const m = $('#sp-msg'); if (!m) return;
+  const msgs = ['이번 달 쓴 돈을 계산하고 있어요', '새로 들어온 내역을 불러오고 있어요', '고정지출을 맞춰 보고 있어요', '거의 다 됐어요'];
+  m.style.opacity = 0; setTimeout(() => { m.textContent = msgs[(msgs.indexOf(m.textContent) + 1) % msgs.length]; m.style.opacity = 1; }, 200);
+}, 1800);
 function showLock(err) {
+  hideSplash();
   $('#app').classList.add('hidden');
   $('#lock').classList.remove('hidden');
   $('#lock-err').classList.toggle('hidden', !err);
@@ -2147,13 +2172,14 @@ async function boot() {
   if (!getToken()) return showLock(false);
   $('#lock').classList.add('hidden');
   $('#app').classList.remove('hidden');
-  $('#v-home').insertAdjacentHTML('afterbegin', '<div class="loading" id="boot-loading">불러오는 중…</div>');
+  if (!$('#splash')) $('#v-home').insertAdjacentHTML('afterbegin', '<div class="loading" id="boot-loading">불러오는 중…</div>');
   try {
     await loadAll(); $('#boot-loading')?.remove();
     const needSetup = S.view === S.me && S.profile && S.profile.setup_done === false;
     go(needSetup ? 'setup' : S.tab); if (!needSetup) refreshPrices(false);
+    hideSplash();
   }
-  catch (e) { $('#boot-loading')?.remove(); if (e.message !== 'unauthorized') toast('불러오기 실패: ' + e.message); }
+  catch (e) { $('#boot-loading')?.remove(); hideSplash(); if (e.message !== 'unauthorized') toast('불러오기 실패: ' + e.message); }
 }
 
 // ─── 이벤트 ──────────────────────────────────────────────────
