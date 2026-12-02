@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaTool } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { requireAuth, canSee, primaryOwner, dbHeaders, DB } from './_auth.js';
+import { matchFixed } from './sms.js';
 
 // 대화로 고치기: "두우정보통신은 인터넷비야" 처럼 말하면 내역·고정지출·카테고리·자산·설정을 찾아보고 바꿀 내용을 제안합니다.
 //  POST /api/assistant                 { messages: [{role, content}] }  → { reply, proposal: { summary, changes } | null }
@@ -31,13 +32,14 @@ function systemPrompt(me, people, today) {
 - fixed(고정지출): name, amount(예상 금액), category, is_active. 문자 이름이 고정지출 이름과 달라서 자동 연결이 안 되면 설정 fixedAliases 에 { "고정지출 이름": ["문자에 찍히는 이름"] } 를 추가해요.
 - settings(사용자 설정, 바꿀 키만 넣으면 기존 값과 합쳐짐): payday(월급날), payday_rule(before|after), owner_name(예금주 실명), settings 안의 salaryNames(월급 입금 이름), cardBills(카드값 출금 건너뛸 카드), balanceAssets({은행: 자산 이름}), fixedAliases, selfFixed(내 계좌로 보내 내는 고정지출 이름), preTransfer({fromBank,toBank,names}: 미리 옮겨두기), fixedRefunds([{from, fixed}]: 고정지출 환급), saveGoal(매달 남길 돈).
 - 한 달은 월급날부터 다음 월급날 전날까지예요.
+- 앱에는 기본 연결 규칙도 있어요 (SK텔레콤·SKT·KT·LG유플러스 → 휴대폰비/통신비, SK브로드밴드 → 인터넷 등). find_transactions 결과의 fixed_item 이 실제로 연결된 고정지출이에요. fixed_item 이 이미 맞으면 고칠 필요 없다고 알려 주세요.
 
 진행 방법
 1. 먼저 find_transactions 등으로 정확한 대상을 찾아요. 추측으로 id 를 만들지 말아요.
 2. 대상이 여러 개거나 애매하면 제안하지 말고 짧게 되물어요.
 3. 바꿀 게 정해지면 propose_changes 를 한 번 호출해요. 각 change 의 label 은 사용자가 읽을 한 줄 설명이에요 (예: "11/23 운호개발 117,462원 → 고정지출 관리비로").
 4. 같은 일이 앞으로도 자동으로 되게 하려면 설정(fixedAliases 등) 변경도 함께 제안해요.
-5. 답은 한국어로 짧게, 존댓말로 해요.`;
+5. 답은 한국어로 짧게, 존댓말로 해요. 앱 화면은 마크다운을 보여 주지 못하니 표·**굵게**·# 제목을 쓰지 말고, 목록은 줄마다 '- ' 로 시작하는 일반 문장으로 써요.`;
 }
 
 export default async function handler(req, res) {
@@ -86,7 +88,10 @@ export default async function handler(req, res) {
           if (a.min_amount != null) q.push(`amount=gte.${a.min_amount}`);
           if (a.max_amount != null) q.push(`amount=lte.${a.max_amount}`);
           if (a.fixed_only) q.push('is_fixed=eq.true');
-          return JSON.stringify(await rows(`transactions?${q.join('&')}`));
+          const who = ownerOf(a.owner);
+          const [list, fixed] = await Promise.all([rows(`transactions?${q.join('&')}`), rows(`fixed_expenses?select=name,amount,category,is_active&owner=eq.${enc(who)}`)]);
+          // 고정지출로 표시된 내역이 실제로 어느 고정지출 항목과 연결되는지 (앱과 같은 이름·별칭 규칙)
+          return JSON.stringify(list.map(t => t.is_fixed ? { ...t, fixed_item: (matchFixed(String(t.memo || '').split(' · ')[0], fixed, Number(t.amount)) || {}).name || null } : t));
         },
       }),
       betaTool({ name: 'list_fixed', description: '고정지출 목록', inputSchema: { type: 'object', properties: { owner: ownerProp }, additionalProperties: false },
