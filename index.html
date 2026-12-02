@@ -479,6 +479,18 @@ body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
 .note-btns .btn.ghost{background:var(--surface3)}
 body.kb .tabs,body.kb .fab{display:none!important}
 body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
+
+/* 환불 확인 카드 */
+.rv-tag{display:inline-block;font-size:12px;font-weight:600;color:var(--accent);background:var(--accent-dim);padding:5px 9px;border-radius:8px;margin-bottom:12px}
+.rv-amt.up{color:var(--accent)}
+.rf-q{font-size:19px;font-weight:700;letter-spacing:-.03em;margin:22px 0 14px}
+.rf-link{background:var(--surface2);border-radius:16px;padding:14px 16px}
+.rf-k{display:block;font-size:12px;color:var(--sub);margin-bottom:6px}
+.rf-row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px;font-weight:600}
+.rf-row em{font-style:normal;font-weight:400;font-size:13px;color:var(--sub);margin-left:8px}
+.rf-note{font-size:13px;color:var(--sub);margin:12px 2px 0}
+.rf-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}
+.rf-actions .btn{padding:15px 8px;font-size:15px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -649,7 +661,6 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
     <!-- REVIEW -->
     <section id="v-review" data-view class="hidden">
       <div class="top"><h1>확인 필요</h1><span class="sub num" id="rv-count"></span></div>
-      <div id="rv-notes"></div>
       <div id="rv-body"></div>
     </section>
 
@@ -1394,7 +1405,7 @@ function learnedCategory(name) {   // 이전에 같은 이름을 어떤 카테�
   return hit ? hit.category : '';
 }
 function renderReview() {
-  const notes = renderNotes();
+  const refunds = refundCandidates(), notes = refunds.length;
   if (readOnly()) {
     const all = reviewAll();
     $('#rv-count').textContent = all.length ? `${all.length}건` : '';
@@ -1404,7 +1415,7 @@ function renderReview() {
   const all = reviewAll(), queue = all.filter(t => !S.rvSkip.has(t.id));
   $('#rv-count').textContent = all.length + notes ? `${all.length + notes}건 남음` : '';
   const body = $('#rv-body');
-  if (!all.length && notes) { body.innerHTML = ''; return; }
+  if (notes) { body.innerHTML = refundCard(refunds[0], S.rvDoneCount || 0, (S.rvDoneCount || 0) + all.length + notes); return; }
   if (!all.length) {
     body.innerHTML = `<div class="rv-done"><div class="big">🎉</div><b style="font-size:18px">모두 정리했어요</b><p>새로 들어온 내역 중 애매한 게 생기면 여기에 모아 둘게요.${S.rvDoneCount ? `<br>이번에 ${S.rvDoneCount}건 정리했어요.` : ''}</p></div>`;
     return;
@@ -1421,7 +1432,7 @@ function renderReview() {
   const sameCount = toss ? 0 : all.filter(x => x.id !== t.id && memoName(x) === name).length;
   const [hi, ht] = reviewHint(t);
   const cats = S.cats.filter(c => c.type === '지출' && c.name !== '기타').sort((a, b) => a.name.localeCompare(b.name));
-  const done = S.rvDoneCount, total = done + all.length;
+  const done = S.rvDoneCount || 0, total = done + all.length;
   body.innerHTML = `
     <div class="rv-progress"><i style="width:${total ? done / total * 100 : 0}%"></i></div>
     <div class="rv-card" id="rv-card">
@@ -2385,18 +2396,28 @@ function refundCandidates() {
     });
   return out;
 }
-function renderNotes() {
-  const c = refundCandidates().slice(0, 3);
-  $('#rv-notes').innerHTML = c.map(({ inc, exp }) => `<div class="rv-note">
-      <div class="rv-note-h">💸 환불인지 확인</div>
-      <b>${fmtMD(inc.date)} ${esc(memoName(inc) || '입금')} ${inc.amount.toLocaleString('ko-KR')}원</b>이 들어왔어요.
-      ${fmtMD(exp.date)}에 ${esc(memoName(exp) || '같은 곳')}에서 같은 금액을 결제한 기록이 있어요. 환불받은 건가요?
-      <span class="note-sub">맞으면 수입에서 빼고, 그 결제와 서로 없앤 것으로 정리할게요.</span>
-      <div class="note-btns"><button class="btn ghost small" data-refund-no="${inc.id}">아니에요</button><button class="btn primary small" data-refund-yes="${inc.id}" data-exp="${exp.id}">네, 환불이에요</button></div>
-    </div>`).join('');
-  return c.length;
+function refundCard({ inc, exp }, done, total) {
+  const dd = parseD(inc.date), ed = parseD(exp.date);
+  return `
+    <div class="rv-progress"><i style="width:${total ? done / total * 100 : 0}%"></i></div>
+    <div class="rv-card">
+      <div class="rv-tag">💸 환불 확인</div>
+      <div class="rv-when num">${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]}${memoTime(inc) ? ' · ' + memoTime(inc) : ''}</div>
+      <div class="rv-amt num up">+${W(inc.amount)}</div>
+      <div class="rv-orig">${esc(memoName(inc) || '입금')}</div>
+      <div class="rf-q">결제를 취소하고 돌려받은 돈인가요?</div>
+      <div class="rf-link">
+        <span class="rf-k">같은 금액 결제</span>
+        <div class="rf-row"><span>${esc(memoName(exp) || '결제')}<em class="num">${ed.getMonth() + 1}/${ed.getDate()}${memoTime(exp) ? ' ' + memoTime(exp) : ''}</em></span><b class="num">-${W(exp.amount)}</b></div>
+      </div>
+      <div class="rf-note">환불이면 수입에서 빼고 이 결제와 상쇄해요</div>
+      <div class="rf-actions">
+        <button class="btn ghost" data-refund-no="${inc.id}">아니요, 수입이에요</button>
+        <button class="btn primary" data-refund-yes="${inc.id}" data-exp="${exp.id}">네, 환불이에요</button>
+      </div>
+    </div>`;
 }
-$('#rv-notes').addEventListener('click', async e => {
+$('#rv-body').addEventListener('click', async e => {
   const yes = e.target.closest('[data-refund-yes]'), no = e.target.closest('[data-refund-no]');
   if (!yes && !no) return;
   const id = +(yes || no).dataset[yes ? 'refundYes' : 'refundNo'], t = S.tx.find(x => x.id === id); if (!t) return;
@@ -2404,8 +2425,8 @@ $('#rv-notes').addEventListener('click', async e => {
   (yes || no).disabled = true;
   try {
     await api('transactions', { method: 'PATCH', body: { id, ...patch } });
-    Object.assign(t, patch);
-    toast(yes ? '환불로 정리했어요. 수입에서 빠졌어요' : '알겠어요. 수입으로 둘게요');
+    Object.assign(t, patch); S.rvDoneCount = (S.rvDoneCount || 0) + 1;
+    toast(yes ? '환불로 정리했어요' : '수입으로 둘게요');
     render();
   } catch (err) { toast(err.message); (yes || no).disabled = false; }
 });
