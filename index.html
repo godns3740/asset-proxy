@@ -360,7 +360,7 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
 
     <!-- ASSETS -->
     <section id="v-assets" data-view class="hidden">
-      <div class="top"><h1>내 돈은 어디에</h1><div style="display:flex;gap:6px"><button class="btn small ghost" data-scan="assets">📷 캡처</button><button class="btn small ghost" id="as-refresh">시세 ↻</button><button class="btn small ghost" data-go="home">닫기</button></div></div>
+      <div class="top"><h1>내 돈은 어디에</h1><div style="display:flex;gap:6px"><button class="btn small ghost" id="as-refresh">시세 ↻</button><button class="btn small ghost" data-go="home">닫기</button></div></div>
       <div class="card hero">
         <div class="label">전체</div>
         <div class="big num" id="as-total">—</div>
@@ -451,6 +451,8 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
       <div class="card">
         <h2>내 설정</h2>
         <button class="link-row" data-go="setup" style="width:100%">월급날 · 카테고리 · 고정지출 · 통장 · 문자 연결 <span>›</span></button>
+        <button class="link-row" data-scan="tx" style="width:100%">빠진 내역 캡처로 넣기 <span>›</span></button>
+        <button class="link-row" data-scan="assets" style="width:100%">자산 캡처로 맞추기 <span>›</span></button>
       </div>
       <div class="card">
         <h2>월급날 리포트</h2>
@@ -497,7 +499,7 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
   <div class="grab"></div>
   <h3 id="sh-tx-title">내역 추가</h3>
   <div id="t-sms-box" class="hidden" style="margin:-6px 0 14px">
-    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn ghost small" id="t-sms-toggle">📋 문자 붙여 넣어 기록하기</button><button class="btn ghost small" data-scan="tx">📷 캡처로 여러 건 넣기</button></div>
+    <button class="btn ghost small" id="t-sms-toggle">📋 문자 붙여 넣어 기록하기</button>
     <div id="t-sms-area" class="hidden" style="margin-top:8px">
       <textarea class="input" id="t-sms-text" rows="5" placeholder="놓친 결제·입출금 문자를 길게 눌러 복사해서 붙여 넣으세요"></textarea>
       <button class="btn primary" id="t-sms-send" style="width:100%;margin-top:8px">문자로 기록하기</button>
@@ -1359,7 +1361,8 @@ function setupDraft() {
   const haveCats = new Set(S.cats.map(c => `${c.type}:${c.name}`));
   const haveFixed = new Set(S.fixed.map(f => f.name));
   S.setup = {
-    step: 0,
+    step: p.setup_done ? 0 : -1,   // 처음이면 '캡처로 시작'부터
+    scanTx: [], scanAssets: [], catCount: {},
     display_name: p.display_name || S.me, payday: p.payday || 25, payday_rule: p.payday_rule || 'before',
     owner_name: p.owner_name || '', salaryNames: (st.salaryNames || []).join(', '),
     banks: Object.fromEntries((st.banks || []).map(b => [b, { on: true, done: true }])),
@@ -1378,10 +1381,20 @@ function renderSetup() {
   const d = setupDraft(), i = d.step;
   $('#st-head').textContent = S.profile.setup_done ? '내 설정' : '처음 설정';
   $('#st-dots').innerHTML = ST_STEPS.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('');
-  $('#st-prev').classList.toggle('hidden', i === 0);
-  $('#st-next').textContent = i === ST_STEPS.length - 1 ? '저장하고 시작하기' : '다음';
+  $('#st-prev').classList.toggle('hidden', i === stMin());
+  $('#st-next').textContent = i === ST_STEPS.length - 1 ? '저장하고 시작하기' : i === -1 && !d.scanTx.length && !d.scanAssets.length ? '건너뛰고 직접 입력' : '다음';
   const b = $('#st-body');
   const picked = ST_BANKS.filter(x => d.banks[x.k] && d.banks[x.k].on);
+
+  if (i === -1) {
+    const nTx = d.scanTx.length, nAs = d.scanAssets.length;
+    b.innerHTML = `
+    <div class="st-title">캡처로 빠르게 시작해요</div>
+    <div class="st-desc">은행·카드 앱의 <b>지난 한 달 거래내역</b>과 <b>계좌·자산 목록</b> 화면을 캡처해서 올리면, 쓰는 은행·월급날·자주 쓰는 카테고리·자동이체·자산을 찾아서 다음 단계를 미리 채워 드려요.<br><span style="font-size:12px">건너뛰고 직접 입력해도 돼요. 캡처는 읽기만 하고 저장하지 않아요.</span></div>
+    <button class="scan-drop" data-scan-setup="tx" style="width:100%"><b>📷 지난 한 달 거래내역 캡처</b><span>${nTx ? `✓ ${nTx}건 읽었어요 · 더 올리기` : '은행 앱·카드 앱 내역 화면, 여러 장 가능'}</span></button>
+    <button class="scan-drop" data-scan-setup="assets" style="width:100%"><b>📷 계좌·자산 목록 캡처</b><span>${nAs ? `✓ 계좌 ${nAs}개 읽었어요 · 더 올리기` : '토스 "내 계좌", 은행 앱 계좌 목록 등'}</span></button>
+    ${nTx || nAs ? `<div class="card"><h2>찾은 것</h2>${setupFound(d).map(([k, v]) => stLine(esc(k), esc(v))).join('')}<div class="sub" style="font-size:12px;margin-top:6px">다음 단계에서 확인하고 고칠 수 있어요.</div></div>` : ''}`;
+  }
 
   if (i === 0) b.innerHTML = `
     <div class="st-title">반가워요 👋</div><div class="st-desc">7단계, 10분 정도 걸려요. 월급날을 기준으로 한 달 예산을 계산해요.</div>
@@ -1436,8 +1449,8 @@ function renderSetup() {
   }
 
   if (i === 3) b.innerHTML = `
-    <div class="st-title">카테고리</div><div class="st-desc">쓸 카테고리를 골라 주세요. 함께 보기에서 데이트 비용을 모으려면 "데이트"로 시작하는 이름을 써 주세요.</div>
-    ${['지출', '수입'].map(type => `<div class="field"><label>${type}</label><div class="pick big">${d.cats.filter(c => c.type === type).map(c => `<button data-cat-pick="${esc(type + ':' + c.name)}" class="${c.on || c.have ? 'on' : ''}" ${c.have ? 'disabled' : ''}>${esc(c.name)}${c.have ? ' ✓' : ''}</button>`).join('')}</div></div>`).join('')}
+    <div class="st-title">카테고리</div><div class="st-desc">${Object.keys(d.catCount).length ? '캡처한 내역에서 쓴 카테고리를 미리 골라 뒀어요. ' : ''}쓸 카테고리를 골라 주세요. 함께 보기에서 데이트 비용을 모으려면 "데이트"로 시작하는 이름을 써 주세요.</div>
+    ${['지출', '수입'].map(type => `<div class="field"><label>${type}</label><div class="pick big">${d.cats.filter(c => c.type === type).map(c => `<button data-cat-pick="${esc(type + ':' + c.name)}" class="${c.on || c.have ? 'on' : ''}" ${c.have ? 'disabled' : ''}>${esc(c.name)}${c.have ? ' ✓' : ''}${d.catCount[type + ':' + c.name] ? ` <span style="font-size:11px;opacity:.75">지난달 ${d.catCount[type + ':' + c.name]}건</span>` : ''}</button>`).join('')}</div></div>`).join('')}
     <div class="field"><label>직접 추가 (쉼표로 여러 개)</label><input class="input" data-k="extraCat" value="${esc(d.extraCat)}" placeholder="예: 운동, 반려동물"></div>`;
 
   if (i === 4) b.innerHTML = `
@@ -1476,6 +1489,7 @@ function renderSetup() {
       ${stLine('새 카테고리', `${nc}개`)}
       ${stLine('새 고정지출', `${fx.length}개 · 월 ${W(fx.reduce((a, f) => a + digits(f.amount), 0))}`)}
       ${stLine('새 자산', `${as.length}개`)}
+      ${d.scanTx.length ? stLine('캡처한 지난 내역', `${d.scanTx.length}건`) : ''}
     </div>
     ${picked.some(x => !x.none && !x.ok) ? '<div class="sub" style="font-size:13px;margin-bottom:8px">⚠️ 처음 연결하는 은행·카드는 첫 문자가 오면 캡처해서 보내 주세요.</div>' : ''}
     <div class="sub" style="font-size:13px">${S.profiles.length > 1 ? `저장하면 ${esc(S.profiles.filter(p => p.owner !== S.me).map(p => p.display_name).join(', '))}님도 내 화면을 볼 수 있어요 (고치기는 나만).` : ''}</div>`;
@@ -1510,6 +1524,8 @@ async function saveSetup() {
       .filter((c, k, arr) => !S.cats.some(x => x.type === c.type && x.name === c.name) && arr.findIndex(y => y.type === c.type && y.name === c.name) === k)
       .map((c, k) => ({ name: c.name, type: c.type, color: PALETTE[k % PALETTE.length] }));
     const fixed = d.fixed.filter(f => f.on && f.name.trim() && digits(f.amount)).map(f => ({ name: f.name.trim(), amount: digits(f.amount), category: f.category || '기타', is_active: true }));
+    // 고정지출이 쓰는 카테고리(주거·통신·보험 등)가 목록에 없으면 같이 만듦
+    fixed.forEach(f => { if (!S.cats.some(x => x.type === '지출' && x.name === f.category) && !cats.some(x => x.type === '지출' && x.name === f.category)) cats.push({ name: f.category, type: '지출', color: PALETTE[cats.length % PALETTE.length] }); });
     const assets = d.assets.filter(a => a.name.trim()).map(a => {
       const kind = AS_KINDS.find(x => x[0] === a.kind) || AS_KINDS[0];
       const code = String(a.code || '').trim().toUpperCase(), qty = parseFloat(a.qty) || 0;
@@ -1524,6 +1540,18 @@ async function saveSetup() {
     if (cats.length) await api('categories', { method: 'POST', body: cats });
     if (fixed.length) await api('fixed', { method: 'POST', body: fixed });
     if (assets.length) await api('assets', { method: 'POST', body: assets });
+    if (d.scanTx.length) {
+      const have = new Set([...S.cats, ...cats].map(c => c.type + ':' + c.name));
+      const fxNames = new Set(fixed.map(f => f.name));
+      scanFixed(d.scanTx);   // 줄마다 fixedGuess 표시
+      const body = d.scanTx.map(r => {
+        const fx = r.type === '지출' && r.fixedGuess && fxNames.has(r.fixedGuess) ? fixed.find(f => f.name === r.fixedGuess) : null;
+        const cat = fx && have.has('지출:' + fx.category) ? fx.category : have.has(r.type + ':' + r.category) ? r.category : (r.type === '수입' ? '기타수입' : '기타');
+        return { date: r.date, type: r.type, category: cat, payment: r.payment, amount: r.amount, is_fixed: !!fx,
+          memo: fx && !normName(r.merchant).includes(normName(fx.name)) ? `${fx.name} (${r.merchant})${r.time ? ' · ' + r.time : ''}` : r.memo };
+      });
+      for (let k = 0; k < body.length; k += 50) await api('transactions', { method: 'POST', body: body.slice(k, k + 50) });
+    }
     await api('profiles', { method: 'PATCH', body: { display_name: d.display_name.trim() || S.me, payday, payday_rule: d.payday_rule, owner_name: d.owner_name.trim(), settings, setup_done: true } });
     S.setup = null; S.cycle = null;
     await loadAll();
@@ -1953,7 +1981,7 @@ $('#rp-send').addEventListener('click', async () => {
 $('#c-del').addEventListener('click', deleteCat);
 // ─── 캡처로 내역·자산 넣기 ────────────────────────────────────
 // 긴 캡처는 세로로 잘라서(조금씩 겹치게) 한 조각씩 서버로 보내 읽고, 확인 목록을 보여 준 뒤 저장
-const SC = { kind: 'tx', rows: [], busy: false };
+const SC = { kind: 'tx', mode: 'save', rows: [], busy: false };
 const scKey = r => [r.date, r.time, r.type, r.amount, r.merchant.replace(/\s/g, '')].join('|');
 async function imageSlices(file) {
   const bmp = await createImageBitmap(file);
@@ -1969,9 +1997,76 @@ async function imageSlices(file) {
   if (bmp.close) bmp.close();
   return out;
 }
-function openScan(kind) {
+const stMin = () => (S.profile && S.profile.setup_done ? 0 : -1);
+// 캡처한 지난 내역·자산으로 찾은 것 (첫 단계 요약)
+function setupFound(d) {
+  const out = [], tx = d.scanTx;
+  if (tx.length) {
+    const dates = tx.map(r => r.date).sort();
+    out.push(['지난 내역', `${tx.length}건 (${dates[0].slice(5).replace('-', '/')}~${dates[dates.length - 1].slice(5).replace('-', '/')})`]);
+    const banks = scanBanks(d); if (banks.length) out.push(['쓰는 은행·카드', banks.join(', ')]);
+    const sal = scanSalary(tx); if (sal) out.push(['월급', `${sal.day}일 · ${sal.name} ${W(sal.amount)}`]);
+    const fx = scanFixed(tx); if (fx.length) out.push(['자동이체 후보', `${fx.length}개 · ${fx.slice(0, 3).map(f => f.name).join(', ')}${fx.length > 3 ? ' 등' : ''}`]);
+    const top = Object.entries(tx.reduce((a, r) => { if (r.type === '지출' && r.category !== '기타') a[r.category] = (a[r.category] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    if (top.length) out.push(['많이 쓴 곳', top.map(([c, n]) => `${c} ${n}`).join(' · ')]);
+  }
+  if (d.scanAssets.length) out.push(['계좌·자산', `${d.scanAssets.length}개 · ${W(d.scanAssets.filter(a => !a.excluded).reduce((s, a) => s + a.amount, 0))}`]);
+  return out;
+}
+function scanBanks(d) {
+  const text = [...d.scanTx.map(r => r.source), ...d.scanAssets.map(a => a.institution)].filter(Boolean).join(' ');
+  return ST_BANKS.filter(b => [b.k, b.k.replace(/은행$/, ''), ...(b.match || [])].some(n => n && text.includes(n))).map(b => b.k);
+}
+function scanSalary(tx) {
+  const inc = tx.filter(r => r.type === '수입' && (r.category === '월급' || /급여|월급|상여/.test(r.merchant) || r.amount >= 1500000)).sort((a, b) => b.amount - a.amount)[0];
+  return inc ? { day: +inc.date.slice(8), name: inc.merchant, amount: inc.amount } : null;
+}
+// 자동이체로 보이는 출금: 자동이체 방식(CMS·지로·자동납부) 이거나 기본 고정지출 이름과 맞는 것
+function scanFixed(tx) {
+  const base = ST_FIXED.map(([name, category], k) => ({ id: -1 - k, name, category, amount: 0, is_active: true }));
+  const seen = new Map();
+  tx.filter(r => r.type === '지출').forEach(r => {
+    const hit = fixedItemsFor({ memo: r.memo, amount: r.amount }, base)[0];
+    const txt = `${r.method || ''} ${r.merchant}`;
+    // 이름으로 짐작: 보험사·대출 상환
+    const guess = hit ? null : /생명|손보|손해|화재|DB손|보험|라이프/.test(r.merchant) ? ['보험', '보험'] : /상환|대출/.test(txt) ? ['대출이자', '대출'] : null;
+    if (!hit && !guess && !/CMS|자동|지로|정기/i.test(txt)) return;
+    const name = hit ? hit.name : guess ? guess[0] : r.merchant.replace(/\d+월(-?\d+건)?/g, '').replace(/[-\s]+$/, '').trim() || r.merchant;
+    r.fixedGuess = name;
+    if (!seen.has(name)) seen.set(name, { name, amount: r.amount, category: hit ? hit.category : guess ? guess[1] : (r.category || '기타') });
+  });
+  return [...seen.values()];
+}
+const AS_KIND_OF = { 입출금: '입출금', 예금: '적금·예금', 적금: '적금·예금', 청약: '청약', 투자: '기타', 연금: '연금', 모임통장: '모임통장', 기타: '기타' };
+// 첫 단계에서 다음 단계로 넘어갈 때: 찾은 것으로 미리 채우기 (이미 적은 값은 건드리지 않음)
+function applyScanToSetup(d) {
+  if (d.scanApplied) return;
+  const tx = d.scanTx;
+  if (!tx.length && !d.scanAssets.length) return;
+  d.scanApplied = true;
+  scanBanks(d).forEach(k => { if (!d.banks[k]) d.banks[k] = { on: true, done: false }; });
+  const sal = scanSalary(tx);
+  if (sal) { d.payday = sal.day; if (!/급여|월급|상여/.test(sal.name) && !d.salaryNames.includes(sal.name)) d.salaryNames = [d.salaryNames, sal.name].filter(Boolean).join(', '); }
+  if (tx.length) {
+    d.catCount = tx.reduce((a, r) => { a[r.type + ':' + r.category] = (a[r.type + ':' + r.category] || 0) + 1; return a; }, {});
+    const keep = new Set(['지출:기타', '수입:월급', '수입:기타수입', '수입:정산', ...Object.keys(d.catCount)]);
+    d.cats.forEach(c => { if (!c.have) c.on = keep.has(c.type + ':' + c.name); });
+  }
+  scanFixed(tx).forEach(f => {
+    const row = d.fixed.find(x => x.name === f.name);
+    if (row) { row.on = true; row.amount = f.amount.toLocaleString('ko-KR'); }
+    else d.fixed.push({ name: f.name, category: f.category, on: true, amount: f.amount.toLocaleString('ko-KR') });
+  });
+  d.scanAssets.filter(a => !d.assets.some(x => x.name === a.name)).forEach(a => {
+    const kind = AS_KIND_OF[a.kind] || '기타';
+    const sms = kind === '입출금' ? (['카카오뱅크', '신한', '새마을금고'].find(b => (a.institution || a.name).includes(b)) || '') : '';
+    d.assets.push({ kind, name: a.name, amount: a.amount.toLocaleString('ko-KR'), sms, code: '', qty: '' });
+  });
+}
+function openScan(kind, mode = 'save') {
   if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
-  SC.kind = kind; SC.rows = []; SC.busy = false;
+  SC.kind = kind; SC.mode = mode; SC.rows = []; SC.busy = false;
+  $('#sc-save').textContent = mode === 'setup' ? '다음 단계에 반영' : '저장';
   $('#sc-title').textContent = kind === 'assets' ? '캡처로 자산 맞추기' : '캡처로 내역 넣기';
   $('#sc-drop-s').textContent = kind === 'assets' ? '토스 "내 계좌"나 은행 앱의 계좌 목록 화면을 골라 주세요.' : '은행·카드 앱의 거래내역 화면을 여러 장 골라도 돼요. 길게 캡처한 화면도 괜찮아요.';
   $('#sc-file').value = ''; $('#sc-status').textContent = ''; $('#sc-warn').innerHTML = ''; $('#sc-list').innerHTML = ''; $('#sc-sum').textContent = '';
@@ -1989,10 +2084,10 @@ async function runScan(files) {
     $('#sc-status').textContent = `읽는 중… ${i + 1}/${slices.length} 조각 (조각마다 10~30초 걸려요)`;
     try {
       if (slices[i][1]) hint = '';   // 다른 캡처로 넘어가면 앞 날짜를 이어 쓰지 않음
-      const r = await api('scan', { method: 'POST', body: { kind: SC.kind, image: slices[i][0], mediaType: 'image/jpeg', hint } });
+      const r = await api('scan', { method: 'POST', body: { kind: SC.kind, image: slices[i][0], mediaType: 'image/jpeg', hint, cats: SC.mode === 'setup' ? ST_CATS : undefined } });
       if (SC.kind === 'assets') r.accounts.forEach(a => { const row = assetRow(a); if (!SC.rows.some(x => x.amount === row.amount && (normName(x.name).includes(normName(a.name)) || normName(a.name).includes(normName(x.raw))))) SC.rows.push(row); });
       else {
-        r.items.forEach(t => { if (!SC.rows.some(x => scKey(x) === scKey(t))) SC.rows.push(txRowFromScan(t)); });   // 겹친 부분 중복 제거
+        r.items.forEach(t => { if (!SC.rows.some(x => scKey(x) === scKey(t))) SC.rows.push({ ...txRowFromScan(t), source: r.source || '' }); });   // 겹친 부분 중복 제거
         if (r.items.length) hint = r.items[r.items.length - 1].date;
       }
     } catch (e) { fail++; toast(e.message); if (e.message === 'unauthorized') break; }
@@ -2038,7 +2133,7 @@ function renderScan() {
     $('#sc-sum').textContent = rows.length ? `${on.length}개 저장 · 새로 추가 ${on.filter(r => !r.match).length} · 잔액 바꿈 ${on.filter(r => r.match).length}` : '';
   } else {
     const sorted = rows.map((r, i) => [r, i]).sort((a, b) => (b[0].date + b[0].time).localeCompare(a[0].date + a[0].time));
-    const catOpts = type => S.cats.filter(c => c.type === type).map(c => c.name);
+    const catOpts = type => S.cats.some(c => c.type === type) ? S.cats.filter(c => c.type === type).map(c => c.name) : (ST_CATS[type] || []);
     $('#sc-list').innerHTML = sorted.map(([r, i]) => `<div class="scan-row ${r.on ? '' : 'off'}"><input type="checkbox" data-sc="${i}" ${r.on ? 'checked' : ''}>
       <span><span class="t1" style="display:block">${esc(r.merchant)}</span><span class="t2">${r.guessed ? `<input type="date" data-sc-date="${i}" value="${esc(r.date)}" style="background:var(--surface2);border:1px solid var(--yellow);border-radius:8px;color:var(--text);font-size:16px;padding:0 4px"><span class="badge" style="color:var(--yellow)">날짜 확인</span>` : `<span class="num">${esc(r.date.slice(5).replace('-', '/'))}</span>`}${r.time ? ' <span class="num">' + esc(r.time) + '</span>' : ''}</span>
         <select data-sc-cat="${i}">${[...new Set([r.category, ...catOpts(r.type)])].map(c => `<option ${c === r.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
@@ -2058,6 +2153,13 @@ function renderScan() {
 async function saveScan() {
   const on = SC.rows.filter(r => r.on);
   if (!on.length) return;
+  if (SC.mode === 'setup') {   // 처음 설정 중: 저장하지 않고 다음 단계에 반영
+    const d = setupDraft();
+    if (SC.kind === 'assets') on.forEach(r => { if (!d.scanAssets.some(x => x.name === r.name && x.amount === r.amount)) d.scanAssets.push(r); });
+    else on.forEach(r => { if (!d.scanTx.some(x => scKey(x) === scKey(r))) d.scanTx.push(r); });
+    closeSheets(); renderSetup(); toast(`${on.length}${SC.kind === 'assets' ? '개 계좌를' : '건을'}읽었어요`);
+    return;
+  }
   const btn = $('#sc-save'); btn.disabled = true;
   try {
     if (SC.kind === 'assets') {
@@ -2127,19 +2229,21 @@ $('#st-next').addEventListener('click', () => {
   readSetupInputs(); const d = S.setup;
   if (d.step === 0 && !(parseInt(d.payday, 10) >= 1 && parseInt(d.payday, 10) <= 31)) return toast('월급날을 1~31 사이로 적어 주세요');
   if (d.step === ST_STEPS.length - 1) return saveSetup();
+  if (d.step === -1) applyScanToSetup(d);
   d.step++; renderSetup(); window.scrollTo(0, 0);
 });
 $('#st-body').addEventListener('input', e => {
   const el = e.target;
   if (el.matches('[data-fx-amt],[data-as-amt]')) { const n = digits(el.value); el.value = n ? n.toLocaleString('ko-KR') : ''; }
 });
-$('#st-prev').addEventListener('click', () => { readSetupInputs(); S.setup.step = Math.max(0, S.setup.step - 1); renderSetup(); window.scrollTo(0, 0); });
+$('#st-prev').addEventListener('click', () => { readSetupInputs(); S.setup.step = Math.max(stMin(), S.setup.step - 1); renderSetup(); window.scrollTo(0, 0); });
 $('#st-later').addEventListener('click', () => { S.setup = null; go('home'); });
 $('#st-body').addEventListener('click', async e => {
   const d = S.setup; if (!d) return;
   const t = e.target.closest('button'); if (!t) return;
   readSetupInputs();
-  if (t.dataset.rule) { d.payday_rule = t.dataset.rule; renderSetup(); }
+  if (t.dataset.scanSetup) openScan(t.dataset.scanSetup, 'setup');
+  else if (t.dataset.rule) { d.payday_rule = t.dataset.rule; renderSetup(); }
   else if (t.dataset.bank) { const k = t.dataset.bank; d.banks[k] = d.banks[k] && d.banks[k].on ? { on: false, done: false } : { on: true, done: false }; renderSetup(); }
   else if (t.dataset.bankDone) { const x = d.banks[t.dataset.bankDone]; if (x) { x.done = !x.done; renderSetup(); } }
   else if (t.dataset.catPick) { const [type, name] = t.dataset.catPick.split(':'); const c = d.cats.find(x => x.type === type && x.name === name); if (c && !c.have) { c.on = !c.on; renderSetup(); } }
