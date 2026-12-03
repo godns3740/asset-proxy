@@ -1,8 +1,10 @@
 import { requireAuth } from './_auth.js';
 import { parseSms, pickCategory } from './_sms-parse.js';
+import { parsePush } from './_push-parse.js';
 import { findSettleTarget, SETTLE_CAT } from './_settle.js';
 
-// 아이폰 단축어가 카카오뱅크 문자를 그대로 보내면 거래내역에 저장합니다.
+// 아이폰 단축어가 은행 문자를, 안드로이드 '가계부 연결' 앱이 은행·카드 앱 알림을 보내면 거래내역에 저장합니다.
+// 안드로이드 앱은 본문에 {"source":"android","app":"앱 이름"} 을 같이 보냄.
 // POST /api/sms  헤더 x-app-token, 본문 {"text":"문자 전체"} (또는 text/plain 본문)
 // ?dryRun=1 이면 저장하지 않고 해석 결과만 돌려줍니다.
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -116,7 +118,13 @@ export default async function handler(req, res) {
       if (Array.isArray(raw) && raw[0]) await fetch(`${base}/profiles?owner=eq.${enc(me)}`, { method: 'PATCH', headers: { ...headers(), 'Content-Type': 'application/json' }, body: JSON.stringify({ settings: { ...(raw[0].settings || {}), smsOk: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) } }) });
     } catch (e) { /* 표시는 못 해도 기록은 계속 */ }
   }
-  const p = parseSms(text, undefined, { ownerName: profile.owner_name });
+  let p = parseSms(text, undefined, { ownerName: profile.owner_name });
+  // 안드로이드 연결 앱이 보낸 은행·카드 앱 푸시: 문구가 앱마다 달라서 AI로 읽음 (은행 문자 [Web발신]은 문자 규칙 그대로)
+  const fromApp = body && typeof body === 'object' && body.source === 'android';
+  if (fromApp && !/Web\s*발신/.test(text)) {
+    const ai = await parsePush(text, profile.owner_name, String(body.app || '').slice(0, 40));
+    if (ai) p = ai;
+  }
   if (!p.ok) return res.status(422).json({ ok: false, message: `기록 못 함: ${p.reason}` });
 
   try {
@@ -131,7 +139,7 @@ export default async function handler(req, res) {
     // 사람별 고정지출 별칭 (settings.fixedAliases { '대출이자': ['계좌번호 등'] }) — 문자에 이름 대신 계좌번호만 찍히는 자동이체용
     const aliasMap = profile.settings.fixedAliases || {};
     const aliasHit = p.type === '지출' && Array.isArray(fixedList)
-      ? fixedList.find(f => f.is_active !== false && (aliasMap[f.name] || []).some(k => k && (text.includes(k) || String(p.merchant || '').replace(/\s/g, '') === String(k).replace(/\s/g, ''))))) : null;
+      ? fixedList.find(f => f.is_active !== false && (aliasMap[f.name] || []).some(k => k && (text.includes(k) || String(p.merchant || '').replace(/\s/g, '') === String(k).replace(/\s/g, '')))) : null;
     const fixedHit = aliasHit || (p.type === '지출' ? matchFixed(p.merchant, Array.isArray(fixedList) ? fixedList : [], p.amount) : null);
     let category = pickCategory(p.merchant, p.type, names, p.time);
     // 처음 설정에서 적은 "월급 문자에 찍히는 이름"이면 월급으로
