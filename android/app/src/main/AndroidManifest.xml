@@ -17,22 +17,31 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
+        <!-- 가계부 화면 (웹 앱을 앱 안에서) -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:exported="true"
-            android:launchMode="singleTop">
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- 가계부 웹앱의 '연결 앱 열기' 버튼: gagyebu://link?k=키 -->
+            <!-- 브라우저에서 넘어오기: gagyebu://open?t=…, 예전 연결 링크: gagyebu://link?k=… -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="gagyebu" android:host="link" />
+                <data android:scheme="gagyebu" />
             </intent-filter>
         </activity>
+
+        <!-- 자동 기록 상태 (더보기에서 열림) -->
+        <activity
+            android:name=".StatusActivity"
+            android:exported="false"
+            android:label="자동 기록 상태" />
 
         <!-- 은행·카드 앱 알림을 읽어서 가계부로 보내는 서비스 (사용자가 '알림 접근'을 허용해야 동작) -->
         <service
