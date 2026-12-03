@@ -715,6 +715,20 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 .allow-how > span{display:block;font-size:14px;color:var(--sub);word-break:keep-all}
 .allow-btn{width:100%;margin-top:16px;padding:19px;font-size:18px}
 .allow-ok{background:rgba(47,202,115,.14);color:#2fca73;border-radius:18px;padding:18px;font-size:18px;font-weight:700;text-align:center}
+
+/* 아이폰 단축어 단계 */
+.ios-steps{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.ios-step{display:flex;gap:14px;background:var(--surface);border-radius:20px;padding:18px}
+.ios-step > div{flex:1;min-width:0}
+.ios-step b{font-weight:700}
+.ios-step > div > b{display:block;font-size:17px;letter-spacing:-.02em;margin-bottom:4px}
+.ios-step > div > span{display:block;font-size:14px;color:var(--sub);line-height:1.55;margin-top:6px;word-break:keep-all}
+.ios-btn{display:inline-block;margin-top:12px;padding:12px 16px;font-size:15px;text-decoration:none}
+.ios-ol{margin:6px 0 0 18px;font-size:15px;line-height:1.65}
+.ios-ol li{margin:6px 0;word-break:keep-all}
+.cp-chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-dim);color:#9cc3ff;border-radius:8px;padding:2px 8px;font-size:14px;font-weight:600;vertical-align:1px}
+.cp-chip i{font-style:normal;font-size:11px;color:var(--accent);background:rgba(255,255,255,.08);border-radius:5px;padding:1px 5px}
+.ios-wait{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px;color:var(--accent);font-weight:600}
 </style>
 </head>
 <body>
@@ -2222,6 +2236,7 @@ const IS_STANDALONE = () => window.navigator.standalone === true || (window.matc
 // 처음 설정 순서 (단계 이름): 소개 → 캡처 → 월급날 → 카테고리 → (아이폰) 은행 문자·단축어 → 남길 돈 → 완료
 const ONB_FLOW = () => ['intro', -1, 'pay', 3, ...(PLATFORM === 'ios' ? [1, 2] : PLATFORM === 'android' ? ['android'] : []), 'goal', 6];
 const APK_URL = '/download/gagyebu.apk';
+const SHORTCUT_URL = '';   // 예: 'https://www.icloud.com/shortcuts/…' — 있으면 '단축어 받기' 버튼으로 바뀜
 // 브라우저 → 앱으로 넘어가기: 로그인 상태를 같이 넘겨서 앱에서 다시 로그인하지 않게. 앱이 없으면 설치 파일로
 const appOpenLink = () => `intent://open?t=${encodeURIComponent(getToken() || '')}#Intent;scheme=gagyebu;package=app.gagyebu;S.browser_fallback_url=${encodeURIComponent(location.origin + APK_URL)};end`;
 const EDIT_FLOW = PLATFORM === 'android' ? [0, 'android', 3, 5, 6] : [0, 1, 2, 3, 5, 6];
@@ -2349,7 +2364,7 @@ function renderSetup() {
       <div class="sub" style="font-size:12px;margin-top:6px">"급여·월급"이 들어가면 따로 안 적어도 돼요. 여러 개면 쉼표로.</div></div>`;
 
   if (i === 1) b.innerHTML = `
-    <div class="st-title">은행·카드 알림 켜기</div>
+    <div class="st-title">${onb ? '은행·카드<br>문자 알림을 켜 주세요' : '은행·카드 알림 켜기'}</div>
     <div class="st-desc">아이폰은 결제 <b>문자</b>를 읽어서 자동으로 기록해요. 쓰는 은행·카드를 고르고 문자 알림을 켜 주세요.<br><span style="font-size:12px">앱 푸시 알림은 아이폰이 막아서 읽을 수 없어요.</span></div>
     ${['bank', 'card'].map(kind => `<div class="field"><label>${kind === 'bank' ? '월급·이체 받는 통장' : '결제하는 카드'}</label><div class="pick big">${ST_BANKS.filter(x => x.kind === kind).map(x => `<button data-bank="${esc(x.k)}" class="${d.banks[x.k] && d.banks[x.k].on ? 'on' : ''}">${esc(x.k)}</button>`).join('')}</div></div>`).join('')}
     ${picked.length ? `<div class="card" style="padding:6px 14px">${picked.map(x => `<div style="padding:10px 0;border-top:1px solid var(--border)">
@@ -2361,33 +2376,40 @@ function renderSetup() {
     </div>`).join('')}</div>` : '<div class="empty" style="padding:16px 0">위에서 은행·카드를 골라 주세요</div>'}${laterLink}`;
 
   if (i === 2) {
-    const r = d.smsResult;
-    b.innerHTML = `
-    <div class="st-title">단축어 연결</div><div class="st-desc">문자가 오면 아이폰 단축어가 이 앱으로 보내 줘요. 한 번만 만들면 돼요.</div>
-    <div class="card"><h2>1. 자동화 만들기</h2>
-      <div class="sub" style="font-size:13px;line-height:1.7">단축어 앱 → 아래 <b>자동화</b> → <b>+</b> → <b>메시지</b><br>→ "메시지 포함"에 아래 단어 → <b>즉시 실행</b> → 다음 → <b>새로운 단축어 생성</b></div>
-      ${copyRow('Web발신')}
-      <div class="sub" style="font-size:12px">은행·카드 문자에 모두 들어 있는 단어예요. 광고 문자는 앱이 알아서 무시해요.</div></div>
-    <div class="card"><h2>2. 동작 추가: URL 콘텐츠 가져오기</h2>
-      <div class="sub" style="font-size:13px">아래 "동작 검색"에서 <b>URL 콘텐츠 가져오기</b> → URL 칸에</div>
-      ${copyRow(location.origin + '/api/sms')}
-      <div class="sub" style="font-size:13px;line-height:1.7">펼치기(›) → 방법 <b>POST</b><br>→ 헤더 추가: 키</div>
-      ${copyRow('x-app-token')}
-      <div class="sub" style="font-size:13px;margin-bottom:6px">값은 <b>나만의 단축어 키</b>예요. 아래 버튼으로 만들고 복사해 붙여 넣으세요.</div>
-      ${d.smsKey ? copyRow(d.smsKey) : `<button class="btn ghost small" id="st-smskey">단축어 키 만들기</button>`}
-      <div class="sub" style="font-size:12px;margin-top:4px">이 키로는 문자 기록만 할 수 있어요. 잃어버리면 더보기 → 계정에서 새로 만들면 돼요.</div>
-      <div class="sub" style="font-size:13px;line-height:1.7;margin-top:6px">→ 요청 본문 <b>JSON</b> → 새로운 필드 → 텍스트 → 키</div>
-      ${copyRow('text')}
-      <div class="sub" style="font-size:13px">값은 변수 <b>단축어 입력</b>을 고르고, 한 번 더 눌러 <b>콘텐츠</b>로 바꾸기 → 오른쪽 위 ✓</div></div>
-    <div class="card"><h2>3. 시험해 보기</h2>
-      <div class="sub" style="font-size:13px;margin-bottom:8px">받은 결제·입출금 문자를 길게 눌러 복사해서 붙여 넣어 보세요.</div>
-      <textarea class="input" id="st-sms" rows="6" placeholder="[Web발신]&#10;...&#10;출금 9,400원&#10;버거킹&#10;잔액 ...">${esc(d.smsText)}</textarea>
-      <button class="btn ghost" id="st-sms-try" style="width:100%;margin-top:8px">읽어 보기</button>
-      ${r ? (r.ok ? `<div class="sms-result">✅ 읽었어요<br><b>${esc(r.transaction.type)} ${W(r.transaction.amount)}</b> · ${esc(r.parsed.merchant)}<br><span class="sub">${esc(r.transaction.date)} ${esc(r.parsed.time || '')} · ${esc(r.transaction.category)} · ${esc(r.transaction.payment)}${r.parsed.isSelfTransfer ? ' · 내 계좌 이체라 기록 안 함' : ''}${r.transaction.is_fixed ? ' · 고정지출' : ''}</span></div>`
-        : `<div class="sms-result">⚠️ ${esc(r.message || '이 형식은 아직 못 읽어요')}<br><span class="sub">이 문자를 캡처해서 보내 주시면 형식을 맞춰 드릴게요.</span></div>`) : ''}
-      <div class="sub" style="font-size:12px;margin-top:8px">문자가 아직 없으면 건너뛰어도 돼요. 첫 문자가 들어오면 홈에서 알려 드려요.</div></div>${laterLink}`;
+    const ok = !!((S.profile.settings || {}).smsOk);
+    const url = d.smsKey ? `${location.origin}/api/sms?k=${encodeURIComponent(d.smsKey)}` : '';
+    const chip = v => `<button class="cp-chip" data-copy="${esc(v)}">${esc(v)} <i>복사</i></button>`;
+    b.innerHTML = `<div class="st-title">${ok ? '자동 기록이<br>연결됐어요 🎉' : onb ? '단축어로<br>자동 기록을 연결해요' : '단축어 연결'}</div>
+    <div class="st-desc">${ok ? '이제 은행·카드 문자가 오면 알아서 가계부에 기록돼요.' : '문자가 오면 아이폰 단축어가 가계부로 보내 줘요. 처음 한 번만 하면 돼요. 순서대로 따라 해 주세요.'}</div>
+    ${ok ? '<div class="allow-ok">✓ 연결 확인됐어요</div>' : `
+    <div class="ios-steps">
+      <div class="ios-step"><span class="and-n">1</span><div><b>내 주소 복사하기</b>
+        <span>이 주소에 내 가계부로 들어가는 열쇠가 들어 있어요. 다른 사람에게 보내지 마세요.</span>
+        <button class="btn primary small ios-btn" id="st-url-copy">${url ? '✓ 복사했어요 · 다시 복사' : '📋 내 주소 복사하기'}</button></div></div>
+      <div class="ios-step"><span class="and-n">2</span><div><b>단축어 만들기</b>
+        ${SHORTCUT_URL ? `<span>아래 버튼을 누르고 <b>단축어 추가</b>를 눌러요. 주소를 물어보면 길게 눌러 <b>붙여넣기</b> 해요.</span>
+          <a class="btn ghost small ios-btn" href="${SHORTCUT_URL}">⬇️ 단축어 받기</a>` : `
+        <ol class="ios-ol">
+          <li><b>단축어</b> 앱을 열고 오른쪽 위 <b>＋</b></li>
+          <li><b>동작 추가</b> → 검색창에 ${chip('URL 콘텐츠 가져오기')} → 눌러서 추가</li>
+          <li>파란 글씨 <b>URL</b>을 누르고, 1번에서 복사한 주소를 길게 눌러 <b>붙여넣기</b></li>
+          <li>오른쪽 <b>›</b>를 눌러 펼치고 <b>방법</b>을 <b>POST</b>로</li>
+          <li><b>요청 본문</b>을 <b>JSON</b>으로 → <b>＋ 새로운 필드</b> → <b>텍스트</b><br>키에 ${chip('text')}, 값은 <b>단축어 입력</b>을 골라요</li>
+          <li>맨 위 이름을 ${chip('가계부로 보내기')}로 바꾸고 <b>완료</b></li>
+        </ol>`}</div></div>
+      <div class="ios-step"><span class="and-n">3</span><div><b>자동화 만들기</b>
+        <ol class="ios-ol">
+          <li>단축어 앱 아래 <b>자동화</b> → 오른쪽 위 <b>＋</b></li>
+          <li><b>메시지</b>를 고르고 <b>메시지 포함</b>에 ${chip('Web발신')}</li>
+          <li><b>즉시 실행</b>을 고르고 <b>다음</b></li>
+          <li><b>가계부로 보내기</b>를 골라요</li>
+        </ol>
+        <span>은행·카드 문자에는 모두 'Web발신'이 들어 있어요. 광고 문자는 가계부가 알아서 걸러요.</span></div></div>
+      <div class="ios-step"><span class="and-n">4</span><div><b>연결 확인</b>
+        <span>단축어 앱에서 <b>가계부로 보내기</b>를 한 번 눌러 실행해 보세요. '기록 못 함'이 떠도 괜찮아요. 연결되면 여기에 바로 표시돼요.</span>
+        <div class="ios-wait"><span class="typing"><i></i><i></i><i></i></span> 연결을 기다리고 있어요</div></div></div>
+    </div>${laterLink}`}`;
   }
-
   if (i === 3) b.innerHTML = `
     <div class="st-title">카테고리</div><div class="st-desc">${Object.keys(d.catCount).length ? '캡처한 내역에서 쓴 카테고리를 미리 골라 뒀어요. ' : ''}쓸 카테고리를 골라 주세요. 함께 보기에서 데이트 비용을 모으려면 "데이트"로 시작하는 이름을 써 주세요.</div>
     ${['지출', '수입'].map(type => `<div class="field"><label>${type}</label><div class="pick big">${d.cats.filter(c => c.type === type).map(c => `<button data-cat-pick="${esc(type + ':' + c.name)}" class="${c.on || c.have ? 'on' : ''}" ${c.have ? 'disabled' : ''}>${esc(c.name)}${c.have ? ' ✓' : ''}${d.catCount[type + ':' + c.name] ? ` <span style="font-size:11px;opacity:.75">지난달 ${d.catCount[type + ':' + c.name]}건</span>` : ''}</button>`).join('')}</div></div>`).join('')}
@@ -2951,6 +2973,20 @@ $('#ac-link').addEventListener('click', async () => {
   try { await api('account?action=link', { method: 'POST', body: { email, password } }); toast('이제 이메일로도 로그인할 수 있어요'); renderAccount(); }
   catch (e) { toast(e.message); }
 });
+// 복사: 클립보드가 안 되면 예전 방식으로
+async function copyText(v) {
+  try { await navigator.clipboard.writeText(v); return true; } catch (e) {}
+  const t = document.createElement('textarea'); t.value = v; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0';
+  document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); return ok;
+}
+// 단축어 단계에서는 연결됐는지 4초마다 확인 (첫 문자·첫 실행이 오면 서버가 smsOk 표시)
+setInterval(async () => {
+  if (S.tab !== 'setup' || !S.setup || S.setup.step !== 2 || (S.profile.settings || {}).smsOk || document.hidden) return;
+  try {
+    const r = await api('profiles'); const me = (r.profiles || []).find(p => p.owner === S.me);
+    if (me && me.settings && me.settings.smsOk) { S.profile.settings = { ...(S.profile.settings || {}), smsOk: me.settings.smsOk }; renderSetup(); toast('연결됐어요! 🎉'); }
+  } catch (e) {}
+}, 4000);
 async function makeSmsKey() { return (await api('account?action=sms-token', { method: 'POST', body: {} })).token; }
 $('#ac-sms').addEventListener('click', async () => {
   if (!(await ask({ title: '단축어 키를 새로 만들까요?', body: '예전 키는 바로 쓸 수 없게 돼요.\n단축어의 헤더 값도 새 키로 바꿔야 해요.', ok: '새로 만들기' }))) return;
@@ -3603,7 +3639,17 @@ $('#st-body').addEventListener('click', async e => {
   else if (t.id === 'st-fx-add') { d.fixed.push({ name: '', category: '기타', on: true, amount: '' }); renderSetup(); }
   else if (t.dataset.asKind) { d.assets.push({ kind: t.dataset.asKind, name: '', amount: '', sms: '', code: '', qty: '' }); renderSetup(); setTimeout(() => { const el = $(`[data-as-name="${d.assets.length - 1}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 50); }
   else if (t.dataset.asDel !== undefined) { d.assets.splice(+t.dataset.asDel, 1); renderSetup(); }
-  else if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); toast('복사했어요'); } catch (er) { toast('복사가 안 돼요. 길게 눌러 복사해 주세요'); } }
+  else if (t.dataset.copy) { toast(await copyText(t.dataset.copy) ? '복사했어요' : '복사가 안 돼요. 길게 눌러 복사해 주세요'); }
+  else if (t.id === 'st-url-copy') {
+    if (!d.smsKey) {
+      // 이미 연결해 둔 단축어가 있으면 새 키를 만들 때 예전 단축어가 멈춘다고 알림
+      if ((S.profile.settings || {}).smsOk && !(await ask({ title: '새 주소를 만들까요?', body: '예전에 만든 단축어는 더 이상 동작하지 않아요.\n새 주소로 단축어를 다시 만들어야 해요.', ok: '새로 만들기' }))) return;
+      try { d.smsKey = await makeSmsKey(); } catch (er) { return toast(er.message); }
+    }
+    const ok = await copyText(`${location.origin}/api/sms?k=${encodeURIComponent(d.smsKey)}`);
+    toast(ok ? '주소를 복사했어요. 단축어 앱에서 붙여 넣어 주세요' : '복사가 안 돼요. 다시 눌러 주세요');
+    renderSetup();
+  }
   else if (t.id === 'st-sms-try') {
     if (!d.smsText.trim()) return toast('문자를 붙여 넣어 주세요');
     t.disabled = true;
