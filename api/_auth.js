@@ -75,11 +75,14 @@ async function ownerFromDbToken(token) {
 // 통과하면 req.owner(내 이름), req.members(같은 그룹), req.household 를 넣고 true
 //  opts.sms: 단축어용 토큰도 허용 (문자 기록 엔드포인트만)
 export async function requireAuth(req, res, opts = {}) {
-  const token = String(req.headers['x-app-token'] || '');
-  let owner = ownerFor(token), kind = 'legacy';
+  let token = String(req.headers['x-app-token'] || '');
+  // 아이폰 단축어: 주소 뒤 ?k=문자키 로도 받음 (헤더 설정 없이 주소 하나만 붙여 넣으면 되게). 문자 키만 허용
+  const viaQuery = !token && opts.sms && req.query && typeof req.query.k === 'string';
+  if (viaQuery) token = req.query.k;
+  let owner = viaQuery ? null : ownerFor(token), kind = 'legacy';
   if (!owner) {
     const t = await ownerFromDbToken(token);
-    if (t && (t.kind !== 'sms' || opts.sms)) { owner = t.owner; kind = t.kind; }
+    if (t && (t.kind !== 'sms' || opts.sms) && (!viaQuery || t.kind === 'sms')) { owner = t.owner; kind = t.kind; }
   }
   if (!owner) {
     res.status(401).json({ error: 'unauthorized', message: '로그인이 필요해요 (단축어라면 x-app-token 값 확인)' });
