@@ -698,6 +698,23 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 .and-step b{display:block;font-size:16px;font-weight:700;letter-spacing:-.02em}
 .and-step > div > span{display:block;font-size:14px;color:var(--sub);line-height:1.55;margin-top:4px;word-break:keep-all}
 .and-btn{display:inline-block;margin-top:12px;padding:10px 14px;font-size:14px;text-decoration:none}
+
+/* 안드로이드 앱 안: 자동 기록 허용 */
+.auto-demo{background:var(--surface);border-radius:22px;padding:18px;margin-bottom:16px}
+.ad-noti{background:var(--surface2);border-radius:14px;padding:12px 14px}
+.ad-noti b{display:block;font-size:14px}.ad-noti span{font-size:13px;color:var(--sub)}
+.ad-arrow{text-align:center;color:var(--accent);font-weight:700;font-size:14px;padding:10px 0}
+.ad-tx{display:flex;align-items:center;gap:12px}
+.ad-ic{width:40px;height:40px;border-radius:50%;background:#2a2016;color:#f59e0b;display:flex;align-items:center;justify-content:center;font-weight:700}
+.ad-tx em{display:block;font-style:normal;font-size:13px;color:var(--sub)}
+.ad-tx .grow{flex:1}
+.allow-how{background:var(--surface);border-radius:22px;padding:20px;font-size:16px;line-height:1.6}
+.allow-how > b{font-size:17px}
+.allow-how ol{margin:10px 0 12px 20px}
+.allow-how li{margin:4px 0}
+.allow-how > span{display:block;font-size:14px;color:var(--sub);word-break:keep-all}
+.allow-btn{width:100%;margin-top:16px;padding:19px;font-size:18px}
+.allow-ok{background:rgba(47,202,115,.14);color:#2fca73;border-radius:18px;padding:18px;font-size:18px;font-weight:700;text-align:center}
 </style>
 </head>
 <body>
@@ -948,6 +965,7 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
       <div class="card">
         <h2>가계부 설정</h2>
         <button class="link-row" data-go="cats" style="width:100%">카테고리 수정 <span>›</span></button>
+        <button class="link-row hidden" id="app-status" style="width:100%">자동 기록 상태 (알림 읽기) <span>›</span></button>
         <button class="link-row" data-go="setup" style="width:100%">월급날 · 통장 · 문자 연결 <span>›</span></button>
         <button class="link-row" data-scan="tx" style="width:100%">빠진 내역 캡처로 넣기 <span>›</span></button>
         <button class="link-row" data-scan="assets" style="width:100%">자산 캡처로 맞추기 <span>›</span></button>
@@ -1412,7 +1430,7 @@ function startItems() {
   const st = (S.profile && S.profile.settings) || {};
   return [
     PLATFORM === 'ios' ? { k: 'sms', ic: '⚡', t: '자동 기록 켜기', d: st.smsOk ? '문자가 자동으로 들어오고 있어요' : (st.banks || []).length ? '첫 문자를 기다리고 있어요' : '결제 문자가 오면 알아서 기록돼요', done: !!st.smsOk }
-      : PLATFORM === 'android' ? { k: 'sms', ic: '⚡', t: '자동 기록 켜기', d: st.smsOk ? '알림이 자동으로 들어오고 있어요' : '은행·카드 앱 알림이 오면 알아서 기록돼요', done: !!st.smsOk }
+      : PLATFORM === 'android' ? { k: 'sms', ic: '⚡', t: '자동 기록 켜기', d: st.smsOk ? '알림이 자동으로 들어오고 있어요' : IN_APP && appStatus().listener ? '허용했어요 · 첫 알림을 기다리고 있어요' : IN_APP ? '버튼 하나로 켜요' : '가계부 앱을 설치하면 알아서 기록돼요', done: !!st.smsOk }
       : { k: 'sms', ic: '⚡', t: '자동 기록', d: '휴대폰에서 열면 자동 기록을 켤 수 있어요', done: false, off: true },
     { k: 'fixed', ic: '📅', t: '고정지출 등록', d: '월세·통신비처럼 매달 나가는 돈', done: S.fixed.length > 0 },
     { k: 'assets', ic: '🏦', t: '자산 맞추기', d: '계좌 목록 캡처 한 장이면 돼요', done: (S.assets || []).length > 0 },
@@ -2190,7 +2208,11 @@ const ST_HOW = { bank: '은행 앱 → 설정(또는 알림 설정) → "입출�
 // 자산 종류: [이름, DB type, 이름 예시]
 const AS_KINDS = [['입출금', '현금', '예: 카카오뱅크 입출금'], ['적금·예금', '적금', '예: 신한 청년도약계좌'], ['청약', '적금', '예: 주택청약'], ['주식', '국내주식', '예: 삼성전자'], ['연금', '퇴직연금', '예: IRP'], ['전세·보증금', '전세', '예: 전세 보증금 (내 돈)'], ['모임통장', '기타', '예: 커플 통장'], ['기타', '기타', '']];
 // 기기: iOS(아이폰·아이패드) / android / pc. 시험용으로 localStorage gw_platform 으로 바꿀 수 있음
+// 안드로이드 '가계부' 앱 안에서 열렸는지 (앱이 window.GagyebuApp 을 넣어 줌)
+const IN_APP = !!(window.GagyebuApp && window.GagyebuApp.isApp);
+const appStatus = () => { try { return JSON.parse(window.GagyebuApp.status()); } catch (e) { return {}; } };
 const PLATFORM = (() => {
+  if (IN_APP) return 'android';
   try { const o = localStorage.getItem('gw_platform'); if (o) return o; } catch (e) {}
   const ua = navigator.userAgent || '';
   if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
@@ -2199,9 +2221,9 @@ const PLATFORM = (() => {
 const IS_STANDALONE = () => window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 // 처음 설정 순서 (단계 이름): 소개 → 캡처 → 월급날 → 카테고리 → (아이폰) 은행 문자·단축어 → 남길 돈 → 완료
 const ONB_FLOW = () => ['intro', -1, 'pay', 3, ...(PLATFORM === 'ios' ? [1, 2] : PLATFORM === 'android' ? ['android'] : []), 'goal', 6];
-const APK_URL = '/download/gagyebu-link.apk';
-// 연결 앱 열기: 앱이 있으면 키를 넘겨 연결, 없으면 설치 파일로
-const andLink = key => `intent://link?k=${encodeURIComponent(key)}#Intent;scheme=gagyebu;package=app.gagyebu.link;S.browser_fallback_url=${encodeURIComponent(location.origin + APK_URL)};end`;
+const APK_URL = '/download/gagyebu.apk';
+// 브라우저 → 앱으로 넘어가기: 로그인 상태를 같이 넘겨서 앱에서 다시 로그인하지 않게. 앱이 없으면 설치 파일로
+const appOpenLink = () => `intent://open?t=${encodeURIComponent(getToken() || '')}#Intent;scheme=gagyebu;package=app.gagyebu;S.browser_fallback_url=${encodeURIComponent(location.origin + APK_URL)};end`;
 const EDIT_FLOW = PLATFORM === 'android' ? [0, 'android', 3, 5, 6] : [0, 1, 2, 3, 5, 6];
 const ST_FX_STEP = 4;   // 고정지출은 처음 설정에서 묻지 않고 고정지출 탭에서 등록
 const ST_STEPS = ['기본 정보', '은행·카드 알림', '단축어 연결', '카테고리', '고정지출', '자산', '완료'];
@@ -2238,6 +2260,8 @@ function renderSetup() {
   $('#st-dots').innerHTML = d.flow.map((_, k) => `<i class="${k <= d.pos ? 'on' : ''}"></i>`).join('');
   $('#st-dots').classList.toggle('hidden', i === 'intro');
   $('#st-prev').classList.toggle('hidden', d.pos === 0);
+  // 앱 안 자동 기록 단계: 허용 전에는 '허용하러 가기' 버튼 하나만 (다음 버튼 숨김)
+  $('#st-next').classList.toggle('hidden', i === 'android' && IN_APP && !appStatus().listener);
   $('#st-next').textContent = d.pos === d.flow.length - 1 ? (onb ? '시작하기' : '저장하기') : i === 'intro' ? '3분 만에 시작하기' : i === -1 && !d.scanTx.length && !d.scanAssets.length ? '건너뛰기' : '다음';
   const b = $('#st-body');
   const picked = ST_BANKS.filter(x => d.banks[x.k] && d.banks[x.k].on);
@@ -2271,17 +2295,31 @@ function renderSetup() {
       <div class="field"><label>통장 예금주 이름 (선택)</label><input class="input" data-k="owner_name" value="${esc(d.owner_name)}" placeholder="예: 홍길동">
         <div class="sub" style="font-size:12px;margin-top:6px">내 통장끼리 옮긴 돈을 수입·지출로 세지 않게 할 때 써요.</div></div>`;
   }
-  if (i === 'android') b.innerHTML = `<div class="st-title">${onb ? '자동 기록을<br>켜 볼까요?' : '자동 기록 켜기'}</div>
-    <div class="st-desc">은행·카드 앱 알림이 오면 <b>가계부 연결</b> 앱이 알아서 기록해요. 은행 문자 알림은 신청하지 않아도 돼요.</div>
-    <div class="and-steps">
-      <div class="and-step"><span class="and-n">1</span><div><b>연결 앱 설치</b><span>아래 버튼으로 설치 파일을 받아 열어 주세요. '출처를 알 수 없는 앱'을 허용할지 물으면 허용해 주세요. 플레이스토어에 올리기 전 시험판이에요.</span>
-        <a class="btn ghost small and-btn" href="${APK_URL}" download>📥 연결 앱 받기</a></div></div>
-      <div class="and-step"><span class="and-n">2</span><div><b>가계부와 연결</b><span>설치가 끝나면 이 버튼을 눌러 주세요. 연결 앱이 열리면서 자동으로 연결돼요.</span>
-        <button class="btn primary small and-btn" id="st-and-link">🔗 연결 앱 열기</button>
-        ${d.andKey ? `<div class="sub" style="font-size:12px;margin-top:10px">앱이 안 열리면 이 키를 복사해서 연결 앱의 '연결 키 붙여넣기'에 넣어 주세요.</div>${copyRow(d.andKey)}` : ''}</div></div>
-      <div class="and-step"><span class="and-n">3</span><div><b>알림 읽기 허용</b><span>연결 앱의 '알림 접근 설정 열기' → 목록에서 <b>가계부 연결</b>을 켜 주세요. 돈이 오간 알림만 보내고, 대화 메시지는 보내지 않아요.</span></div></div>
+  if (i === 'android' && IN_APP) {
+    const ap = appStatus();
+    b.innerHTML = `<div class="st-title">${ap.listener ? '자동 기록이<br>켜졌어요 🎉' : '자동 기록을<br>켜 볼까요?'}</div>
+    <div class="st-desc">${ap.listener ? '이제 은행·카드 앱 알림이 오면 알아서 가계부에 기록돼요.' : '은행·카드 앱 알림이 오면 가계부가 알아서 기록해요. 버튼 하나만 누르면 돼요.'}</div>
+    <div class="auto-demo">
+      <div class="ad-noti"><b>토스 · 결제 완료</b><span>스타벅스에서 4,500원 결제했어요</span></div>
+      <div class="ad-arrow">↓ 자동으로</div>
+      <div class="ad-tx"><span class="ad-ic">카</span><span class="grow"><b>스타벅스</b><em>카페 · 방금</em></span><b>-4,500원</b></div>
     </div>
-    <div class="sub" style="font-size:13px;margin-top:6px">연결 앱의 '시험 보내기'로 바로 확인할 수 있어요. 첫 알림이 들어오면 홈 '시작하기'에 ✓가 떠요.</div>${laterLink}`;
+    ${ap.listener ? `<div class="allow-ok">✓ 알림 읽기를 허용했어요</div>` : `
+    <div class="allow-how">
+      <b>이렇게 해 주세요</b>
+      <ol><li>아래 <b>허용하러 가기</b>를 눌러요</li><li>목록에서 <b>가계부</b>를 찾아 스위치를 켜요</li><li>확인 창이 뜨면 <b>허용</b>을 눌러요</li><li>뒤로 가기를 누르면 여기로 돌아와요</li></ol>
+      <span>돈이 오간 알림(금액과 결제·입금 같은 단어가 있는 알림)만 읽어요. 카톡 대화나 문자 내용은 읽지 않아요.</span>
+    </div>
+    <button class="btn primary allow-btn" id="st-app-allow">허용하러 가기</button>${laterLink}`}`;
+  }
+  if (i === 'android' && !IN_APP) b.innerHTML = `<div class="st-title">${onb ? '가계부 앱을<br>설치해 주세요' : '자동 기록 켜기'}</div>
+    <div class="st-desc">안드로이드에서는 <b>가계부 앱</b>을 설치하면 은행·카드 앱 알림이 오면 알아서 기록돼요. 은행 문자 알림은 신청하지 않아도 돼요.</div>
+    <div class="and-steps">
+      <div class="and-step"><span class="and-n">1</span><div><b>가계부 앱 받기</b><span>설치 파일을 받아 열어 주세요. '출처를 알 수 없는 앱'을 허용할지 물으면 허용해 주세요. 플레이스토어에 올리기 전 시험판이에요.</span>
+        <a class="btn ghost small and-btn" href="${APK_URL}" download>📥 가계부 앱 받기</a></div></div>
+      <div class="and-step"><span class="and-n">2</span><div><b>앱에서 이어서 하기</b><span>설치가 끝나면 눌러 주세요. 앱이 열리고 로그인도 그대로 이어져요. 나머지는 앱 안에서 버튼 하나로 끝나요.</span>
+        <a class="btn primary small and-btn" id="st-app-open" href="#">📱 앱에서 이어서 하기</a></div></div>
+    </div>${laterLink}`;
   if (i === 'goal') b.innerHTML = `<div class="st-title">매달 얼마는<br>남기고 싶나요?</div>
     <div class="st-desc">이 금액을 미리 빼고 '쓸 수 있는 돈'을 계산해요. 정하지 않아도 돼요.</div>
     <div class="goal-in"><input class="num" data-k="goal" inputmode="numeric" placeholder="0" value="${esc(d.goal)}"><span>원</span></div>
@@ -2769,6 +2807,8 @@ function showLock(err) {
   $('#lock-err').classList.toggle('hidden', !err);
   setTimeout(() => $('#lock-input').focus(), 100);
 }
+// 브라우저에서 '앱에서 이어서 하기'로 넘어오면 주소 뒤 #login=… 으로 로그인 상태를 받음
+(() => { const m = /[#&]login=([^&]+)/.exec(location.hash); if (m) { try { setToken(decodeURIComponent(m[1])); } catch (e) {} history.replaceState(null, '', location.pathname); } })();
 async function boot() {
   if (!getToken()) return showLock(false);
   $('#lock').classList.add('hidden');
@@ -3522,25 +3562,40 @@ $('#st-body').addEventListener('input', e => {
 });
 $('#st-prev').addEventListener('click', () => { readSetupInputs(); stGo(S.setup.pos - 1); });
 function stGo(pos) { const d = S.setup; d.pos = Math.max(0, Math.min(d.flow.length - 1, pos)); d.step = d.flow[d.pos]; renderSetup(); window.scrollTo(0, 0); }
+if (IN_APP) { $('#app-status').classList.remove('hidden'); $('#app-status').addEventListener('click', () => window.GagyebuApp.openStatus()); document.documentElement.classList.add('in-app'); }
 $('#st-later').addEventListener('click', () => { S.setup = null; go('home'); });
+// ─── 안드로이드 앱 안 ───────────────────────────────────────
+// 자동 기록 허용: 문자 키를 앱에 넣고 알림 접근 설정을 엶
+async function appAllow() {
+  if (!IN_APP) return;
+  if (!appStatus().linked) {
+    const k = (await api('account?action=sms-token', { method: 'POST', body: { device: 'android' } })).token;
+    window.GagyebuApp.setKey(k);
+  }
+  window.GagyebuApp.openListenerSettings();
+}
+// 설정에서 돌아오면 화면 다시 그리기
+window.onAppResume = () => { if (S.tab === 'setup' && S.setup) renderSetup(); else if (S.tab) render(); };
+// 휴대폰 뒤로 가기: 열린 창 → 닫기, 다른 탭 → 홈, 홈이면 앱 닫기
+window.appBack = () => {
+  if ($('#modal').classList.contains('open')) { if (mdResolve) mdResolve(null); return true; }
+  if ($$('.sheet.open').length) { closeSheets(); return true; }
+  if (S.tab === 'setup' && S.setup && S.setup.pos > 0) { $('#st-prev').click(); return true; }
+  if (S.tab && S.tab !== 'home' && S.tab !== 'setup') { go('home'); return true; }
+  return false;
+};
 // 다른 화면에서 설정의 일부 단계만 열기 (예: 시작하기 → 자동 기록 켜기)
 function openSetupFlow(flow) { S.setup = null; S.nextFlow = flow; go('setup'); }
 $('#st-body').addEventListener('click', async e => {
   const d = S.setup; if (!d) return;
+  if (e.target.closest('#st-app-open')) { e.preventDefault(); location.href = appOpenLink(); return; }
   const t = e.target.closest('button'); if (!t) return;
   readSetupInputs();
   if (t.dataset.scanSetup) openScan(t.dataset.scanSetup, 'setup');
   else if (t.dataset.rule) { d.payday_rule = t.dataset.rule; renderSetup(); }
   else if (t.dataset.payday) { d.payday = +t.dataset.payday; renderSetup(); }
   else if (t.dataset.goal !== undefined) { const v = +t.dataset.goal; d.goal = v ? v.toLocaleString('ko-KR') : ''; if (!v) { readSetupInputs(); stGo(d.pos + 1); return; } renderSetup(); }
-  else if (t.id === 'st-and-link') {
-    t.disabled = true;
-    try {
-      if (!d.andKey) d.andKey = (await api('account?action=sms-token', { method: 'POST', body: { device: 'android' } })).token;
-      renderSetup();
-      location.href = andLink(d.andKey);
-    } catch (er) { toast(er.message); t.disabled = false; }
-  }
+  else if (t.id === 'st-app-allow') { t.disabled = true; try { await appAllow(); } catch (er) { toast(er.message); } t.disabled = false; }
   else if (t.dataset.stSkip) { const k = d.flow.indexOf(t.dataset.stSkip); if (k >= 0) stGo(k); }
   else if (t.dataset.bank) { const k = t.dataset.bank; d.banks[k] = d.banks[k] && d.banks[k].on ? { on: false, done: false } : { on: true, done: false }; renderSetup(); }
   else if (t.dataset.bankDone) { const x = d.banks[t.dataset.bankDone]; if (x) { x.done = !x.done; renderSetup(); } }
