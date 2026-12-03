@@ -7,7 +7,7 @@ import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPas
 // POST /api/account?action=logout                                    (이 기기 토큰 삭제)
 // GET  /api/account                                                  → { owner, email, household, members }
 // POST /api/account?action=link    { email, password }   기존 비밀번호 사용자가 이메일 로그인 추가
-// POST /api/account?action=sms-token                    → { token }   단축어 키 새로 만들기 (예전 키는 사용 중지)
+// POST /api/account?action=sms-token  { device? }       → { token }   문자 키 새로 만들기 (같은 기기의 예전 키는 사용 중지, device 'android' = 연결 앱)
 // POST /api/account?action=invite                       → { code, expires_at }
 // POST /api/account?action=join    { code }             초대 코드로 그룹 합치기
 // POST /api/account?action=leave                        그룹에서 나가기 (내 데이터는 그대로)
@@ -88,8 +88,10 @@ export default async function handler(req, res) {
       return res.status(201).json({ ok: true, email });
     }
     if (action === 'sms-token') {
-      await db(`app_tokens?owner=eq.${enc(me)}&kind=eq.sms`, { method: 'DELETE' });   // 예전 단축어 키는 사용 중지
-      return res.status(201).json({ ok: true, token: await issueToken(me, 'sms', '단축어') });
+      // 기기마다 키가 따로: 아이폰 단축어('단축어')와 안드로이드 연결 앱('안드로이드'). 같은 기기의 예전 키만 사용 중지
+      const label = (req.body || {}).device === 'android' ? '안드로이드' : '단축어';
+      await db(`app_tokens?owner=eq.${enc(me)}&kind=eq.sms&label=eq.${enc(label)}`, { method: 'DELETE' });
+      return res.status(201).json({ ok: true, token: await issueToken(me, 'sms', label) });
     }
     if (action === 'invite') {
       let household = req.household;

@@ -2,3 +2,12 @@
 .env
 .env.local
 node_modules
+
+# 안드로이드 빌드 결과·서명 키 (키는 절대 올리지 않음)
+android/.gradle
+android/build
+android/app/build
+android/local.properties
+android/keystore.properties
+*.jks
+*.keystore
