@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto';
+import nodemailer from 'nodemailer';
 import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPassword } from './_auth.js';
 
 // 계정: 회원가입·로그인·로그아웃, 단축어 키, 함께 쓰기(초대 코드)
@@ -7,6 +8,8 @@ import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPas
 // POST /api/account?action=logout                                    (이 기기 토큰 삭제)
 // GET  /api/account                                                  → { owner, email, household, members }
 // POST /api/account?action=link    { email, password }   기존 비밀번호 사용자가 이메일 로그인 추가
+// POST /api/account?action=reset-request { email }         비밀번호 재설정 메일 (가입 여부와 상관없이 같은 답)
+// POST /api/account?action=reset   { token, password }      메일의 링크로 새 비밀번호 → { token } (다른 기기는 로그아웃)
 // POST /api/account?action=sms-token  { device? }       → { token }   문자 키 새로 만들기 (같은 기기의 예전 키는 사용 중지, device 'android' = 연결 앱)
 // POST /api/account?action=invite                       → { code, expires_at }
 // POST /api/account?action=join    { code }             초대 코드로 그룹 합치기
@@ -25,6 +28,24 @@ async function issueToken(owner, kind = 'login', label = null) {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'token');
   return token;
 }
+// 비밀번호 재설정 메일 (네이버 메일로 보냄: NAVER_SMTP_USER / NAVER_SMTP_PASS)
+const RESET_MIN = 60;
+async function sendResetMail(to, link) {
+  const user = process.env.NAVER_SMTP_USER, pass = process.env.NAVER_SMTP_PASS;
+  if (!user || !pass) throw new Error('메일 설정이 없어요');
+  const from = user.includes('@') ? user : `${user}@naver.com`;
+  const t = nodemailer.createTransport({ host: 'smtp.naver.com', port: 465, secure: true, auth: { user: from.split('@')[0], pass } });
+  await t.sendMail({
+    from: `가계부 <${from}>`, to, subject: '[가계부] 비밀번호 다시 정하기',
+    text: `아래 링크를 눌러 새 비밀번호를 정해 주세요. 링크는 ${RESET_MIN}분 동안 한 번만 쓸 수 있어요.\n\n${link}\n\n직접 요청하지 않았다면 이 메일은 무시해 주세요. 비밀번호는 바뀌지 않아요.`,
+    html: `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#191f28">
+      <h2 style="font-size:20px;margin:0 0 12px">비밀번호 다시 정하기</h2>
+      <p style="font-size:15px;line-height:1.6;color:#4e5968">아래 버튼을 눌러 새 비밀번호를 정해 주세요. 링크는 ${RESET_MIN}분 동안 한 번만 쓸 수 있어요.</p>
+      <p style="margin:24px 0"><a href="${link}" style="display:inline-block;background:#3182f6;color:#fff;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:600">새 비밀번호 정하기</a></p>
+      <p style="font-size:13px;line-height:1.6;color:#8b95a1">직접 요청하지 않았다면 이 메일은 무시해 주세요. 비밀번호는 바뀌지 않아요.</p></div>`,
+  });
+}
+
 async function findUser(email) {
   const r = await db(`app_users?select=email,pw_hash,owner&email=eq.${enc(email)}&limit=1`);
   const rows = await r.json();
@@ -60,6 +81,34 @@ export default async function handler(req, res) {
       const u = EMAIL_RE.test(email) ? await findUser(email) : null;
       if (!u || !checkPassword(password, u.pw_hash)) { await sleep(600); return fail(res, 401, '이메일 또는 비밀번호가 맞지 않아요'); }
       return res.status(200).json({ ok: true, token: await issueToken(u.owner) });
+    }
+
+    if (req.method === 'POST' && action === 'reset-request') {
+      // 가입 여부를 알 수 없게 항상 같은 답. 메일 보내기 실패도 밖으로 드러내지 않음
+      const u = EMAIL_RE.test(email) ? await findUser(email) : null;
+      if (u) {
+        try {
+          await db(`app_tokens?owner=eq.${enc(u.owner)}&kind=eq.reset`, { method: 'DELETE' });
+          const tok = await issueToken(u.owner, 'reset', '비밀번호 재설정');
+          const origin = `https://${req.headers['x-forwarded-host'] || req.headers.host}`;
+          await sendResetMail(u.email, `${origin}/#reset=${tok}`);
+        } catch (e) { console.error('reset mail', e.message); }
+      } else await sleep(600);
+      return res.status(200).json({ ok: true });
+    }
+    if (req.method === 'POST' && action === 'reset') {
+      const tok = String(body.token || '');
+      if (password.length < 8) return fail(res, 400, '비밀번호는 8자 이상으로 해 주세요');
+      const h = hashToken(tok);
+      const tr = await db(`app_tokens?select=owner,kind,token_hash,created_at&token_hash=eq.${h}&limit=1`);
+      const t = tr.ok ? (await tr.json())[0] : null;
+      const fresh = t && t.token_hash === h && t.kind === 'reset' && Date.now() - new Date(t.created_at).getTime() < RESET_MIN * 60e3;
+      if (!fresh) { await sleep(600); return fail(res, 400, '링크가 만료됐어요. 비밀번호 찾기를 다시 해 주세요'); }
+      const ur = await db(`app_users?owner=eq.${enc(t.owner)}`, { method: 'PATCH', body: JSON.stringify({ pw_hash: hashPassword(password) }) });
+      if (!ur.ok) return fail(res, 500, '비밀번호를 바꾸지 못했어요');
+      // 재설정 링크와 다른 기기 로그인은 모두 끊음 (문자 키는 그대로)
+      await db(`app_tokens?owner=eq.${enc(t.owner)}&kind=in.(reset,login)`, { method: 'DELETE' });
+      return res.status(200).json({ ok: true, token: await issueToken(t.owner) });
     }
 
     // ── 로그인 필요 ──
