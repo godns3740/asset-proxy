@@ -2284,6 +2284,8 @@ function renderSetup() {
   $('#st-prev').classList.toggle('hidden', d.pos === 0);
   // 앱 안 자동 기록 단계: 허용 전에는 '허용하러 가기' 버튼 하나만 (다음 버튼 숨김)
   $('#st-next').classList.toggle('hidden', i === 'android' && IN_APP && !appStatus().listener);
+  // 이전·다음이 둘 다 숨겨지면 아래 막대도 숨김 (본문 버튼을 가리지 않게)
+  $('.st-nav').classList.toggle('hidden', $('#st-prev').classList.contains('hidden') && $('#st-next').classList.contains('hidden'));
   $('#st-next').textContent = d.pos === d.flow.length - 1 ? (onb ? '시작하기' : '저장하기') : i === 'intro' ? '3분 만에 시작하기' : i === -1 && !d.scanTx.length && !d.scanAssets.length ? '건너뛰기' : '다음';
   const b = $('#st-body');
   const picked = ST_BANKS.filter(x => d.banks[x.k] && d.banks[x.k].on);
