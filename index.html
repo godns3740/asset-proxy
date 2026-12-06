@@ -729,6 +729,11 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 .cp-chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-dim);color:#9cc3ff;border-radius:8px;padding:2px 8px;font-size:14px;font-weight:600;vertical-align:1px}
 .cp-chip i{font-style:normal;font-size:11px;color:var(--accent);background:rgba(255,255,255,.08);border-radius:5px;padding:1px 5px}
 .ios-wait{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px;color:var(--accent);font-weight:600}
+
+.au-forgot{display:block;margin:14px auto 0;color:var(--sub);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.lk{color:var(--text);text-decoration:underline;text-underline-offset:2px}
+.legal-links{display:flex;justify-content:center;gap:8px;font-size:13px;color:var(--muted);margin:8px 0 24px}
+.legal-links a{color:var(--sub);text-decoration:none}
 </style>
 </head>
 <body>
@@ -749,7 +754,8 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
     <input id="au-email" class="input" type="email" autocomplete="email" inputmode="email" placeholder="이메일">
     <input id="au-pw" class="input" type="password" autocomplete="current-password" placeholder="비밀번호 (8자 이상)">
     <button class="btn primary" type="submit" id="au-go">로그인</button>
-    <p class="sub hidden" id="au-terms" style="font-size:12px;margin-top:10px;line-height:1.5">가입하면 내 가계부 데이터는 나와, 내가 초대한 사람만 볼 수 있어요.</p>
+    <p class="sub hidden" id="au-terms" style="font-size:12px;margin-top:10px;line-height:1.6">가입하면 <a href="/terms.html" class="lk">이용약관</a>과 <a href="/privacy.html" class="lk">개인정보처리방침</a>에 동의하는 거예요. 내 가계부 데이터는 나와 내가 초대한 사람만 볼 수 있어요.</p>
+    <button type="button" class="au-forgot" id="au-forgot">비밀번호를 잊었어요</button>
   </form>
   <form id="lock-form" class="hidden">
     <input id="lock-input" class="input" type="password" autocomplete="current-password" inputmode="text" placeholder="비밀번호">
@@ -998,10 +1004,11 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
         <h2>계정</h2>
         <button class="link-row hidden" id="ac-link" style="width:100%">이메일로 로그인할 수 있게 만들기 <span>›</span></button>
         <button class="link-row" id="ac-sms" style="width:100%">단축어 키 새로 만들기 <span>›</span></button>
-        <div id="ac-sms-box" class="hidden"><div class="sub" style="font-size:12px;margin:6px 0 4px">단축어 '헤더' 값을 아래 키로 바꿔 주세요. 예전 키는 이제 안 돼요.</div><div id="ac-sms-key"></div></div>
+        <div id="ac-sms-box" class="hidden"><div class="sub" style="font-size:12px;margin:6px 0 4px">단축어의 'URL 콘텐츠 가져오기' 주소를 아래 주소로 바꿔 주세요 (헤더는 지워도 돼요). 예전 키는 이제 안 돼요.</div><div id="ac-sms-key"></div></div>
         <button class="link-row" id="logout" style="width:100%">로그아웃 <span>›</span></button>
         <button class="link-row hidden" id="ac-delete" style="width:100%;color:var(--red)">회원 탈퇴 (데이터 전부 삭제) <span>›</span></button>
       </div>
+      <div class="legal-links"><a href="/terms.html">이용약관</a><span>·</span><a href="/privacy.html"><b>개인정보처리방침</b></a></div>
     </section>
 
   </div>
@@ -2832,6 +2839,7 @@ function showLock(err) {
 // 브라우저에서 '앱에서 이어서 하기'로 넘어오면 주소 뒤 #login=… 으로 로그인 상태를 받음
 (() => { const m = /[#&]login=([^&]+)/.exec(location.hash); if (m) { try { setToken(decodeURIComponent(m[1])); } catch (e) {} history.replaceState(null, '', location.pathname); } })();
 async function boot() {
+  if (/[#&]reset=/.test(location.hash)) { hideSplash(); showLock(false); if (!(await handleResetLink())) return; }
   if (!getToken()) return showLock(false);
   $('#lock').classList.add('hidden');
   $('#app').classList.remove('hidden');
@@ -2854,6 +2862,7 @@ function setAuthMode(m) {
   $$('#lock-mode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   $('#au-name').classList.toggle('hidden', m !== 'signup');
   $('#au-terms').classList.toggle('hidden', m !== 'signup');
+  $('#au-forgot').classList.toggle('hidden', m === 'signup');
   $('#au-pw').setAttribute('autocomplete', m === 'signup' ? 'new-password' : 'current-password');
   $('#au-go').textContent = m === 'signup' ? '가입하고 시작하기' : '로그인';
   $('#lock-err').classList.add('hidden');
@@ -2879,6 +2888,30 @@ $('#auth-form').addEventListener('submit', async e => {
   } catch (er) { $('#lock-err').textContent = '연결에 실패했어요'; $('#lock-err').classList.remove('hidden'); }
   finally { btn.disabled = false; }
 });
+// 비밀번호 찾기: 메일로 재설정 링크
+$('#au-forgot').addEventListener('click', async () => {
+  const email = ((await ask({ title: '비밀번호 찾기', body: '가입한 이메일을 적어 주세요.\n새 비밀번호를 정하는 링크를 보내 드려요.', ok: '메일 보내기', input: { type: 'email', placeholder: 'name@example.com', value: $('#au-email').value.trim() } })) || '').trim();
+  if (!email) return;
+  try { await fetch(API + '/api/account?action=reset-request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }); } catch (e) {}
+  await ask({ title: '메일을 확인해 주세요', body: `${email}(으)로 가입돼 있다면 재설정 링크를 보냈어요. 1시간 안에 눌러 주세요.\n메일이 안 보이면 스팸함도 확인해 주세요.`, ok: '확인', cancel: '닫기' });
+});
+// 메일의 링크(#reset=…)로 들어오면 새 비밀번호 정하기
+async function handleResetLink() {
+  const m = /[#&]reset=([^&]+)/.exec(location.hash); if (!m) return false;
+  history.replaceState(null, '', location.pathname);
+  const token = decodeURIComponent(m[1]);
+  while (true) {
+    const password = await ask({ title: '새 비밀번호 정하기', body: '8자 이상으로 정해 주세요.', ok: '바꾸기', input: { type: 'password', placeholder: '새 비밀번호' } });
+    if (!password) return false;
+    if (password.length < 8) { toast('8자 이상으로 해 주세요'); continue; }
+    try {
+      const r = await fetch(API + '/api/account?action=reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, password }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.token) { await ask({ title: '바꾸지 못했어요', body: d.message || '다시 시도해 주세요', ok: '확인', cancel: '닫기' }); return false; }
+      setToken(d.token); toast('비밀번호를 바꿨어요. 다른 기기에서는 다시 로그인해 주세요'); return true;
+    } catch (e) { toast('연결에 실패했어요'); return false; }
+  }
+}
 $('#logout').addEventListener('click', async () => {
   if (!(await ask({ title: '로그아웃할까요?', body: '이 기기에서만 로그아웃돼요.', ok: '로그아웃' }))) return;
   try { await api('account?action=logout', { method: 'POST', body: {} }); } catch (e) {}
@@ -2989,8 +3022,8 @@ setInterval(async () => {
 }, 4000);
 async function makeSmsKey() { return (await api('account?action=sms-token', { method: 'POST', body: {} })).token; }
 $('#ac-sms').addEventListener('click', async () => {
-  if (!(await ask({ title: '단축어 키를 새로 만들까요?', body: '예전 키는 바로 쓸 수 없게 돼요.\n단축어의 헤더 값도 새 키로 바꿔야 해요.', ok: '새로 만들기' }))) return;
-  try { const k = await makeSmsKey(); $('#ac-sms-key').innerHTML = copyRow(k); $('#ac-sms-box').classList.remove('hidden'); }
+  if (!(await ask({ title: '단축어 키를 새로 만들까요?', body: '예전 키는 바로 쓸 수 없게 돼요.\n단축어의 주소도 새 주소로 바꿔야 해요.', ok: '새로 만들기' }))) return;
+  try { const k = await makeSmsKey(); $('#ac-sms-key').innerHTML = copyRow(`${location.origin}/api/sms?k=${encodeURIComponent(k)}`); $('#ac-sms-box').classList.remove('hidden'); }
   catch (e) { toast(e.message); }
 });
 document.addEventListener('click', async e => {
