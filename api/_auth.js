@@ -82,7 +82,8 @@ export async function requireAuth(req, res, opts = {}) {
   let owner = viaQuery ? null : ownerFor(token), kind = 'legacy';
   if (!owner) {
     const t = await ownerFromDbToken(token);
-    if (t && (t.kind !== 'sms' || opts.sms) && (!viaQuery || t.kind === 'sms')) { owner = t.owner; kind = t.kind; }
+    // 재설정 링크용 토큰(reset)으로는 로그인할 수 없음
+    if (t && t.kind !== 'reset' && (t.kind !== 'sms' || opts.sms) && (!viaQuery || t.kind === 'sms')) { owner = t.owner; kind = t.kind; }
   }
   if (!owner) {
     res.status(401).json({ error: 'unauthorized', message: '로그인이 필요해요 (단축어라면 x-app-token 값 확인)' });
