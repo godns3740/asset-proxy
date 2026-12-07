@@ -510,7 +510,7 @@ body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
 .pf-row .grow{flex:1;min-width:0}
 .avatar{width:48px;height:48px;border-radius:50%;background:var(--accent-dim);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;flex-shrink:0}
 .pf-name{font-size:19px;font-weight:700;letter-spacing:-.03em}
-.pf-sub{font-size:13px;color:var(--sub);margin-top:2px;word-break:break-all}
+.pf-sub{font-size:13px;color:var(--sub);margin-top:4px;word-break:keep-all;overflow-wrap:anywhere;line-height:1.45}
 .pair-row{padding:4px 0 14px}
 .pair-row .avatar{background:rgba(244,114,182,.16);color:#f472b6}
 .pair-empty{display:flex;gap:14px;align-items:center}
@@ -815,6 +815,26 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 .lk{color:var(--text);text-decoration:underline;text-underline-offset:2px}
 .legal-links{display:flex;justify-content:center;gap:8px;font-size:13px;color:var(--muted);margin:8px 0 24px}
 .legal-links a{color:var(--sub);text-decoration:none}
+/* 서브 문구 여백 (토스처럼 한 줄 한 줄 숨 쉴 틈을) */
+.sub{line-height:1.55}
+.row .t2{margin-top:4px;line-height:1.45}
+.fx-st{margin-top:5px}
+.row .amt-col .sub2{margin-top:3px}
+.cd-row{padding:18px 0;gap:14px}
+.cd-row:first-child{padding-top:4px}
+.cd-t{line-height:1.4}
+.cd-t .badge{margin-left:4px;vertical-align:1px}
+.cd-sub{font-size:13px;margin-top:4px}
+.cd-note{font-size:13px;line-height:1.5;margin-top:8px}
+.cd-bar{margin-top:12px}
+.cd-bar + .cd-note{margin-top:6px}
+.cd-hd{margin-bottom:12px}
+.st-desc{margin-bottom:22px}
+.oc-hint,.oc-warn{margin-top:10px}
+.oc-f{margin-top:12px}
+.cs.open .cs-help{margin:2px 0 14px;line-height:1.5}
+.as-r{padding:9px 0}
+.bk-row,.link-row{line-height:1.4}
 </style>
 </head>
 <body>
@@ -1230,7 +1250,7 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
       <div class="cs-ed"><select class="input" id="cd-issuer"></select><input class="input num" id="cd-last4" inputmode="numeric" maxlength="4" placeholder="1234" style="max-width:84px"><button class="btn primary small cs-ok">확인</button></div></div>
     <div class="cs cr" data-cs="payday"><button class="cs-h"><span class="cs-k">결제일</span><span class="cs-v" id="cs-v-payday"></span><i>›</i></button>
       <div class="cs-ed"><input class="input num" id="cd-payday" inputmode="numeric" maxlength="2" placeholder="매달 며칠 (예: 14)"><button class="btn primary small cs-ok">확인</button></div>
-      <div class="cs-help">적어 두면 다음에 낼 카드값을 미리 계산해요</div></div>
+      <div class="cs-help" id="cd-payday-hint"></div></div>
     <div class="cs" data-cs="goal"><button class="cs-h"><span class="cs-k">실적 목표</span><span class="cs-v" id="cs-v-goal"></span><i>›</i></button>
       <div class="cs-ed"><input class="input num" id="cd-goal" inputmode="numeric" placeholder="한 달에 (예: 300,000)"><button class="btn primary small cs-ok">확인</button></div>
       <div class="cs-help" id="cd-goal-hint"></div></div>
@@ -2093,6 +2113,15 @@ function cardNotes(c) {
     credit && limit ? `<div class="cd-note">한도 <span class="nw">${manW(limit)}</span> 중 <span class="nw">${Math.round(c.spent / limit * 100)}% 썼어요</span></div>` : '',
   ].join('');
 }
+// 결제일을 안 적었으면 지난 내역에서 카드 대금이 빠져나간 날로 짐작 (예전엔 통장 출금으로 기록됐을 수 있어서)
+function guessPayDay(owner, issuer) {
+  const co = issuer ? issuer.replace(/카드$/, '') : '(?:현대|삼성|신한|KB국민|국민|롯데|하나|우리|BC|비씨|NH농협|농협)';
+  const re = new RegExp(`${co}\\s?카드|카드\\s?대금`);
+  const days = txOf(owner).filter(t => t.type === '지출' && t.amount >= 30000 && t.payment !== '신용카드' && t.payment !== '체크카드' && re.test(String(t.memo || '').split(' · ')[0])).map(t => +t.date.slice(8, 10));
+  if (!days.length) return null;
+  const cnt = {}; days.forEach(d => { cnt[d] = (cnt[d] || 0) + 1; });
+  return +Object.entries(cnt).sort((a, b) => b[1] - a[1])[0][0];
+}
 function paintCardSheet() {
   const { key, owner } = cardEdit, mine = owner === S.me;
   const c = cardSummary(owner).find(x => x.key === key) || { key, spent: 0 };
@@ -2103,7 +2132,10 @@ function paintCardSheet() {
   const val = (id, v, ph) => { const el = $(id); el.textContent = v || ph; el.classList.toggle('cs-none', !v); };
   val('#cs-v-name', conf.name, mine ? '이름 짓기' : '-');
   val('#cs-v-issuer', [info.issuer, info.last4 ? `끝 ${info.last4}` : ''].filter(Boolean).join(' · '), mine ? '고르기' : '-');
-  val('#cs-v-payday', conf.payDay ? `매달 ${conf.payDay}일` : '', mine ? '정하기' : '-');
+  const guess = credit && !conf.payDay ? guessPayDay(owner, info.issuer) : null;
+  val('#cs-v-payday', conf.payDay ? `매달 ${conf.payDay}일` : guess ? `${guess}일 같아요` : '', mine ? '정하기' : '-');
+  if (guess && mine && !$('#cd-payday').value) $('#cd-payday').value = guess;
+  $('#cd-payday-hint').textContent = guess ? `지난 내역에서 ${guess}일쯤 카드 대금이 빠져나갔어요. 맞으면 확인을 눌러 주세요` : '적어 두면 다음에 낼 카드값을 미리 계산해요';
   val('#cs-v-goal', conf.goal ? manW(+conf.goal) : '', mine ? '없음' : '-');
   val('#cs-v-limit', conf.limit ? manW(+conf.limit) : '', mine ? '모름' : '-');
   $$('#cd-kind button').forEach(x => x.classList.toggle('on', x.dataset.kind === cardEdit.kind));
@@ -3564,7 +3596,7 @@ async function renderAccount() {
   paintAccount(a);
 }
 function paintAccount(a) {
-  $('#ac-email').textContent = a.email ? a.email : a.kakao ? `카카오로 로그인 중 · ${a.kakao}` : '예전 비밀번호로 들어와 있어요';
+  $('#ac-email').textContent = a.email ? a.email : a.kakao ? '카카오로 로그인 중' : '예전 비밀번호로 들어와 있어요';
   $('#ac-link').classList.toggle('hidden', !!a.email);
   $('#ac-kakao').classList.remove('hidden');
   $('#ac-kakao-t').textContent = a.kakao ? `카카오 연결됨 · ${a.kakao}` : '카카오로 로그인할 수 있게 연결하기';
