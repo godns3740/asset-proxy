@@ -1807,15 +1807,16 @@ const isPlatformPay = t => t.type === '지출' && /쿠팡(?!이츠|와우)|네�
 const needsReview = t => t.type === '지출' && !t.is_fixed && t.subcategory !== REVIEWED && !isExcluded(t)
   && (isTossUnknown(t) || isPlatformPay(t) || ((!t.category || t.category === '기타') && isAutoRecorded(t)));
 const reviewAll = () => S.tx.filter(needsReview).sort((a, b) => (b.date + memoTime(b)).localeCompare(a.date + memoTime(a)));
-function txRow(t) {
+// opts.card: 카드 화면용 (카드 앱처럼 결제 금액 그대로, 내 몫은 빼고, 결제수단 대신 날짜)
+function txRow(t, opts = {}) {
   const c = catColor(t.category);
   const [title, time] = String(t.memo || '').split(' · ');
-  const back = t.type === '지출' ? settledOf(t.id) : 0;
+  const back = t.type === '지출' && !opts.card ? settledOf(t.id) : 0;
   const tg = isSettle(t) ? S.tx.find(x => x.id === settleTarget(t)) : null;
   return `<button class="tx" data-tx="${t.id}">
     <span class="ic" style="background:${esc(c)}22;color:${esc(c)}">${esc((t.category || '?').slice(0, 1))}</span>
     <span class="body"><span class="t1" style="display:block">${esc(title || t.category)}${t.is_fixed ? '<span class="badge">고정</span>' : ''}${isExcluded(t) ? '<span class="badge">예외</span>' : ''}${isSettle(t) ? '<span class="badge">정산</span>' : ''}${needsReview(t) ? '<span class="badge warn">확인 필요</span>' : ''}</span>
-      <span class="t2" style="display:block">${tg ? `${esc(memoName(tg))}에서 뺌` : esc(t.category)}${t.card ? ' · ' + esc(cardTitle(t.card, t.owner)) + (cardKind(t.card, t.owner, S.tx) === 'credit' ? ' 신용' : ' 체크') : t.payment ? ' · ' + esc(t.payment) : ''}${time ? ' · ' + esc(time) : ''}</span></span>
+      <span class="t2" style="display:block">${opts.card ? `${mdOf(t.date)}${time ? ' ' + esc(time) : ''} · ${esc(t.category)}` : `${tg ? `${esc(memoName(tg))}에서 뺌` : esc(t.category)}${t.card ? ' · ' + esc(cardTitle(t.card, t.owner)) + (cardKind(t.card, t.owner, S.tx) === 'credit' ? ' 신용' : ' 체크') : t.payment ? ' · ' + esc(t.payment) : ''}${time ? ' · ' + esc(time) : ''}`}</span></span>
     <span class="amt-col"><span class="amt num ${t.type === '수입' ? (isSettle(t) ? 'muted' : 'up') : ''}" style="display:block">${signed(t.amount, t.type)}</span>${back ? `<span class="num" style="display:block;font-size:11px;color:var(--accent)">내 몫 ${W(t.amount - back)}</span>` : ''}</span>
   </button>`;
 }
@@ -2208,9 +2209,10 @@ document.addEventListener('click', e => {
   cardEdit.flip = { list: allGeneric, to };
   paintCardSheet();
   const month = calMonth(today());
-  const txs = txOf(owner).filter(t => t.type === '지출' && cardKeyOf(t, owner) === key && calMonth(t.date) === month).sort((a, b) => b.date.localeCompare(a.date));
+  const tm = t => String(t.memo || '').split(' · ')[1] || '';
+  const txs = txOf(owner).filter(t => t.type === '지출' && cardKeyOf(t, owner) === key && calMonth(t.date) === month).sort((a, b) => b.date.localeCompare(a.date) || tm(b).localeCompare(tm(a)));
   $('#cd-tx').innerHTML = txs.length ? `<div class="fs-h" style="margin-top:20px">${+month.slice(5)}월 결제 ${txs.length}건</div>
-    ${mine ? '<div class="cd-note" style="margin:2px 0 6px">카드 앱 금액과 다르면, 카드가 아닌 이체는 눌러서 결제수단을 \'계좌이체\'로 바꿔 주세요. 카드 사용액에서 빠져요.</div>' : ''}` + txs.map(txRow).join('') : '';
+    ${mine ? '<div class="cd-note" style="margin:2px 0 6px">카드 앱 금액과 다르면, 카드가 아닌 이체는 눌러서 결제수단을 \'계좌이체\'로 바꿔 주세요. 카드 사용액에서 빠져요.</div>' : ''}` + txs.map(t => txRow(t, { card: true })).join('') : '';
   openSheet('#sh-card');
 });
 $('#cd-xfer').addEventListener('click', async () => {
