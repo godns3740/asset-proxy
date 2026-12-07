@@ -79,10 +79,11 @@ async function kakaoCallback(req, res) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).send(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>머니머니</title>
-<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#101014;color:#f2f4f6;font-family:-apple-system,system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
-img{width:72px;height:72px;border-radius:18px;margin-bottom:18px}h1{font-size:22px;margin:0 0 10px}p{color:#8b95a1;font-size:15px;line-height:1.6;margin:0 0 24px}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#101014;color:#f2f4f6;font-family:'Pretendard Variable',Pretendard,-apple-system,system-ui,sans-serif;letter-spacing:-.012em;text-align:center;padding:24px;box-sizing:border-box}
+img{width:72px;height:72px;border-radius:18px;margin-bottom:18px}h1{font-size:22px;margin:0 0 10px}p{color:#8b95a1;font-size:15px;line-height:1.6;margin:0 0 24px;word-break:keep-all}h1{word-break:keep-all}
 a{display:inline-block;background:#3182f6;color:#fff;text-decoration:none;padding:14px 22px;border-radius:14px;font-weight:600;margin:4px}</style></head>
-<body><img src="/icons/icon-192.png" alt=""><h1>${esc(title)}</h1><p>${esc(msg)}</p><div id="act"></div>
+<body><img src="/icons/icon-192.png" alt=""><h1>${esc(title)}</h1><p>${esc(msg).replace(/\n/g, '<br>')}</p><div id="act"></div>
 <script>(function(){var st=${JSON.stringify(state || '')},k=null;try{k=JSON.parse(localStorage.getItem('mm_kakao')||'null')}catch(e){}
 if(st&&k&&k.state===st&&!k.ext){location.replace('/#kakao='+encodeURIComponent(st));return}
 var a=document.getElementById('act');if(/Android/i.test(navigator.userAgent))a.innerHTML='<a href="intent://open#Intent;scheme=gagyebu;package=app.gagyebu;end">머니머니 앱으로 돌아가기</a>';
@@ -90,7 +91,7 @@ else a.innerHTML='<a href="/">머니머니 열기</a>';})();</script></body></ht
   };
   const state = String(q.state || '');
   const st = state ? await kakaoState(state) : null;
-  if (!st || !/^(login|link)$/.test(st.label || '')) return page('다시 시도해 주세요', '로그인 시간이 지났어요. 머니머니에서 카카오 로그인을 다시 눌러 주세요.', '');
+  if (!st || !/^(login|link)$/.test(st.label || '')) return page('다시 시도해 주세요', '로그인 시간이 지났어요.\n머니머니에서 카카오 로그인을 다시 눌러 주세요.', '');
   const finish = async (label, owner) => { await db(`app_tokens?token_hash=eq.${st.h}`, { method: 'PATCH', body: JSON.stringify(owner ? { label, owner } : { label }) }); };
   if (q.error || !q.code) { await finish('err:카카오 로그인을 취소했어요'); return page('취소했어요', '머니머니로 돌아가 주세요.', state); }
   try {
@@ -99,14 +100,14 @@ else a.innerHTML='<a href="/">머니머니 열기</a>';})();</script></body></ht
     const found = await db(`app_tokens?select=owner,token_hash&token_hash=eq.${enc(idh)}&kind=eq.kakao&limit=1`).then(r => r.json());
     const linkedOwner = Array.isArray(found) && found[0] && found[0].token_hash === idh ? found[0].owner : null;
     if (st.label === 'link') {
-      if (linkedOwner && linkedOwner !== st.owner) { await finish('err:이미 다른 머니머니 계정에 연결된 카카오예요'); return page('연결하지 못했어요', '이 카카오 계정은 이미 다른 머니머니 계정에 연결돼 있어요.', state); }
+      if (linkedOwner && linkedOwner !== st.owner) { await finish('err:이미 다른 머니머니 계정에 연결된 카카오예요'); return page('연결하지 못했어요', '이 카카오 계정은 이미\n다른 머니머니 계정에 연결돼 있어요.', state); }
       if (!linkedOwner) {
         await db(`app_tokens?owner=eq.${enc(st.owner)}&kind=eq.kakao`, { method: 'DELETE' });   // 한 계정에 카카오 하나
         const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: idh, owner: st.owner, kind: 'kakao', label: k.nick || '카카오' }) });
         if (!r.ok) throw new Error('연결을 저장하지 못했어요');
       }
       await finish('done:link');
-      return page('카카오를 연결했어요', '이제 카카오로도 로그인할 수 있어요. 머니머니로 돌아가 주세요.', state);
+      return page('카카오를 연결했어요', '이제 카카오로도 로그인할 수 있어요.\n머니머니로 돌아가 주세요.', state);
     }
     let owner = linkedOwner, isNew = false;
     if (!owner) {
@@ -122,7 +123,7 @@ else a.innerHTML='<a href="/">머니머니 열기</a>';})();</script></body></ht
   } catch (e) {
     console.error('kakao', e.message);
     await finish('err:' + e.message).catch(() => {});
-    return page('로그인하지 못했어요', e.message + ' 다시 시도해 주세요.', state);
+    return page('로그인하지 못했어요', e.message + '\n다시 시도해 주세요.', state);
   }
 }
 
