@@ -32,7 +32,7 @@ async function issueToken(owner, kind = 'login', label = null) {
 const RESET_MIN = 60;
 async function sendResetMail(to, link) {
   await sendMail({
-    to, subject: '[가계부] 비밀번호 다시 정하기',
+    to, subject: '[머니머니] 비밀번호 다시 정하기',
     text: `아래 링크를 눌러 새 비밀번호를 정해 주세요. 링크는 ${RESET_MIN}분 동안 한 번만 쓸 수 있어요.\n\n${link}\n\n직접 요청하지 않았다면 이 메일은 무시해 주세요. 비밀번호는 바뀌지 않아요.`,
     html: `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#191f28">
       <h2 style="font-size:20px;margin:0 0 12px">비밀번호 다시 정하기</h2>

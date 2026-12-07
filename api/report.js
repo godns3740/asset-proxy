@@ -36,7 +36,7 @@ async function sendMail(report, pdf) {
   const res = report.remain >= 0 ? `${Math.round(report.remain / 10000)}만원 남김` : `${Math.round(-report.remain / 10000)}만원 초과`;
   await send({
     to,
-    subject: `[가계부] ${report.title} · ${res}`,
+    subject: `[머니머니] ${report.title} · ${res}`,
     html: mailHtml(report),
     attachments: [{ filename: `가계부-${report.key}-결산.pdf`, content: pdf, contentType: 'application/pdf' }],
   });

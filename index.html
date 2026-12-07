@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="가계부">
+<meta name="apple-mobile-web-app-title" content="머니머니">
 <meta name="theme-color" content="#101014">
-<title>가계부</title>
+<title>머니머니</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -739,14 +739,14 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 <body>
 <div id="splash" aria-label="불러오는 중">
   <img src="/icons/icon-192.png" alt="" width="84" height="84">
-  <div class="sp-name">가계부</div>
+  <div class="sp-name">머니머니</div>
   <div class="typing sp-dots"><i></i><i></i><i></i></div>
   <div class="sp-msg" id="sp-msg">이번 달 쓴 돈을 계산하고 있어요</div>
 </div>
 
 <div id="lock" class="lock hidden">
   <img src="/icons/icon-192.png" alt="" width="64" height="64" style="border-radius:16px;margin-bottom:10px">
-  <h1>가계부</h1>
+  <h1>머니머니</h1>
   <p id="lock-sub">문자만 오면 저절로 쌓이는 가계부</p>
   <div class="seg" id="lock-mode"><button data-m="login" class="on">로그인</button><button data-m="signup">처음이에요</button></div>
   <form id="auth-form">
@@ -2229,7 +2229,7 @@ const ST_HOW = { bank: '은행 앱 → 설정(또는 알림 설정) → "입출�
 // 자산 종류: [이름, DB type, 이름 예시]
 const AS_KINDS = [['입출금', '현금', '예: 카카오뱅크 입출금'], ['적금·예금', '적금', '예: 신한 청년도약계좌'], ['청약', '적금', '예: 주택청약'], ['주식', '국내주식', '예: 삼성전자'], ['연금', '퇴직연금', '예: IRP'], ['전세·보증금', '전세', '예: 전세 보증금 (내 돈)'], ['모임통장', '기타', '예: 커플 통장'], ['기타', '기타', '']];
 // 기기: iOS(아이폰·아이패드) / android / pc. 시험용으로 localStorage gw_platform 으로 바꿀 수 있음
-// 안드로이드 '가계부' 앱 안에서 열렸는지 (앱이 window.GagyebuApp 을 넣어 줌)
+// 안드로이드 '머니머니' 앱 안에서 열렸는지 (앱이 window.GagyebuApp 을 넣어 줌)
 const IN_APP = !!(window.GagyebuApp && window.GagyebuApp.isApp);
 const appStatus = () => { try { return JSON.parse(window.GagyebuApp.status()); } catch (e) { return {}; } };
 const PLATFORM = (() => {
@@ -2294,7 +2294,7 @@ function renderSetup() {
   if (i === 'intro') {
     const auto = PLATFORM === 'ios'
       ? ['⚡', '결제하면 알아서 기록돼요', '은행·카드 문자가 오면 아이폰 단축어가 바로 가계부에 넣어 줘요. 직접 적을 필요가 없어요.']
-      : PLATFORM === 'android' ? ['⚡', '결제하면 알아서 기록돼요', "은행·카드 앱 알림이 오면 '가계부 연결' 앱이 바로 가계부에 넣어 줘요. 문자 알림을 신청할 필요도 없어요."]
+      : PLATFORM === 'android' ? ['⚡', '결제하면 알아서 기록돼요', "은행·카드 앱 알림이 오면 머니머니 앱이 바로 가계부에 넣어 줘요. 문자 알림을 신청할 필요도 없어요."]
       : ['📷', '캡처 한 장이면 정리 끝', '은행·카드 앱 화면을 캡처해서 올리면 AI가 읽어서 넣어 줘요. 채팅으로 말해도 돼요.'];
     b.innerHTML = `<div class="onb-hero">
         <img src="/icons/icon-192.png" alt="" width="72" height="72">
@@ -2331,16 +2331,16 @@ function renderSetup() {
     ${ap.listener ? `<div class="allow-ok">✓ 알림 읽기를 허용했어요</div>` : `
     <div class="allow-how">
       <b>이렇게 해 주세요</b>
-      <ol><li>아래 <b>허용하러 가기</b>를 눌러요</li><li>목록에서 <b>가계부</b>를 찾아 스위치를 켜요</li><li>확인 창이 뜨면 <b>허용</b>을 눌러요</li><li>뒤로 가기를 누르면 여기로 돌아와요</li></ol>
+      <ol><li>아래 <b>허용하러 가기</b>를 눌러요</li><li>목록에서 <b>머니머니</b>를 찾아 스위치를 켜요</li><li>확인 창이 뜨면 <b>허용</b>을 눌러요</li><li>뒤로 가기를 누르면 여기로 돌아와요</li></ol>
       <span>돈이 오간 알림(금액과 결제·입금 같은 단어가 있는 알림)만 읽어요. 카톡 대화나 문자 내용은 읽지 않아요.</span>
     </div>
     <button class="btn primary allow-btn" id="st-app-allow">허용하러 가기</button>${laterLink}`}`;
   }
-  if (i === 'android' && !IN_APP) b.innerHTML = `<div class="st-title">${onb ? '가계부 앱을<br>설치해 주세요' : '자동 기록 켜기'}</div>
-    <div class="st-desc">안드로이드에서는 <b>가계부 앱</b>을 설치하면 은행·카드 앱 알림이 오면 알아서 기록돼요. 은행 문자 알림은 신청하지 않아도 돼요.</div>
+  if (i === 'android' && !IN_APP) b.innerHTML = `<div class="st-title">${onb ? '머니머니 앱을<br>설치해 주세요' : '자동 기록 켜기'}</div>
+    <div class="st-desc">안드로이드에서는 <b>머니머니 앱</b>을 설치하면 은행·카드 앱 알림이 오면 알아서 기록돼요. 은행 문자 알림은 신청하지 않아도 돼요.</div>
     <div class="and-steps">
-      <div class="and-step"><span class="and-n">1</span><div><b>가계부 앱 받기</b><span>설치 파일을 받아 열어 주세요. '출처를 알 수 없는 앱'을 허용할지 물으면 허용해 주세요. 플레이스토어에 올리기 전 시험판이에요.</span>
-        <a class="btn ghost small and-btn" href="${APK_URL}" download>📥 가계부 앱 받기</a></div></div>
+      <div class="and-step"><span class="and-n">1</span><div><b>머니머니 앱 받기</b><span>설치 파일을 받아 열어 주세요. '출처를 알 수 없는 앱'을 허용할지 물으면 허용해 주세요. 플레이스토어에 올리기 전 시험판이에요.</span>
+        <a class="btn ghost small and-btn" href="${APK_URL}" download>📥 머니머니 앱 받기</a></div></div>
       <div class="and-step"><span class="and-n">2</span><div><b>앱에서 이어서 하기</b><span>설치가 끝나면 눌러 주세요. 앱이 열리고 로그인도 그대로 이어져요. 나머지는 앱 안에서 버튼 하나로 끝나요.</span>
         <a class="btn primary small and-btn" id="st-app-open" href="#">📱 앱에서 이어서 하기</a></div></div>
     </div>${laterLink}`;
@@ -2404,18 +2404,18 @@ function renderSetup() {
           <li>파란 글씨 <b>URL</b>을 누르고, 1번에서 복사한 주소를 길게 눌러 <b>붙여넣기</b></li>
           <li>오른쪽 <b>›</b>를 눌러 펼치고 <b>방법</b>을 <b>POST</b>로</li>
           <li><b>요청 본문</b>을 <b>JSON</b>으로 → <b>＋ 새로운 필드</b> → <b>텍스트</b><br>키에 ${chip('text')}, 값은 <b>단축어 입력</b>을 골라요</li>
-          <li>맨 위 이름을 ${chip('가계부로 보내기')}로 바꾸고 <b>완료</b></li>
+          <li>맨 위 이름을 ${chip('머니머니로 보내기')}로 바꾸고 <b>완료</b></li>
         </ol>`}</div></div>
       <div class="ios-step"><span class="and-n">3</span><div><b>자동화 만들기</b>
         <ol class="ios-ol">
           <li>단축어 앱 아래 <b>자동화</b> → 오른쪽 위 <b>＋</b></li>
           <li><b>메시지</b>를 고르고 <b>메시지 포함</b>에 ${chip('Web발신')}</li>
           <li><b>즉시 실행</b>을 고르고 <b>다음</b></li>
-          <li><b>가계부로 보내기</b>를 골라요</li>
+          <li><b>머니머니로 보내기</b>를 골라요</li>
         </ol>
         <span>은행·카드 문자에는 모두 'Web발신'이 들어 있어요. 광고 문자는 가계부가 알아서 걸러요.</span></div></div>
       <div class="ios-step"><span class="and-n">4</span><div><b>연결 확인</b>
-        <span>단축어 앱에서 <b>가계부로 보내기</b>를 한 번 눌러 실행해 보세요. '기록 못 함'이 떠도 괜찮아요. 연결되면 여기에 바로 표시돼요.</span>
+        <span>단축어 앱에서 <b>머니머니로 보내기</b>를 한 번 눌러 실행해 보세요. '기록 못 함'이 떠도 괜찮아요. 연결되면 여기에 바로 표시돼요.</span>
         <div class="ios-wait"><span class="typing"><i></i><i></i><i></i></span> 연결을 기다리고 있어요</div></div></div>
     </div>${laterLink}`}`;
   }
