@@ -1881,7 +1881,21 @@ $('#fs-save').addEventListener('click', async () => {
 });
 
 // ─── 렌더: 더보기 ────────────────────────────────────────────
+// 더보기는 지난번 정보로 바로 그리고, 새로 받아 온 뒤 바뀐 것만 고칩니다 (늦게 채워지면서 화면이 밀리지 않게)
+const MORE_CACHE = 'mm_more_v1';
+function moreCache(v) {
+  try {
+    if (v === undefined) { const c = JSON.parse(localStorage.getItem(MORE_CACHE) || 'null'); return c && c.tag === cacheTag() ? c : null; }
+    localStorage.setItem(MORE_CACHE, JSON.stringify({ ...(moreCache() || {}), ...v, tag: cacheTag() }));
+  } catch (e) { return null; }
+}
 function renderMore() {
+  renderPair();
+  const c = moreCache();
+  if (c && c.account && !S.account) { S.account = c.account; paintAccount(c.account); }
+  else if (S.account) paintAccount(S.account);
+  if (c && c.support && !S.support) { S.support = c.support; paintSupport(c.support); }
+  else if (S.support) paintSupport(S.support);
   renderAccount();
   loadSupport();
 }
@@ -1891,12 +1905,16 @@ async function loadSupport() {
   let d;
   try { d = await api('account?action=support'); } catch (e) { return; }
   S.support = d;
+  moreCache({ support: { ...d, unread: 0 } });
+  paintSupport(d);
+  if ($('#sh-help').classList.contains('open')) renderHelp();
+  if ($('#sh-missed').classList.contains('open')) renderMissed();
+}
+function paintSupport(d) {
   $('#hp-new').classList.toggle('hidden', !d.unread);
   const n = (d.missed || []).filter(m => !m.shared).length;
   $('#hp-missed').classList.toggle('hidden', !(d.missed || []).length);
   $('#hp-missed-t').innerHTML = `기록 못 한 알림${n ? ` <b class="hp-new" style="background:var(--surface3);color:var(--text)">${n}</b>` : ''}`;
-  if ($('#sh-help').classList.contains('open')) renderHelp();
-  if ($('#sh-missed').classList.contains('open')) renderMissed();
 }
 const hpWhen = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function renderHelp() {
@@ -3132,7 +3150,11 @@ async function renderAccount() {
   let a = null;
   try { a = await api('account'); } catch (e) { return; }
   S.account = a;
+  moreCache({ account: a });
   renderPair();
+  paintAccount(a);
+}
+function paintAccount(a) {
   $('#ac-email').textContent = a.email ? a.email : a.kakao ? `카카오로 로그인 중 · ${a.kakao}` : '예전 비밀번호로 들어와 있어요';
   $('#ac-link').classList.toggle('hidden', !!a.email);
   $('#ac-kakao').classList.remove('hidden');
