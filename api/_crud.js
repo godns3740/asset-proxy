@@ -1,4 +1,5 @@
 import { requireAuth, actAs, canSee } from './_auth.js';
+import { hiddenFor, dropHidden } from './_hide.js';
 
 // 사람별 데이터 공통 처리
 //  GET    ?owner=이름 (생략하면 내 것, all 이면 같은 그룹 모두)  → 같은 그룹(함께 쓰기) 사람 것만 볼 수 있음
@@ -44,6 +45,12 @@ export function crudHandler(table, { order = 'id.asc', extraFilters } = {}) {
         if (q.owner && q.owner !== 'all' && !canSee(req, q.owner)) return res.status(403).json({ error: 'forbidden', message: '볼 수 없는 사용자예요' });
         const who = q.owner === 'all' ? `&owner=in.(${req.members.map(m => `"${String(m).replace(/"/g, '')}"`).map(enc).join(',')})` : `&owner=eq.${enc(q.owner || me)}`;
         const r = await fetch(`${base}?order=${order}${who}${extraFilters ? extraFilters(q) : ''}`, { headers: headers() });
+        // 내역: 다른 사람이 숨긴 건 빼고 보내요
+        if (table === 'transactions' && r.ok && (q.owner || me) !== me) {
+          const rows = await r.json().catch(() => []);
+          const ids = await hiddenFor(Array.isArray(rows) ? rows.map(t => t.owner) : [], me);
+          return res.status(200).json(dropHidden(rows, ids, me));
+        }
         return relay(r, res, 200);
       }
       if (req.method === 'POST') {
