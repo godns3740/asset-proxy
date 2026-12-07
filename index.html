@@ -863,6 +863,11 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .tg-hero .tg-big{font-size:32px;font-weight:700;letter-spacing:-.03em;margin:4px 0 2px}
 .tg-diff{font-size:13px;font-weight:600}
 .tg-diff.up{color:var(--red)} .tg-diff.dn{color:#4ade80}
+.tg-sum{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}
+.tg-sum th{font-size:12px;font-weight:600;text-align:right;padding:0 0 6px;color:var(--sub)}
+.tg-sum td{text-align:right;padding:7px 0;border-top:1px solid var(--border);color:var(--sub)}
+.tg-sum td:first-child{text-align:left}
+.tg-sum td:last-child{color:var(--text)}
 .tg-split{display:flex;height:12px;border-radius:999px;overflow:hidden;background:var(--surface2);margin:18px 0 8px;gap:2px}
 .tg-split i{display:block;height:100%}
 .tg-split-l{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--sub)}
@@ -2952,10 +2957,9 @@ function renderTogether() {
     v.forEach(t => { days[t.date] = (days[t.date] || 0) + t.amount; const k = memoName(t); if (k) { places[k] = places[k] || { n: 0, sum: 0 }; places[k].n++; places[k].sum += t.amount; } });
     const bigDay = Object.entries(days).sort((a, b) => b[1] - a[1])[0];
     const cats = Object.entries(s.byCat).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
-    const dates = v.filter(t => /^데이트/.test(t.category));
     return { owner: p.owner, name: p.display_name || p.owner, me: p.owner === S.me, color: i === 0 ? '#6ea8ff' : '#f472b6',
       s, prevVar: prev.variable, at, shared: at.all.filter(isShared), v, places, bigDay, topCat: (cats[0] || [])[0], ns: noSpendDays(s.start, s.end).size,
-      dates, period: `${s.start.slice(5).replace('-', '/')}~${s.end.slice(5).replace('-', '/')}` };
+      period: `${s.start.slice(5).replace('-', '/')}~${s.end.slice(5).replace('-', '/')}` };
   }));
   $('#v-together h1').textContent = `${monthName(S.tgMonth)} 함께 보기`;
   $('#tg-period').textContent = '각자 월급날 기준 · ' + ppl.map(x => `${x.name} ${x.period}`).join(' / ');
@@ -2971,19 +2975,19 @@ function renderTogether() {
     who = Math.abs(A.s.variable - B.s.variable) < total * 0.06 ? '🤝 거의 똑같이 썼어요' : small.s.variable ? `${esc(big.name)}님이 ${r >= 2 ? `${Math.round(r * 10) / 10}배` : `${Math.round((r - 1) * 100)}%`} 더 썼어요` : `${esc(small.name)}님은 아직 안 썼어요`;
   }
   const hero = `<div class="card tg-hero">
-    <div class="tg-k">둘이 쓴 돈</div>
+    <div class="tg-k">함께 쓴 돈</div>
     <div class="tg-big num">${W(total)}</div>
     ${prevTotal ? `<div class="tg-diff ${diff > 0 ? 'up' : 'dn'}">지난달보다 ${short(Math.abs(diff))} ${diff > 0 ? '더 썼어요' : '덜 썼어요 👏'}</div>` : ''}
-    ${total ? `<div class="tg-split">${ppl.map(x => `<i style="width:${x.s.variable / total * 100}%;background:${x.color}"></i>`).join('')}</div>
-    <div class="tg-split-l">${ppl.map(x => `<span><b style="color:${x.color}">${esc(x.name)}</b> ${short(x.s.variable)} · ${Math.round(x.s.variable / total * 100)}%</span>`).join('')}</div>
-    <div class="tg-line">${who}</div>` : '<div class="tg-line">아직 쓴 돈이 없어요</div>'}
+    <table class="tg-sum"><tr><th></th>${ppl.map(x => `<th style="color:${x.color}">${esc(x.name)}</th>`).join('')}<th>합계</th></tr>
+      ${[['수입', x => x.s.income], ['고정지출', x => x.s.fixed], ['쓴 돈', x => x.s.variable]].map(([k, f]) => `<tr><td>${k}</td>${ppl.map(x => `<td class="num">${short(f(x)) || '0'}</td>`).join('')}<td class="num"><b>${short(sum(f)) || '0'}</b></td></tr>`).join('')}
+    </table>
+    ${who ? `<div class="tg-line">${who}</div>` : ''}
   </div>`;
 
   // ② 이번 달 칭호
   const titles = `<div class="tg-grid">${ppl.map(x => { const [ic, t] = tgTitle(x); return `<div class="tg-card tg-title">
     <div class="tg-ic">${ic}</div><div class="nm">${esc(x.name)}</div><div class="tg-t">${esc(t)}</div>
     <div class="ln"><span>${x.s.salary > 0 ? (x.s.remain >= 0 ? '남은 돈' : '초과') : '쓴 돈'}</span><span class="num">${x.s.salary > 0 ? short(x.s.remain) : short(x.s.variable)}</span></div>
-    <div class="ln"><span>무지출데이</span><span class="num">🌱 ${x.ns}일</span></div>
     <div class="ln"><span>최고 지출일</span><span class="num">${x.bigDay ? `${mdOf(x.bigDay[0])} ${short(x.bigDay[1])}` : '-'}</span></div></div>`; }).join('')}</div>`;
 
   // ③ 무지출 대결
@@ -2992,23 +2996,6 @@ function renderTogether() {
   const nsCard = nsMax ? `<div class="card"><h2>🌱 무지출 대결</h2>
     ${ppl.map(x => `<div class="tg-bar-row"><span class="nm">${esc(x.name)}${nsWin.length === 1 && x.ns === nsMax ? ' 👑' : ''}</span><span class="tg-bar"><i style="width:${x.ns / nsMax * 100}%;background:${x.color}"></i></span><span class="num">${x.ns}일</span></div>`).join('')}
     <div class="tg-line">${nsWin.length > 1 ? '무승부! 둘 다 잘 참았어요' : `${esc(nsWin[0].name)}님 승리 🎉`}</div></div>` : '';
-
-  // ④ 데이트
-  const dts = ppl.flatMap(x => x.dates);
-  const dDays = {}; dts.forEach(t => { dDays[t.date] = (dDays[t.date] || 0) + t.amount; });
-  const dTotal = dts.reduce((a, t) => a + t.amount, 0), dN = Object.keys(dDays).length;
-  const dBest = Object.entries(dDays).sort((a, b) => b[1] - a[1])[0];
-  const dPlace = Object.entries(dts.reduce((o, t) => { const k = memoName(t); if (k) o[k] = (o[k] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1])[0];
-  const dateCard = dTotal ? `<div class="card tg-date"><h2>💞 우리 데이트</h2>
-    <div class="tg-stats"><div><div class="k">데이트한 날</div><div class="v num">${dN}일</div></div><div><div class="k">쓴 돈</div><div class="v num">${short(dTotal)}</div></div><div><div class="k">하루 평균</div><div class="v num">${short(Math.round(dTotal / dN))}</div></div></div>
-    ${dBest ? `<div class="tg-line">제일 화려했던 날은 <b>${mdOf(dBest[0])}</b> (${short(dBest[1])})${dPlace && dPlace[1] > 1 ? ` · 단골은 <b>${esc(dPlace[0])}</b> ${dPlace[1]}번` : ''}</div>` : ''}
-    <div class="tg-split">${ppl.map(x => { const n = x.dates.reduce((a, t) => a + t.amount, 0); return `<i style="width:${n / dTotal * 100}%;background:${x.color}"></i>`; }).join('')}</div>
-    <div class="tg-split-l">${ppl.map(x => `<span><b style="color:${x.color}">${esc(x.name)}</b> ${short(x.dates.reduce((a, t) => a + t.amount, 0))} 냄</span>`).join('')}</div></div>` : '';
-
-  // ⑤ 둘 다 간 곳
-  const both = A && B ? Object.keys(A.places).filter(k => B.places[k]).map(k => [k, A.places[k], B.places[k]]).sort((a, b) => (b[1].n + b[2].n) - (a[1].n + a[2].n)).slice(0, 5) : [];
-  const bothCard = both.length ? `<div class="card"><h2>👯 둘 다 간 곳</h2>
-    ${both.map(([k, a, b]) => `<div class="tg-both"><span class="grow">${esc(k)}</span><span class="num" style="color:${A.color}">${a.n}번</span><span class="num" style="color:${B.color}">${b.n}번</span></div>`).join('')}</div>` : '';
 
   // ⑥ 어디에 썼나 · 나란히 (양쪽 막대)
   const cats = {};
@@ -3019,11 +3006,6 @@ function renderTogether() {
     ${A && B ? `<div class="tg-fly-h"><span style="color:${A.color}">${esc(A.name)}</span><span style="color:${B.color}">${esc(B.name)}</span></div>` : ''}
     ${catRows.map(([c, v]) => `<div class="tg-fly"><span class="l"><em class="num">${v[0] ? short(v[0]) : ''}</em><i style="width:${v[0] / cMax * 100}%;background:${ppl[0].color}"></i></span><span class="c">${esc(c)}</span><span class="r"><i style="width:${(v[1] || 0) / cMax * 100}%;background:${(ppl[1] || ppl[0]).color}"></i><em class="num">${v[1] ? short(v[1]) : ''}</em></span></div>`).join('') || '<div class="muted">아직 지출이 없어요</div>'}</div>`;
 
-  // ⑦ 주고받은 이모지
-  const rx = A && B ? [[A, B], [B, A]].map(([from, to]) => { const ids = new Set(to.s.txs.map(t => t.id)); const r = (((S.profiles.find(p => p.owner === from.owner) || {}).settings || {}).reacts) || {}; return { from, list: Object.entries(r).filter(([id]) => ids.has(+id)).map(([, e]) => e) }; }) : [];
-  const rxCard = rx.some(r => r.list.length) ? `<div class="card"><h2>💬 주고받은 이모지</h2>
-    ${rx.map(r => { const top = Object.entries(r.list.reduce((o, e) => { o[e] = (o[e] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]); return `<div class="tg-both"><span class="grow"><b style="color:${r.from.color}">${esc(r.from.name)}</b>님이 남긴 이모지</span><span>${top.map(([e, n]) => `${e}${n > 1 ? `<small>×${n}</small>` : ''}`).join(' ') || '<span class="muted">아직 없어요</span>'}</span></div>`; }).join('')}</div>` : '';
-
   // ⑧ 내 돈
   const sharedSeen = new Set(), shared = ppl.flatMap(x => x.shared).filter(a => !sharedSeen.has(a.name) && sharedSeen.add(a.name));
   const money = `<div class="card"><h2>내 돈 <span class="muted" style="font-size:12px;font-weight:400">통장별 잔액 합계</span></h2>
@@ -3031,7 +3013,7 @@ function renderTogether() {
       ${shared.length ? `<div class="sub" style="font-size:12px;margin:10px 0 4px">모임통장</div>${shared.map(a => `<div class="ln" style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${esc(a.name)}</span><span class="num">${W(a.amount)}</span></div>`).join('')}` : ''}
     </div>`;
 
-  $('#tg-body').innerHTML = hero + titles + nsCard + dateCard + bothCard + catCard + rxCard + money;
+  $('#tg-body').innerHTML = hero + titles + nsCard + catCard + money;
 }
 
 // ─── 처음 설정 ───────────────────────────────────────────────
@@ -3914,7 +3896,7 @@ function renderPair() {
   const others = S.profiles.filter(p => p.owner !== S.me);
   $('#pair-body').innerHTML = others.length
     ? others.map(p => `<div class="pf-row pair-row">${avatarOf(p.display_name || p.owner)}<div class="grow"><div class="pf-name" style="font-size:16px">${esc(p.display_name || p.owner)} <span class="badge">짝꿍</span></div><div class="pf-sub">서로의 내역을 볼 수 있어요</div></div><button class="btn small ghost" id="pair-off">연결 끊기</button></div>`).join('')
-      + `<button class="pair-add pair-tg" data-tg-open><span class="pr-ic">💞</span><span class="grow"><b>${monthName(myNowMonth())} 함께 보기</b><span>둘의 수입·지출을 나란히 봐요</span></span><span class="chev">›</span></button>`
+      + `<button class="pair-add pair-tg" data-tg-open><span class="pr-ic">👥</span><span class="grow"><b>${monthName(myNowMonth())} 함께 보기</b><span>둘의 수입·지출을 나란히 봐요</span></span><span class="chev">›</span></button>`
     : `<button class="pair-add" data-pair-open><span class="pr-ic">💑</span><span class="grow"><b>짝꿍 연결하기</b><span>연결하면 서로의 내역을 함께 볼 수 있어요</span></span><span class="chev">›</span></button>`;
 }
 const myNowMonth = () => withPerson(S.me, () => cycleMonth(cycleOf(today())));
