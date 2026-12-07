@@ -127,6 +127,7 @@ input,select{font:inherit;color:var(--text)}
 .link-row{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid var(--border);color:var(--text);text-decoration:none;font-size:15px}
 .link-row:first-of-type{border-top:0}
 .link-row span{color:var(--muted)}
+.link-row span.lr-t{color:inherit}
 
 /* buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:13px 16px;border-radius:13px;font-weight:600;font-size:15px}
@@ -1009,7 +1010,7 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
       <div class="card">
         <h2>계정</h2>
         <button class="link-row hidden" id="ac-link" style="width:100%">이메일로 로그인할 수 있게 만들기 <span>›</span></button>
-        <button class="link-row hidden" id="ac-kakao" style="width:100%"><span id="ac-kakao-t">카카오로 로그인할 수 있게 연결하기</span> <span>›</span></button>
+        <button class="link-row hidden" id="ac-kakao" style="width:100%"><span class="lr-t" id="ac-kakao-t">카카오로 로그인할 수 있게 연결하기</span> <span>›</span></button>
         <button class="link-row" id="ac-sms" style="width:100%">단축어 키 새로 만들기 <span>›</span></button>
         <div id="ac-sms-box" class="hidden"><div class="sub" style="font-size:12px;margin:6px 0 4px">단축어의 'URL 콘텐츠 가져오기' 주소를 아래 주소로 바꿔 주세요 (헤더는 지워도 돼요). 예전 키는 이제 안 돼요.</div><div id="ac-sms-key"></div></div>
         <button class="link-row" id="logout" style="width:100%">로그아웃 <span>›</span></button>
