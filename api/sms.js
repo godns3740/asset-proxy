@@ -19,6 +19,8 @@ const headers = () => ({
 });
 const won = n => n.toLocaleString('ko-KR') + '원';
 const norm = s => String(s || '').toLowerCase().replace(/[\s()（）\[\]·._-]/g, '');
+// 카드인지 이체인지 물어볼 기록 표시 (앱의 PAY_ASK 와 같아야 해요)
+const PAY_ASK = '결제수단 확인';
 // 고정지출 이름과 문자에 찍히는 이름이 다른 경우의 별칭
 const FIXED_ALIASES = [
   [/휴대폰|통신|핸드폰/, /SK텔레콤|SKT|(^|[^A-Z])KT([^A-Z]|$)|LG유플러스|U\+|알뜰/i],
@@ -101,6 +103,8 @@ function guessPayment(p, ruleCategory, fixedHit, hasCheck = false) {
   // 통장 '출금'에 가게 이름만 찍힌 건 체크카드 결제일 수도, 가게·회사로 보낸 이체일 수도 있어요.
   // 이 은행 체크카드를 등록한 사람만 카드로 보고, 아니면 이체로 둬요 (카드 사용액에 이체가 섞이지 않게)
   if (/충전|적금|청약|예금|저축|이체|송금|토뱅|카뱅|보험|대출|월세|관리비/.test(p.merchant)) return '계좌이체';   // 저축·충전·납부는 이체
+  // 여기까지 오면 문자만으로는 카드인지 이체인지 몰라요 → 짐작해서 넣고 '확인'에서 한 번 물어봐요
+  p.payAsk = true;
   return hasCheck ? '체크카드' : '계좌이체';
 }
 export function matchFixed(merchant, list, amount) {
@@ -226,6 +230,12 @@ export default async function handler(req, res) {
     Object.assign(tx, { source, via, card: cardOf(text, tx.payment, source) });
     // 처음 설정에서 등록한 카드로 신용/체크 바로잡기 (체크카드 문자에도 '일시불'이 찍히는 카드사가 있어서)
     Object.assign(tx, applyMyCards(tx, text, source, profile.settings.cards));
+    // 카드인지 이체인지 애매한 출금: 이 가게를 전에 답해 줬으면 그대로, 아니면 '확인'에서 물어봄
+    if (p.payAsk && !fixedHit) {
+      const rule = (profile.settings.payRules || {})[norm(p.merchant)];
+      if (rule === '체크카드' || rule === '계좌이체') { tx.payment = rule; if (rule !== '체크카드') tx.card = null; }
+      else tx.subcategory = PAY_ASK;
+    }
 
     // 내 다른 계좌로 보내서 내는 고정지출 (예: 한화생명·여행 적립): settings.selfFixed 에 적은 항목과 금액이 같으면 고정지출로 기록
     const selfFixed = (profile.settings.selfFixed || []).filter(Boolean);
