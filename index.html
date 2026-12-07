@@ -848,12 +848,19 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 .who-lb{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.35;cursor:pointer;user-select:none;-webkit-user-select:none}
 .who-lb b{font-size:15px;font-weight:600}
 .who-lb i{font-style:normal;font-size:12px;color:var(--muted);word-break:keep-all}
-body.readonly .who-lb b{color:#f472b6}
+body.readonly .who-lb b{color:var(--who)}
 /* 내역 제목이 길면 두 줄까지 (배지도 같이 줄바꿈) */
 .tx .t1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
 .tx .t1 .badge{white-space:nowrap}
 /* 상단 상태바 자리: 내용이 비쳐 흐릿하게(블러) 보이지 않게 막아요 */
 body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t);background:var(--bg);z-index:70;pointer-events:none}
+/* 사람별 색깔 */
+#pf-av{position:relative;border:0;cursor:pointer;font-family:inherit}
+.pf-paint{position:absolute;right:-4px;bottom:-4px;font-style:normal;font-size:12px;width:22px;height:22px;border-radius:50%;background:var(--surface2);border:2px solid var(--surface);display:flex;align-items:center;justify-content:center}
+.pc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.pc-grid button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0;border-radius:16px;background:var(--surface2);border:2px solid transparent;color:var(--sub);font-size:12px;cursor:pointer;font-family:inherit}
+.pc-grid button i{width:34px;height:34px;border-radius:50%}
+.pc-grid button.on{border-color:var(--text);color:var(--text)}
 /* 달력 무지출데이 */
 .cal .d .ns{font-size:15px;line-height:1.1;margin-top:1px}
 .cal .d .ns-t{font-size:9px;color:#4ade80;font-weight:600;letter-spacing:-.03em}
@@ -1155,7 +1162,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
     <section id="v-more" data-view class="hidden">
       <div class="top"><h1>더보기</h1><button class="gear-btn" data-go="settings" aria-label="설정"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><i class="gear-dot hidden" id="gear-dot"></i></button></div>
       <div class="card me-card">
-        <div class="pf-row"><div class="avatar" id="pf-av"></div><div class="grow"><div class="pf-name" id="pf-name"></div><div class="pf-sub" id="ac-email"></div></div><button class="btn small ghost" id="pf-edit">이름 바꾸기</button></div>
+        <div class="pf-row"><button class="avatar" id="pf-av" aria-label="내 색깔 고르기"></button><div class="grow"><div class="pf-name" id="pf-name"></div><div class="pf-sub" id="ac-email"></div></div><button class="btn small ghost" id="pf-edit">이름 바꾸기</button></div>
         <div id="pair-body" class="pair-in"></div>
       </div>
       <div class="card" id="card-card">
@@ -1250,6 +1257,13 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
     <button class="btn ghost" data-close>취소</button>
     <button class="btn primary" id="t-save">저장</button>
   </div>
+</div>
+
+<div class="sheet" id="sh-color" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h3>내 색깔</h3>
+  <div class="sub" style="margin:-4px 0 18px;font-size:13px;word-break:keep-all">내 화면의 강조색과 아바타, 함께 보기에서 내 색으로 쓰여요. 짝꿍에게도 이 색으로 보여요.</div>
+  <div class="pc-grid" id="pc-grid"></div>
 </div>
 
 <div class="sheet" id="sh-react" role="dialog" aria-modal="true">
@@ -1756,12 +1770,39 @@ function renderWho() {
   if (S.profiles.length < 2 || WHO_OFF.includes(S.tab)) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
   const cur = S.view, alt = nextPerson();
-  const av = (o, cls) => `<span class="who-av ${cls} ${o === S.me ? 'me' : 'pt'}">${esc([...(nameOf(o) || '?')][0])}</span>`;
+  const av = (o, cls) => `<span class="who-av ${cls}" style="${avStyle(o)}">${esc([...(nameOf(o) || '?')][0])}</span>`;
   box.innerHTML = `<button class="who-sw" id="who-sw" aria-label="두 번 누르면 ${esc(nameOf(alt))}님 화면">${av(alt, 'back')}${av(cur, 'front')}</button>
     <span class="who-lb">${cur === S.me
       ? `<b>내 화면</b><i>두 번 누르면 ${esc(nameOf(alt))}님 화면</i>`
       : `<b>${esc(nameOf(cur))}님 화면</b><i>내역을 누르면 이모지를 남길 수 있어요</i>`}</span>`;
 }
+// 사람별 색깔
+const PCOLORS = [['#3182f6', '블루'], ['#f472b6', '핑크'], ['#22c55e', '그린'], ['#a78bfa', '퍼플'], ['#fb923c', '오렌지'], ['#2dd4bf', '민트'], ['#f87171', '코랄'], ['#38bdf8', '하늘']];
+function colorOf(owner) {
+  const c = (((S.profiles.find(x => x.owner === owner) || {}).settings) || {}).color;
+  return PCOLORS.some(([k]) => k === c) ? c : (owner === S.me ? PCOLORS[0][0] : PCOLORS[1][0]);
+}
+// 보고 있는 사람의 색으로 앱 강조색을 바꿔요
+function applyAccent() {
+  const c = colorOf(S.view || S.me), r = document.documentElement.style;
+  r.setProperty('--accent', c);
+  r.setProperty('--accent-dim', `color-mix(in srgb, ${c} 16%, transparent)`);
+  r.setProperty('--who', c);
+}
+function openColor() {
+  const cur = colorOf(S.me);
+  $('#pc-grid').innerHTML = PCOLORS.map(([c, n]) => `<button data-pc="${c}" class="${c === cur ? 'on' : ''}" aria-label="${n}"><i style="background:${c}"></i><span>${n}</span></button>`).join('');
+  openSheet('#sh-color');
+}
+document.addEventListener('click', async e => {
+  if (e.target.closest('#pf-av')) return openColor();
+  const b = e.target.closest('[data-pc]'); if (!b) return;
+  haptic();
+  const me = myProf(), settings = { ...(me.settings || {}), color: b.dataset.pc };
+  closeSheets();
+  try { await api('profiles', { method: 'PATCH', body: { settings } }); me.settings = settings; render(); toast('내 색깔을 바꿨어요'); }
+  catch (err) { toast(err.message); }
+});
 // 살짝 진동: 안드로이드는 vibrate, 아이폰(iOS 18+)은 숨긴 스위치를 눌러 시스템 햅틱을 내요
 let _hapLabel = null;
 function haptic() {
@@ -2957,7 +2998,7 @@ function renderTogether() {
     v.forEach(t => { days[t.date] = (days[t.date] || 0) + t.amount; const k = memoName(t); if (k) { places[k] = places[k] || { n: 0, sum: 0 }; places[k].n++; places[k].sum += t.amount; } });
     const bigDay = Object.entries(days).sort((a, b) => b[1] - a[1])[0];
     const cats = Object.entries(s.byCat).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
-    return { owner: p.owner, name: p.display_name || p.owner, me: p.owner === S.me, color: i === 0 ? '#6ea8ff' : '#f472b6',
+    return { owner: p.owner, name: p.display_name || p.owner, me: p.owner === S.me, color: colorOf(p.owner),
       s, prevVar: prev.variable, at, shared: at.all.filter(isShared), v, places, bigDay, topCat: (cats[0] || [])[0], ns: noSpendDays(s.start, s.end).size,
       period: `${s.start.slice(5).replace('-', '/')}~${s.end.slice(5).replace('-', '/')}` };
   }));
@@ -3419,6 +3460,7 @@ async function saveSetup() {
 
 // ─── 화면 전환 ───────────────────────────────────────────────
 function render() {
+  applyAccent();
   commitView();
   if (!S.cycle) S.cycle = cycleOf(today());   // 불러오는 중에 탭을 눌러도 '이번 달' 기준으로
   _fxCache.clear();
@@ -3887,15 +3929,17 @@ $('#logout').addEventListener('click', async () => {
   setToken(''); showLock(false);
 });
 // 계정·짝꿍 (더보기)
-const avatarOf = name => `<div class="avatar">${esc([...(name || '?')][0])}</div>`;
+const avStyle = owner => { const c = colorOf(owner); return `background:color-mix(in srgb, ${c} 20%, var(--bg));color:${c}`; };
+const avatarOf = (name, owner) => `<div class="avatar" style="${owner ? avStyle(owner) : ''}">${esc([...(name || '?')][0])}</div>`;
 function renderPair() {
   const mine = S.profiles.find(p => p.owner === S.me) || {};
   const myName = mine.display_name || S.me;
   $('#pf-name').textContent = myName;
-  $('#pf-av').textContent = [...myName][0] || '?';
+  $('#pf-av').innerHTML = `${esc([...myName][0] || '?')}<i class="pf-paint">🎨</i>`;
+  $('#pf-av').setAttribute('style', avStyle(S.me));
   const others = S.profiles.filter(p => p.owner !== S.me);
   $('#pair-body').innerHTML = others.length
-    ? others.map(p => `<div class="pf-row pair-row">${avatarOf(p.display_name || p.owner)}<div class="grow"><div class="pf-name" style="font-size:16px">${esc(p.display_name || p.owner)} <span class="badge">짝꿍</span></div><div class="pf-sub">서로의 내역을 볼 수 있어요</div></div><button class="btn small ghost" id="pair-off">연결 끊기</button></div>`).join('')
+    ? others.map(p => `<div class="pf-row pair-row">${avatarOf(p.display_name || p.owner, p.owner)}<div class="grow"><div class="pf-name" style="font-size:16px">${esc(p.display_name || p.owner)} <span class="badge">짝꿍</span></div><div class="pf-sub">서로의 내역을 볼 수 있어요</div></div><button class="btn small ghost" id="pair-off">연결 끊기</button></div>`).join('')
       + `<button class="pair-add pair-tg" data-tg-open><span class="pr-ic">👥</span><span class="grow"><b>${monthName(myNowMonth())} 함께 보기</b><span>둘의 수입·지출을 나란히 봐요</span></span><span class="chev">›</span></button>`
     : `<button class="pair-add" data-pair-open><span class="pr-ic">💑</span><span class="grow"><b>짝꿍 연결하기</b><span>연결하면 서로의 내역을 함께 볼 수 있어요</span></span><span class="chev">›</span></button>`;
 }
