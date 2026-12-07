@@ -80,6 +80,7 @@ async function syncBalances(base, p, owner, profile) {
 function guessPayment(p, ruleCategory, fixedHit) {
   if (p.type !== '지출' || p.payment !== '계좌이체' || p.kind !== '출금') return p.payment;
   if (fixedHit) return '계좌이체';                                   // 자동이체로 나가는 고정지출
+  if (brandOf(p.merchant)) return '계좌이체';                         // 카카오페이 등 페이로 옮긴 돈 (충전)
   const personLike = /^간편이체/.test(p.merchant) || /^[가-힣]{2,4}$/.test(p.merchant);
   if (personLike && ruleCategory === '기타') return '계좌이체';        // 사람에게 보낸 돈
   return '체크카드';                                                 // 가게 이름 → 카드 결제
@@ -104,6 +105,33 @@ const MONEY_AMOUNT = /[0-9]{1,3}(,[0-9]{3})+\s*원|[0-9]{3,}\s*원|(입금|출�
 const MONEY_WORD = /입금|출금|승인|결제|이체|취소|잔액|사용|일시불|할부|송금|충전|환불|지급|보냈|받았|도착/;
 // 문자 규칙이 가게·사람 이름을 못 찾은 경우 (AI가 더 잘 읽음)
 const WEAK_MERCHANT = /^(알 수 없음|은행 (입금|출금|결제)|[\d,]+원.*)$/;
+
+// 페이 충전: 카카오페이 등에 잔액이 모자라 은행에서 자동으로 채운 돈은 내 돈을 옮긴 것이라, 페이 결제가 따로 기록되면 충전은 빼야 함
+//  은행 문자 "출금 20,000원 카카오페이" + 카카오페이 결제 알림 → 결제만 남김 (순서는 어느 쪽이 먼저 와도 됨, 10분 안)
+const PAY_BRANDS = [['카카오페이', /카카오\s*페이|카카오\s*머니/], ['네이버페이', /네이버\s*페이/], ['토스', /토스\s*페이|토스\s*머니/], ['페이코', /페이코|PAYCO/i]];
+const CHARGE_MIN = 10;
+const brandOf = s => (PAY_BRANDS.find(([, re]) => re.test(s || '')) || [])[0] || null;
+const memoTime = m => { const x = / · (\d{2}):(\d{2})/.exec(m || ''); return x ? `${x[1]}:${x[2]}` : null; };
+const minutesOf = (date, time) => (date && time ? Date.parse(`${date}T${time}:00Z`) / 60000 : null);
+/** 은행에서 페이로 빠져나간 돈(충전)인지: 계좌이체 출금이고 받는 곳이 페이 */
+export const isPayCharge = t => t.type === '지출' && t.payment === '계좌이체' && !t.is_fixed && !!brandOf(String(t.memo || '').split(' · ')[0]);
+/** 같은 페이로 한 결제인지 (충전 기록은 제외) */
+export const isPayPayment = (t, brand) => t.type === '지출' && !isPayCharge(t) && (t.payment === brand || brandOf(t.memo) === brand);
+/** 새 기록(tx)과 10분 안에 짝이 되는 충전/결제 기록 찾기 */
+export function findChargePair(tx, recent) {
+  const at = minutesOf(tx.date, memoTime(tx.memo));
+  if (at == null || tx.type !== '지출') return null;
+  const near = t => { const m = minutesOf(t.date, memoTime(t.memo)); return m != null && Math.abs(m - at) <= CHARGE_MIN; };
+  if (isPayCharge(tx)) {
+    const brand = brandOf(tx.memo.split(' · ')[0]);
+    const pay = recent.find(t => t.id !== tx.id && near(t) && isPayPayment(t, brand));
+    return pay ? { role: 'charge', brand, other: pay } : null;
+  }
+  const brand = tx.payment === '카카오페이' || tx.payment === '토스' ? tx.payment : brandOf(tx.memo);
+  if (!brand) return null;
+  const charge = recent.find(t => t.id !== tx.id && near(t) && isPayCharge(t) && brandOf(t.memo.split(' · ')[0]) === brand);
+  return charge ? { role: 'payment', brand, other: charge } : null;
+}
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -267,6 +295,21 @@ export default async function handler(req, res) {
     }
     const settleNote = tx.settleNote; delete tx.settleNote;
 
+    // 페이 자동충전: 충전(은행 출금)과 페이 결제가 둘 다 오면 결제만 남김
+    let chargeNote = '';
+    if (tx.type === '지출' && !tx.subcategory) {
+      const from = new Date(Date.parse(p.date) - 86400e3).toISOString().slice(0, 10), to = new Date(Date.parse(p.date) + 86400e3).toISOString().slice(0, 10);
+      const rr = await fetch(`${base}/transactions?select=id,date,type,amount,memo,payment,is_fixed${mine}&type=eq.${q('지출')}&date=gte.${from}&date=lte.${to}`, { headers: headers() });
+      const pair = findChargePair(tx, await rr.json().catch(() => []) || []);
+      if (pair && pair.role === 'charge') {
+        return res.status(200).json({ ok: true, ignored: true, message: `${pair.brand} 충전 ${won(p.amount)} · ${pair.brand} 결제로 이미 기록돼서 건너뜀${syncMsg}` });
+      }
+      if (pair && pair.role === 'payment') {
+        await fetch(`${base}/transactions?id=eq.${pair.other.id}`, { method: 'DELETE', headers: headers() });
+        chargeNote = ` · ${pair.brand} 충전 ${won(Number(pair.other.amount))} 기록은 지움`;
+      }
+    }
+
     // 같은 문자를 두 번 보내도 한 번만 저장합니다.
     const dr = await fetch(`${base}/transactions?select=id${mine}&date=eq.${p.date}&type=eq.${q(p.type)}&amount=eq.${p.amount}&memo=eq.${q(tx.memo)}&limit=1`, { headers: headers() });
     const dup = await dr.json();
@@ -279,7 +322,7 @@ export default async function handler(req, res) {
     if (!ir.ok) return res.status(502).json({ ok: false, message: `저장 실패: ${saved?.message || ir.status}`, detail: saved });
     const sign = p.type === '수입' ? '+' : '-';
     if (settleNote) return res.status(201).json({ ok: true, id: saved?.[0]?.id, transaction: tx, message: `정산 +${won(p.amount)} (${p.merchant}) · ${settleNote}${syncMsg}` });
-    return res.status(201).json({ ok: true, id: saved?.[0]?.id, transaction: tx, message: `${tx.is_fixed ? '고정 ' : ''}${selfHit ? selfHit.name : category} ${sign}${won(p.amount)} (${p.merchant})${syncMsg}` });
+    return res.status(201).json({ ok: true, id: saved?.[0]?.id, transaction: tx, message: `${tx.is_fixed ? '고정 ' : ''}${selfHit ? selfHit.name : category} ${sign}${won(p.amount)} (${p.merchant})${chargeNote}${syncMsg}` });
   } catch (e) {
     return res.status(500).json({ ok: false, message: `서버 오류: ${e.message}` });
   }
