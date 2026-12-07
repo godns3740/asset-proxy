@@ -143,6 +143,7 @@ input,select{font:inherit;color:var(--text)}
 .cd-ic{width:38px;height:38px;border-radius:11px;background:var(--surface3);color:var(--sub);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
 .cd-ic.credit{background:var(--accent-dim);color:var(--accent)}
 .cd-t{display:block;font-size:15px;font-weight:600;word-break:keep-all}
+.cd-sub{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 .cd-t .badge,.pf-name .badge{white-space:nowrap}
 .cd-note b,.cd-note .nw{white-space:nowrap}
 .cd-amt{font-size:15px;font-weight:700;white-space:nowrap;padding-top:2px}
@@ -1187,6 +1188,7 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
   <h3 id="cd-title">카드 설정</h3>
   <div class="sub" style="font-size:12px;margin:-8px 0 14px" id="cd-key"></div>
   <div class="field"><label>카드 이름</label><input class="input" id="cd-name" maxlength="20" placeholder="예: 생활비 카드, 현대 M"></div>
+  <div class="field" style="display:flex;gap:8px"><div style="flex:1.4"><label>카드사·은행</label><select class="input" id="cd-issuer"></select></div><div style="flex:1"><label>끝 4자리</label><input class="input num" id="cd-last4" inputmode="numeric" maxlength="4" placeholder="1234"></div></div>
   <div class="field"><label>종류</label><div class="seg" id="cd-kind" style="display:flex"><button data-kind="credit" style="flex:1">신용카드</button><button data-kind="check" style="flex:1">체크카드</button></div></div>
   <div class="field"><label>실적 목표 (한 달)</label><input class="input num" id="cd-goal" inputmode="numeric" placeholder="예: 300,000"><div class="sub" id="cd-goal-hint" style="font-size:12px;margin-top:6px"></div></div>
   <div class="field hidden" id="cd-same-f"><label>알림에서 찾은 카드와 합치기</label><select class="input" id="cd-same"></select><div class="sub" style="font-size:12px;margin-top:6px">같은 카드면 합쳐서 한 줄로 보여요</div></div>
@@ -1958,7 +1960,14 @@ function cardKeyOf(t, owner) {
   const same = (cardsOf(owner)[raw] || {}).same;
   return same || raw;
 }
-const cardTitle = (key, owner = S.me) => (cardsOf(owner)[key] || {}).name || (GENERIC_CARD[key] ? `${key} (이름 없음)` : key);
+// 카드사·끝 4자리: 알림에서 찾은 이름(예: '삼성카드 (1234)', '카카오뱅크 체크 (1385)')에서 읽고, 직접 고친 값이 있으면 그걸로
+function cardInfo(key, owner = S.me) {
+  const c = cardsOf(owner)[key] || {};
+  const m = /^(.*?)(?: 체크)?(?: \((\d{4})\))?$/.exec(GENERIC_CARD[key] ? '' : key) || [];
+  return { issuer: c.issuer || m[1] || '', last4: c.last4 || m[2] || '' };
+}
+const cardSub = (key, owner = S.me) => { const i = cardInfo(key, owner); return [i.issuer, i.last4 ? `끝 ${i.last4}` : ''].filter(Boolean).join(' · '); };
+const cardTitle = (key, owner = S.me) => (cardsOf(owner)[key] || {}).name || (GENERIC_CARD[key] ? (cardInfo(key, owner).issuer ? `${cardInfo(key, owner).issuer} ${GENERIC_CARD[key] === 'credit' ? '신용' : '체크'}` : `${key} (이름 없음)`) : key);
 function cardKind(key, owner = S.me, txs = null) {
   const c = cardsOf(owner)[key] || {};
   if (c.kind) return c.kind;
@@ -2018,10 +2027,10 @@ function renderCards() {
       <div class="cd-note">${left > 0 ? `실적 <span class="nw">${manW(goal)}</span>까지 <b>${W(left)}</b> 남았어요` : `✓ 실적 ${manW(goal)} 채웠어요`}</div>` : '';
     const billLine = c.bill ? `<div class="cd-note">${mdOf(c.bill.pay)} 결제 예정 <b>약 ${W(c.bill.amount)}</b> <span class="muted nw">(${mdOf(c.bill.from)}~${mdOf(c.bill.to)} 사용분)</span></div>` : '';
     const limitLine = credit && limit ? `<div class="cd-note">한도 <span class="nw">${manW(limit)}</span> 중 <span class="nw">${Math.round(c.spent / limit * 100)}% 썼어요</span></div>` : '';
-    const hint = !goal && !limitLine && !billLine ? `<div class="cd-note muted">${GENERIC_CARD[c.key] && !c.name ? '예전 내역이에요 · 눌러서 카드 이름을 정해 주세요' : credit ? (mine ? '눌러서 결제일·실적 목표·한도를 정해 보세요' : '') : '통장에서 바로 나가는 카드예요'}</div>` : '';
+    const hint = !goal && !limitLine && !billLine ? `<div class="cd-note muted">${GENERIC_CARD[c.key] && !c.name && !c.issuer ? '예전 내역이에요 · 눌러서 카드사를 골라 주세요' : credit ? (mine ? '눌러서 결제일·실적 목표·한도를 정해 보세요' : '') : '통장에서 바로 나가는 카드예요'}</div>` : '';
     return `<button class="cd-row" data-card="${esc(c.key)}">
-      <span class="cd-ic ${credit ? 'credit' : ''}">${GENERIC_CARD[c.key] && !c.name ? '💳' : cardIc(c.name || c.key)}</span>
-      <span class="grow"><span class="cd-t">${esc(c.title)} <span class="badge">${credit ? '신용' : '체크'}</span></span>${billLine}${goalLine}${limitLine}${hint}</span>
+      <span class="cd-ic ${credit ? 'credit' : ''}">${GENERIC_CARD[c.key] && !c.name && !c.issuer ? '💳' : cardIc(cardInfo(c.key, owner).issuer || c.name || c.key)}</span>
+      <span class="grow"><span class="cd-t">${esc(c.title)} <span class="badge">${credit ? '신용' : '체크'}</span></span>${(() => { const sub = cardSub(c.key, owner); return sub && sub !== c.title ? `<span class="cd-sub">${esc(sub)}</span>` : ''; })()}${billLine}${goalLine}${limitLine}${hint}</span>
       <span class="cd-amt num">${W(c.spent)}</span></button>`;
   }).join('') : `<div class="cd-empty">카드로 결제하면 여기에 카드별로 모여요.</div>`;
 }
@@ -2032,11 +2041,16 @@ document.addEventListener('click', e => {
   const key = b.dataset.card, c = cardsOf(owner)[key] || {};
   cardEdit = { key, owner, kind: cardKind(key, owner) };
   $('#cd-title').textContent = mine ? '카드 설정' : `${nameOf(owner)}님 카드`;
-  $('#cd-key').textContent = GENERIC_CARD[key] ? `카드 이름이 없는 예전 ${key} 내역이에요` : `알림에 찍힌 이름: ${key}`;
+  $('#cd-key').textContent = GENERIC_CARD[key] ? `알림에 카드사가 안 찍힌 예전 ${key} 내역이에요. 카드사를 골라 주세요` : `알림에 찍힌 이름: ${key}`;
   $('#cd-name').value = c.name || '';
   $('#cd-goal').value = c.goal ? Number(c.goal).toLocaleString('ko-KR') : '';
   $('#cd-limit').value = c.limit ? Number(c.limit).toLocaleString('ko-KR') : '';
   $('#cd-payday').value = c.payDay || '';
+  const info = cardInfo(key, owner);
+  const issuers = ST_BANKS.filter(x => x.kind !== 'pay').map(x => x.k);
+  if (info.issuer && !issuers.includes(info.issuer)) issuers.unshift(info.issuer);
+  $('#cd-issuer').innerHTML = `<option value="">모름</option>` + issuers.map(k => `<option ${k === info.issuer ? 'selected' : ''}>${esc(k)}</option>`).join('');
+  $('#cd-last4').value = info.last4;
   // 예전 내역 묶음 → 알림으로 찾은 실제 카드와 합치기
   const reals = [...new Set(txOf(owner).map(t => t.card).filter(Boolean))].filter(k => k !== key && !(cardsOf(owner)[k] || {}).same);
   $('#cd-same-f').classList.toggle('hidden', !GENERIC_CARD[key] || !reals.length || !mine);
@@ -2059,11 +2073,14 @@ $('#cd-kind').addEventListener('click', e => { const b = e.target.closest('butto
 ['#cd-goal', '#cd-limit'].forEach(id => $(id).addEventListener('input', e => { const v = digits(e.target.value); e.target.value = v ? v.toLocaleString('ko-KR') : ''; }));
 $('#cd-save').addEventListener('click', async () => {
   const settings = { ...mySettings() }, cards = { ...(settings.cards || {}) };
+  const issuer = $('#cd-issuer').value, last4 = ($('#cd-last4').value.match(/\d{4}/) || [''])[0];
+  const auto = GENERIC_CARD[cardEdit.key] ? { issuer: '', last4: '' } : (() => { const m = /^(.*?)(?: 체크)?(?: \((\d{4})\))?$/.exec(cardEdit.key) || []; return { issuer: m[1] || '', last4: m[2] || '' }; })();
   const name = $('#cd-name').value.trim().slice(0, 20), payDay = Math.min(31, Math.max(0, parseInt($('#cd-payday').value, 10) || 0));
   const same = !$('#cd-same-f').classList.contains('hidden') ? $('#cd-same').value : '';
   cards[cardEdit.key] = { ...(cards[cardEdit.key] || {}), name: name || undefined, kind: cardEdit.kind, goal: digits($('#cd-goal').value) || undefined,
     limit: cardEdit.kind === 'credit' ? (digits($('#cd-limit').value) || undefined) : undefined,
-    payDay: cardEdit.kind === 'credit' && payDay ? payDay : undefined, same: same || undefined };
+    payDay: cardEdit.kind === 'credit' && payDay ? payDay : undefined, same: same || undefined,
+    issuer: issuer && issuer !== auto.issuer ? issuer : undefined, last4: last4 && last4 !== auto.last4 ? last4 : undefined };
   settings.cards = JSON.parse(JSON.stringify(cards));
   try { await api('profiles', { method: 'PATCH', body: { settings } }); S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings; closeSheets(); renderCards(); toast(same ? '합쳤어요' : '저장했어요'); }
   catch (err) { toast(err.message); }
