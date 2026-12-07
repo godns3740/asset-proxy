@@ -1259,7 +1259,8 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
     <div class="cs hidden" id="cd-same-f" data-cs="same"><button class="cs-h"><span class="cs-k">다른 카드와 합치기</span><span class="cs-v">같은 카드면 한 줄로</span><i>›</i></button>
       <div class="cs-ed"><select class="input" id="cd-same"></select><button class="btn primary small cs-ok">합치기</button></div></div>
   </div>
-  <button class="link-row hidden" id="cd-flip" style="width:100%;margin-top:4px"><span class="lr-t" id="cd-flip-t"></span> <span>›</span></button>
+  <button class="link-row hidden" id="cd-xfer" style="width:100%;margin-top:4px"><span class="lr-t" id="cd-xfer-t"></span> <span>›</span></button>
+  <button class="link-row hidden" id="cd-flip" style="width:100%"><span class="lr-t" id="cd-flip-t"></span> <span>›</span></button>
   <div class="sub" style="font-size:11px;margin-top:10px" id="cd-key"></div>
   <div id="cd-tx"></div>
   <div class="sheet-actions" style="margin-top:14px"><button class="btn ghost" data-close>닫기</button></div>
@@ -2021,9 +2022,16 @@ const cardOwner = () => (S.view && S.view !== 'together' ? S.view : S.me);
 const txOf = owner => ((S.people || {})[owner] || {}).tx || [];
 const cardsOf = owner => (((S.profiles || []).find(p => p.owner === owner) || {}).settings || {}).cards || {};
 // 이 내역이 어느 카드로 모이는지 (예전 내역은 '신용카드'/'체크카드', 합치기를 정했으면 그 카드로)
+// 예전 방식으로 '체크카드'가 붙은 이체 (적금·청약·충전·사람에게 보낸 돈). 알림에서 카드 이름을 찾은 기록(t.card)은 믿어요
+const XFER_RE = /충전|적금|청약|예금|저축|이체|송금|토뱅|카뱅/;
+function looksXfer(t) {
+  if (t.card || t.type !== '지출') return false;
+  const name = String(t.memo || '').split(' · ')[0];
+  return t.category === '저축' || XFER_RE.test(name) || /\((?:토뱅|토스|카뱅|카카오)?\s?[가-힣]{2,4}\)$/.test(name);
+}
 function cardKeyOf(t, owner) {
   // 카드로 낸 것만 (결제수단이 계좌이체·페이·현금이면 카드 이름이 붙어 있어도 빼요)
-  if (!GENERIC_CARD[t.payment]) return null;
+  if (!GENERIC_CARD[t.payment] || looksXfer(t)) return null;
   const raw = t.card || t.payment;
   if (!raw) return null;
   const same = (cardsOf(owner)[raw] || {}).same;
@@ -2169,7 +2177,12 @@ document.addEventListener('click', e => {
   // 예전 내역 묶음: 결제수단이 잘못 찍혔으면 한 번에 바꾸기 (예: 신용카드가 없는데 신용카드로 기록된 것)
   const allGeneric = txOf(owner).filter(t => t.type === '지출' && !t.card && t.payment === key);
   const to = key === '신용카드' ? '체크카드' : '신용카드';
-  $('#cd-flip').classList.toggle('hidden', !mine || !GENERIC_CARD[key] || !allGeneric.length);
+  // 신용카드 → 체크카드 한꺼번에 바꾸기만 (반대로 바꿀 일은 거의 없어서)
+  $('#cd-flip').classList.toggle('hidden', !mine || key !== '신용카드' || !allGeneric.length);
+  const xfers = txOf(owner).filter(t => t.payment === key && looksXfer(t) && GENERIC_CARD[key]);
+  $('#cd-xfer').classList.toggle('hidden', !mine || !xfers.length);
+  $('#cd-xfer-t').textContent = `카드가 아닌 이체 ${xfers.length}건 (${W(xfers.reduce((a, t) => a + t.amount, 0))}) 계좌이체로 바꾸기`;
+  cardEdit.xfers = xfers;
   $('#cd-flip-t').textContent = `이 ${allGeneric.length}건 모두 ${to}로 바꾸기`;
   cardEdit.flip = { list: allGeneric, to };
   paintCardSheet();
@@ -2178,6 +2191,15 @@ document.addEventListener('click', e => {
   $('#cd-tx').innerHTML = txs.length ? `<div class="fs-h" style="margin-top:20px">${+month.slice(5)}월 결제 ${txs.length}건</div>
     ${mine ? '<div class="cd-note" style="margin:2px 0 6px">카드 앱 금액과 다르면, 카드가 아닌 이체는 눌러서 결제수단을 \'계좌이체\'로 바꿔 주세요. 카드 사용액에서 빠져요.</div>' : ''}` + txs.map(txRow).join('') : '';
   openSheet('#sh-card');
+});
+$('#cd-xfer').addEventListener('click', async () => {
+  const list = cardEdit.xfers || []; if (!list.length) return;
+  const names = [...new Set(list.map(t => String(t.memo || '').split(' · ')[0]))].slice(0, 6).join(', ');
+  if (!(await ask({ title: `${list.length}건을 계좌이체로 바꿀까요?`, body: `적금·청약·충전·사람에게 보낸 돈처럼 카드가 아닌 기록이에요.\n${names}${list.length > 6 ? ' 등' : ''}\n결제수단만 바뀌고 금액·날짜는 그대로예요. 지출 합계도 그대로예요.`, ok: '바꾸기' }))) return;
+  try {
+    for (let k = 0; k < list.length; k += 10) await Promise.all(list.slice(k, k + 10).map(t => api('transactions', { method: 'PATCH', body: { id: t.id, payment: '계좌이체' } }).then(() => { t.payment = '계좌이체'; })));
+    closeSheets(); renderCards(); toast(`${list.length}건을 계좌이체로 바꿨어요`);
+  } catch (err) { toast(err.message); await loadAll(); renderCards(); }
 });
 $('#cd-flip').addEventListener('click', async () => {
   const { list, to } = cardEdit.flip || {}; if (!list || !list.length) return;
