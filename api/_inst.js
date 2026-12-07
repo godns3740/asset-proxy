@@ -46,3 +46,33 @@ export function cardOf(text, payment, inst) {
   const bank = !/카드$/.test(inst);   // 은행 체크카드 (예: 카카오뱅크 통장에 연결된 카드)
   return `${inst}${bank ? ' 체크' : ''}${last4 ? ` (${last4})` : ''}`;
 }
+
+/** 알림 속 카드 끝 4자리 (없으면 '') */
+export function last4Of(text) {
+  const t = String(text || '');
+  return (/(?:카드|체크|신용|[가-힣])\s?\(?(\d{4})\)?\s?(?:승인|취소|님|\n|$)/m.exec(t) || /\((\d{4})\)/.exec(t) || [])[1] || '';
+}
+
+/**
+ * 처음 설정에서 등록한 카드(settings.cards)로 신용/체크를 바로잡아요.
+ * 같은 카드사 카드가 모두 체크면 체크, 모두 신용이면 신용. 끝 4자리가 찍혀 있으면 그 카드로.
+ * 등록한 카드가 하나뿐이고 알림에 끝 4자리가 없으면 그 카드 이름으로 모아요.
+ * → { payment, card } (바꿀 게 없으면 원래 값)
+ */
+export function applyMyCards(tx, text, inst, cards) {
+  const out = { payment: tx.payment, card: tx.card };
+  if (!inst || (tx.payment !== '신용카드' && tx.payment !== '체크카드') || !cards) return out;
+  const mine = Object.entries(cards).filter(([k, v]) => v && !v.same && v.kind && (v.issuer === inst || k.startsWith(inst)));
+  if (!mine.length) return out;
+  const l4 = last4Of(text);
+  const has4 = ([k, v]) => v.last4 === l4 || k.endsWith(`(${l4})`);
+  const pick = l4 && mine.some(has4) ? mine.filter(has4) : mine;
+  const kinds = new Set(pick.map(([, v]) => v.kind));
+  if (kinds.size === 1) out.payment = kinds.has('credit') ? '신용카드' : '체크카드';
+  out.card = cardOf(text, out.payment, inst);
+  if (pick.length === 1 && !l4) out.card = pick[0][0];
+  return out;
+}
+
+/** 신용카드 카드값이 실제로 빠져나간 알림인지 (예정·청구 안내는 아님) */
+export const billPaidText = text => /출금|납부(?:되|완료)|결제(?:되었|완료)|빠져/.test(text) && !/예정|청구\s*(?:금액|서|내역)|안내/.test(text);
