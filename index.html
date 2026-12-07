@@ -253,6 +253,10 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
 .lock p{color:var(--sub);font-size:14px;margin-bottom:20px}
 .lock .input{text-align:center;margin-bottom:10px}
 .lock .btn{width:100%}
+.or-line{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;margin:18px 0 10px}
+.or-line::before,.or-line::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.08)}
+.kakao-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:52px;border-radius:14px;background:#FEE500;color:rgba(0,0,0,.85);font-size:16px;font-weight:600;font-family:inherit;border:0;cursor:pointer}
+.kakao-btn:active{transform:scale(.98)}
 .lock .seg{margin:0 auto 16px;width:max-content}
 .lock form .input{text-align:left}
 .lock .alt{margin-top:18px;font-size:13px;color:var(--sub)}
@@ -757,6 +761,8 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
     <p class="sub hidden" id="au-terms" style="font-size:12px;margin-top:10px;line-height:1.6">가입하면 <a href="/terms.html" class="lk">이용약관</a>과 <a href="/privacy.html" class="lk">개인정보처리방침</a>에 동의하는 거예요. 내 가계부 데이터는 나와 내가 초대한 사람만 볼 수 있어요.</p>
     <button type="button" class="au-forgot" id="au-forgot">비밀번호를 잊었어요</button>
   </form>
+  <div class="or-line" id="au-or"><span>또는</span></div>
+  <button type="button" class="kakao-btn" id="au-kakao"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#000" d="M12 3C6.48 3 2 6.48 2 10.78c0 2.77 1.86 5.2 4.65 6.57l-.95 3.48c-.08.3.26.54.52.37l4.15-2.75c.53.07 1.07.11 1.63.11 5.52 0 10-3.48 10-7.78S17.52 3 12 3z"/></svg><span id="au-kakao-t">카카오로 시작하기</span></button>
   <form id="lock-form" class="hidden">
     <input id="lock-input" class="input" type="password" autocomplete="current-password" inputmode="text" placeholder="비밀번호">
     <button class="btn primary" type="submit">열기</button>
@@ -1003,6 +1009,7 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
       <div class="card">
         <h2>계정</h2>
         <button class="link-row hidden" id="ac-link" style="width:100%">이메일로 로그인할 수 있게 만들기 <span>›</span></button>
+        <button class="link-row hidden" id="ac-kakao" style="width:100%"><span id="ac-kakao-t">카카오로 로그인할 수 있게 연결하기</span> <span>›</span></button>
         <button class="link-row" id="ac-sms" style="width:100%">단축어 키 새로 만들기 <span>›</span></button>
         <div id="ac-sms-box" class="hidden"><div class="sub" style="font-size:12px;margin:6px 0 4px">단축어의 'URL 콘텐츠 가져오기' 주소를 아래 주소로 바꿔 주세요 (헤더는 지워도 돼요). 예전 키는 이제 안 돼요.</div><div id="ac-sms-key"></div></div>
         <button class="link-row" id="logout" style="width:100%">로그아웃 <span>›</span></button>
@@ -2842,6 +2849,8 @@ function showLock(err) {
 (() => { const m = /[#&]login=([^&]+)/.exec(location.hash); if (m) { try { setToken(decodeURIComponent(m[1])); } catch (e) {} history.replaceState(null, '', location.pathname); } })();
 async function boot() {
   if (/[#&]reset=/.test(location.hash)) { hideSplash(); showLock(false); if (!(await handleResetLink())) return; }
+  if (/[#&]kakao=/.test(location.hash)) { history.replaceState(null, '', location.pathname); clearInterval(kakaoTimer); kakaoTimer = null; const r = await kakaoPoll(); if (r === 'linked' && getToken()) setTimeout(renderAccount, 1500); }
+  else if (kakaoSaved() && kakaoSaved().ext && !kakaoTimer) kakaoWait();   // 바깥 브라우저 로그인 중에 앱을 다시 연 경우
   if (!getToken()) return showLock(false);
   $('#lock').classList.add('hidden');
   $('#app').classList.remove('hidden');
@@ -2873,6 +2882,7 @@ $('#lock-mode').addEventListener('click', e => { const b = e.target.closest('[da
 $('#lock-legacy').addEventListener('click', () => {
   const legacy = $('#lock-form').classList.toggle('hidden') === false;
   $('#auth-form').classList.toggle('hidden', legacy); $('#lock-mode').classList.toggle('hidden', legacy);
+  $('#au-or').classList.toggle('hidden', legacy); $('#au-kakao').classList.toggle('hidden', legacy);
   $('#lock-legacy').textContent = legacy ? '이메일로 로그인하기' : '예전 비밀번호로 들어가기';
   $('#lock-err').classList.add('hidden');
   setTimeout(() => (legacy ? $('#lock-input') : $('#au-email')).focus(), 50);
@@ -2993,15 +3003,77 @@ async function renderAccount() {
   try { a = await api('account'); } catch (e) { return; }
   S.account = a;
   renderPair();
-  $('#ac-email').textContent = a.email ? a.email : '예전 비밀번호로 들어와 있어요';
+  $('#ac-email').textContent = a.email ? a.email : a.kakao ? `카카오로 로그인 중 · ${a.kakao}` : '예전 비밀번호로 들어와 있어요';
   $('#ac-link').classList.toggle('hidden', !!a.email);
-  $('#ac-delete').classList.toggle('hidden', !!a.legacy || !a.email);
+  $('#ac-kakao').classList.remove('hidden');
+  $('#ac-kakao-t').textContent = a.kakao ? `카카오 연결됨 · ${a.kakao}` : '카카오로 로그인할 수 있게 연결하기';
+  $('#ac-delete').classList.toggle('hidden', !!a.legacy || !(a.email || a.kakao));
 }
 $('#ac-delete').addEventListener('click', async () => {
-  const password = (await ask({ title: '정말 탈퇴할까요?', body: '내역·고정지출·자산·설정이 모두 지워지고 되돌릴 수 없어요.\n확인을 위해 비밀번호를 입력해 주세요.', ok: '탈퇴하기', danger: true, input: { type: 'password', placeholder: '비밀번호' } })) || ''; if (!password) return;
-  try { await api('account?action=delete', { method: 'POST', body: { password } }); setToken(''); toast('탈퇴했어요. 그동안 고마웠어요'); showLock(false); }
+  const kakaoOnly = S.account && !S.account.email;
+  const v = (await ask({ title: '정말 탈퇴할까요?', body: '내역·고정지출·자산·설정이 모두 지워지고 되돌릴 수 없어요.\n' + (kakaoOnly ? "확인을 위해 '탈퇴'라고 입력해 주세요." : '확인을 위해 비밀번호를 입력해 주세요.'), ok: '탈퇴하기', danger: true, input: kakaoOnly ? { type: 'text', placeholder: '탈퇴' } : { type: 'password', placeholder: '비밀번호' } })) || ''; if (!v) return;
+  try { await api('account?action=delete', { method: 'POST', body: kakaoOnly ? { confirm: v } : { password: v } }); setToken(''); toast('탈퇴했어요. 그동안 고마웠어요'); showLock(false); }
   catch (e) { toast(e.message); }
 });
+$('#ac-kakao').addEventListener('click', async () => {
+  const a = S.account || {};
+  if (!a.kakao) return kakaoStart('link');
+  if (!a.email && !a.legacy) return ask({ title: '카카오로 로그인하고 있어요', body: '연결을 끊으려면 먼저 이메일 로그인을 만들어 주세요.', ok: '확인', cancel: '닫기' });
+  if (!(await ask({ title: '카카오 연결을 끊을까요?', body: '끊으면 카카오로는 로그인할 수 없어요. 데이터는 그대로예요.', ok: '연결 끊기', danger: true }))) return;
+  try { await api('account?action=kakao-unlink', { method: 'POST', body: {} }); toast('카카오 연결을 끊었어요'); renderAccount(); }
+  catch (e) { toast(e.message); }
+});
+
+// ─── 카카오 로그인 ───
+// 일반 브라우저: 카카오 → /auth/kakao → /#kakao=… 로 돌아와 결과를 받음
+// 안드로이드 앱·아이폰 홈 화면 앱: 바깥 브라우저에서 로그인하고, 앱으로 돌아오면 결과를 받아 옴 (2.5초마다 확인)
+const KAKAO_KEY = 'mm_kakao';
+let kakaoTimer = null, kakaoBusy = false;
+const kakaoSaved = () => { try { return JSON.parse(localStorage.getItem(KAKAO_KEY) || 'null'); } catch (e) { return null; } };
+const kakaoSave = v => { try { v ? localStorage.setItem(KAKAO_KEY, JSON.stringify(v)) : localStorage.removeItem(KAKAO_KEY); } catch (e) {} };
+function kakaoBtn() { const w = !!kakaoTimer && (kakaoSaved() || {}).mode === 'login'; $('#au-kakao-t').textContent = w ? '카카오 로그인 기다리는 중…' : '카카오로 시작하기'; }
+async function kakaoStart(mode) {
+  let d = {};
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (mode === 'link') headers['x-app-token'] = getToken() || '';
+    const r = await fetch(API + '/api/account?action=kakao-start', { method: 'POST', headers, body: JSON.stringify({ mode }) });
+    d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.url) throw new Error(d.message || '카카오 로그인을 시작하지 못했어요');
+  } catch (e) { return toast(e.message); }
+  const ext = IN_APP || IS_STANDALONE();
+  kakaoSave({ state: d.state, mode, ext, t: Date.now() });
+  if (!ext) { location.href = d.url; return; }
+  kakaoWait();
+  if (IN_APP) location.href = d.url;               // 앱은 다른 사이트를 브라우저로 열어 줌
+  else if (!window.open(d.url, '_blank')) location.href = d.url;
+  toast('카카오 로그인을 마치고 머니머니로 돌아와 주세요');
+}
+async function kakaoPoll() {
+  const k = kakaoSaved(); if (!k || !k.state) return 'none';
+  if (Date.now() - (k.t || 0) > 10 * 60e3) { kakaoSave(null); return 'none'; }
+  let r, d;
+  try { r = await fetch(API + '/api/account?action=kakao-poll', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: k.state }) }); d = await r.json().catch(() => ({})); }
+  catch (e) { return 'pending'; }
+  if (r.ok && d.pending) return 'pending';
+  kakaoSave(null);
+  if (!r.ok) { toast(d.message || '카카오 로그인에 실패했어요'); return 'fail'; }
+  if (d.token) { setToken(d.token); toast(d.isNew ? '가입했어요! 반가워요 👋' : '카카오로 로그인했어요'); return 'login'; }
+  if (d.linked) { toast('카카오를 연결했어요. 이제 카카오로도 로그인할 수 있어요'); return 'linked'; }
+  return 'fail';
+}
+function kakaoWait() {
+  clearInterval(kakaoTimer);
+  kakaoTimer = setInterval(async () => {
+    if (document.hidden || kakaoBusy) return;
+    kakaoBusy = true; const r = await kakaoPoll(); kakaoBusy = false;
+    if (r === 'pending') return;
+    clearInterval(kakaoTimer); kakaoTimer = null; kakaoBtn();
+    if (r === 'login') boot(); else if (r === 'linked') renderAccount();
+  }, 2500);
+  kakaoBtn();
+}
+$('#au-kakao').addEventListener('click', () => kakaoStart('login'));
 $('#ac-link').addEventListener('click', async () => {
   const email = ((await ask({ title: '이메일 로그인 만들기', body: '로그인에 쓸 이메일을 입력해 주세요.', ok: '다음', input: { type: 'email', placeholder: 'name@example.com' } })) || '').trim(); if (!email) return;
   const password = (await ask({ title: '비밀번호 정하기', body: '8자 이상으로 정해 주세요.', ok: '만들기', input: { type: 'password', placeholder: '새 비밀번호' } })) || ''; if (!password) return;
