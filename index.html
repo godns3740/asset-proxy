@@ -849,10 +849,14 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 .who-lb b{font-size:15px;font-weight:600}
 .who-lb i{font-style:normal;font-size:12px;color:var(--muted);word-break:keep-all}
 body.readonly .who-lb b{color:#f472b6}
-/* 내역 제목이 길어도 배지·이모지는 잘리지 않게 (제목만 말줄임) */
-.tx .t1{display:flex;align-items:center;min-width:0}
-.tx .t1 .tt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tx .t1 .badge,.tx .t1 .rx-chip{flex:none}
+/* 내역 제목이 길면 두 줄까지 (배지도 같이 줄바꿈) */
+.tx .t1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
+.tx .t1 .badge{white-space:nowrap}
+/* 이모지 반응: 카테고리 아이콘 오른쪽 아래에 스티커처럼 */
+.tx .ic{position:relative;overflow:visible}
+.rx-on{position:absolute;right:-6px;bottom:-6px;display:flex;gap:1px}
+.rx-on i{font-style:normal;font-size:15px;line-height:1;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--surface2);border:2px solid var(--bg);margin-left:-8px}
+.rx-on i:first-child{margin-left:0}
 /* 이모지 반응 */
 .rx-chip{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;font-size:13px;line-height:1;padding:3px 5px;border-radius:999px;background:var(--surface2);vertical-align:1px}
 .rx-pick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
@@ -1900,8 +1904,8 @@ function txRow(t, opts = {}) {
   const back = t.type === '지출' && !opts.card ? settledOf(t.id) : 0;
   const tg = isSettle(t) ? S.tx.find(x => x.id === settleTarget(t)) : null;
   return `<button class="tx" data-tx="${t.id}">
-    <span class="ic" style="background:${esc(c)}22;color:${esc(c)}">${esc((t.category || '?').slice(0, 1))}</span>
-    <span class="body"><span class="t1"><span class="tt">${esc(title || t.category)}</span>${isHiddenTx(t) ? '<span class="badge hid">숨김</span>' : ''}${reactsOf(t).map(r => `<span class="rx-chip" title="${esc(r.who)}">${esc(r.e)}</span>`).join('')}${t.is_fixed ? '<span class="badge">고정</span>' : ''}${isExcluded(t) ? '<span class="badge">예외</span>' : ''}${isSettle(t) ? '<span class="badge">정산</span>' : ''}${needsReview(t) ? '<span class="badge warn">확인 필요</span>' : ''}</span>
+    <span class="ic" style="background:${esc(c)}22;color:${esc(c)}">${esc((t.category || '?').slice(0, 1))}${(() => { const rx = reactsOf(t); return rx.length ? `<span class="rx-on">${rx.map(r => `<i title="${esc(r.who)}">${esc(r.e)}</i>`).join('')}</span>` : ''; })()}</span>
+    <span class="body"><span class="t1">${esc(title || t.category)}${isHiddenTx(t) ? '<span class="badge hid">숨김</span>' : ''}${t.is_fixed ? '<span class="badge">고정</span>' : ''}${isExcluded(t) ? '<span class="badge">예외</span>' : ''}${isSettle(t) ? '<span class="badge">정산</span>' : ''}${needsReview(t) ? '<span class="badge warn">확인 필요</span>' : ''}</span>
       <span class="t2" style="display:block">${opts.card ? `${mdOf(t.date)}${time ? ' ' + esc(time) : ''} · ${esc(t.category)}` : `${tg ? `${esc(memoName(tg))}에서 뺌` : esc(t.category)}${t.card ? ' · ' + esc(cardTitle(t.card, t.owner)) + (cardKind(t.card, t.owner, S.tx) === 'credit' ? ' 신용' : ' 체크') : t.payment ? ' · ' + esc(t.payment) : ''}${time ? ' · ' + esc(time) : ''}`}</span></span>
     <span class="amt-col"><span class="amt num ${t.type === '수입' ? (isSettle(t) ? 'muted' : 'up') : ''}" style="display:block">${signed(t.amount, t.type)}</span>${back ? `<span class="num" style="display:block;font-size:11px;color:var(--accent)">내 몫 ${W(t.amount - back)}</span>` : ''}</span>
   </button>`;
