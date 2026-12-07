@@ -854,6 +854,42 @@ body.readonly .who-lb b{color:#f472b6}
 .tx .t1 .badge{white-space:nowrap}
 /* 상단 상태바 자리: 내용이 비쳐 흐릿하게(블러) 보이지 않게 막아요 */
 body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t);background:var(--bg);z-index:70;pointer-events:none}
+/* 달력 무지출데이 */
+.cal .d .ns{font-size:15px;line-height:1.1;margin-top:1px}
+.cal .d .ns-t{font-size:9px;color:#4ade80;font-weight:600;letter-spacing:-.03em}
+.cal-ns{margin-left:8px;font-size:12px;font-weight:600;color:#4ade80}
+/* 함께 보기 */
+.tg-hero .tg-k{font-size:14px;color:var(--sub)}
+.tg-hero .tg-big{font-size:32px;font-weight:700;letter-spacing:-.03em;margin:4px 0 2px}
+.tg-diff{font-size:13px;font-weight:600}
+.tg-diff.up{color:var(--red)} .tg-diff.dn{color:#4ade80}
+.tg-split{display:flex;height:12px;border-radius:999px;overflow:hidden;background:var(--surface2);margin:18px 0 8px;gap:2px}
+.tg-split i{display:block;height:100%}
+.tg-split-l{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--sub)}
+.tg-line{margin-top:14px;font-size:14px;color:var(--text);word-break:keep-all;line-height:1.5}
+.tg-title{text-align:left}
+.tg-title .tg-ic{font-size:30px;line-height:1;margin-bottom:10px}
+.tg-title .ln{gap:6px}
+.tg-title .ln span{white-space:nowrap}
+.tg-title .tg-t{font-size:17px;font-weight:700;margin-bottom:8px;word-break:keep-all}
+.tg-bar-row{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px}
+.tg-bar-row .nm{width:64px;flex:none}
+.tg-bar{flex:1;height:10px;border-radius:999px;background:var(--surface2);overflow:hidden}
+.tg-bar i{display:block;height:100%;border-radius:999px}
+.tg-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tg-stats .k{font-size:12px;color:var(--sub)}
+.tg-stats .v{font-size:18px;font-weight:700;margin-top:4px}
+.tg-date .v{color:#f9a8d4}
+.tg-both{display:flex;align-items:center;gap:14px;padding:9px 0;font-size:14px;border-top:1px solid var(--border)}
+.tg-both:first-of-type{border-top:0}
+.tg-both small{font-size:11px;color:var(--muted);margin-left:1px}
+.tg-fly-h{display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:6px}
+.tg-fly{display:grid;grid-template-columns:1fr 76px 1fr;align-items:center;gap:6px;padding:5px 0}
+.tg-fly .c{text-align:center;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg-fly .l,.tg-fly .r{display:flex;align-items:center;gap:6px;height:14px}
+.tg-fly .l{justify-content:flex-end}
+.tg-fly i{display:block;height:10px;border-radius:999px;min-width:0}
+.tg-fly em{font-style:normal;font-size:11px;color:var(--sub);white-space:nowrap}
 /* 이모지 반응: 카테고리 아이콘 오른쪽 아래에 스티커처럼 */
 .tx .ic{position:relative;overflow:visible}
 .rx-on{position:absolute;right:-6px;bottom:-6px;display:flex;gap:1px}
@@ -1967,7 +2003,16 @@ function renderTx() {
     return `<div class="tx-day"><div class="tx-day-h num"><span>${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]}</span><span>${di ? `<span class="up">+${W(di)}</span> ` : ''}${de ? `-${W(de)}` : ''}</span></div>${items.map(txRow).join('')}</div>`;
   }).join('') : (S.txView === 'cal' ? '<div class="empty">날짜를 누르면 그날 내역이 보여요</div>' : '<div class="empty">내역이 없어요</div>');
 }
+// 무지출데이: 고정지출 말고 쓴 돈이 없는 지난 날 (기록을 시작한 날부터, 오늘은 하루가 끝나야)
+function noSpendDays(start, end) {
+  const first = S.tx.reduce((m, t) => (t.date < m ? t.date : m), '9999-12-31'), td = today();
+  const spent = new Set(S.tx.filter(t => t.type === '지출' && !t.is_fixed && !isSettle(t)).map(t => t.date));
+  const out = new Set();
+  for (let d = parseD(start > first ? start : first); ymd(d) <= end && ymd(d) < td; d.setDate(d.getDate() + 1)) if (!spent.has(ymd(d))) out.add(ymd(d));
+  return out;
+}
 function renderCal(s, list) {
+  const ns = noSpendDays(s.start, s.end);
   const exp = {}, inc = {};
   list.forEach(t => { (t.type === '수입' ? inc : exp)[t.date] = ((t.type === '수입' ? inc : exp)[t.date] || 0) + t.amount; });
   let html = '', d = parseD(s.start);
@@ -1975,12 +2020,13 @@ function renderCal(s, list) {
   const endD = parseD(s.end), td = today();
   while (d <= endD) {
     const y = d.getFullYear(), m = d.getMonth(), dim = new Date(y, m + 1, 0).getDate();
-    html += `<div class="cal-m">${y}년 ${m + 1}월</div><div class="cal">` + DOW.map(x => `<div class="h">${x}</div>`).join('');
+    const nsN = [...ns].filter(x => x.startsWith(`${y}-${pad(m + 1)}`)).length;
+    html += `<div class="cal-m">${y}년 ${m + 1}월${nsN ? `<span class="cal-ns">🌱 무지출데이 ${nsN}일</span>` : ''}</div><div class="cal">` + DOW.map(x => `<div class="h">${x}</div>`).join('');
     for (let i = 0; i < new Date(y, m, 1).getDay(); i++) html += '<div></div>';
     for (let day = 1; day <= dim; day++) {
       const ds = `${y}-${pad(m + 1)}-${pad(day)}`, inR = ds >= s.start && ds <= s.end, has = inR && (exp[ds] || inc[ds]);
       html += `<button class="d ${inR ? '' : 'out'} ${has ? 'has' : ''} ${S.calSel === ds ? 'sel' : ''} ${ds === td ? 'today' : ''}" ${inR ? `data-day="${ds}"` : 'disabled'}>
-        <span class="n">${day}</span>${inR && inc[ds] ? `<span class="i">+${short(inc[ds])}</span>` : ''}${inR && exp[ds] ? `<span class="e">-${short(exp[ds])}</span>` : ''}</button>`;
+        <span class="n">${day}</span>${inR && inc[ds] ? `<span class="i">+${short(inc[ds])}</span>` : ''}${inR && exp[ds] ? `<span class="e">-${short(exp[ds])}</span>` : ''}${inR && ns.has(ds) ? '<span class="ns">🌱</span><span class="ns-t">무지출</span>' : ''}</button>`;
     }
     html += '</div>';
     d = new Date(y, m + 1, 1);
@@ -2883,54 +2929,109 @@ async function saveAsset() {
 }
 
 // ─── 렌더: 함께 보기 ─────────────────────────────────────────
+const TG_TITLE = [
+  [/카페|커피|간식/, '☕', '카페 러버'], [/배달/, '🛵', '배달 마스터'], [/데이트/, '💞', '데이트 장인'], [/술/, '🍻', '술자리 요정'],
+  [/외식|식비|식사/, '🍜', '미식가'], [/쇼핑|미용/, '🛍️', '쇼핑 요정'], [/교통/, '🚕', '길 위의 사람'], [/구독/, '📺', '구독 부자'],
+  [/취미|여행|오락/, '🎮', '놀 줄 아는 사람'], [/생활/, '🧺', '살림꾼'], [/의료/, '💊', '건강 지킴이'], [/자기계발|교육/, '📚', '공부벌레'],
+];
+function tgTitle(x) {
+  if (x.ns >= 10) return ['🌱', '절약왕'];
+  if (!x.topCat) return ['😶', '조용한 한 달'];
+  const hit = TG_TITLE.find(([re]) => re.test(x.topCat));
+  return hit ? [hit[1], hit[2]] : ['💸', `${x.topCat} 1등`];
+}
 function renderTogether() {
-  if (!S.tgMonth) S.tgMonth = withPerson(S.me, () => cycleMonth(cycleOf(today())));
-  const nowMonth = withPerson(S.me, () => cycleMonth(cycleOf(today())));
+  if (!S.tgMonth) S.tgMonth = myNowMonth();
+  const nowMonth = myNowMonth();
   $$('#v-together [data-cycle]').forEach(b => { b.disabled = b.dataset.cycle === '1' && S.tgMonth >= nowMonth; });
-  const ppl = S.profiles.map(p => withPerson(p.owner, () => {
-    const key = keyForMonth(S.tgMonth);
-    const s = cycleSummary(key), at = assetTotals();
-    const shared = at.all.filter(isShared);
-    return { owner: p.owner, name: p.display_name || p.owner, s, at, shared, period: `${s.start.slice(5).replace('-', '/')}~${s.end.slice(5).replace('-', '/')}` };
+  const varOf = s => s.txs.filter(t => t.type === '지출' && !t.is_fixed && !isExcluded(t) && !isSettle(t));
+  const ppl = S.profiles.map((p, i) => withPerson(p.owner, () => {
+    const s = cycleSummary(keyForMonth(S.tgMonth)), prev = cycleSummary(keyForMonth(ymShift(S.tgMonth, -1)));
+    const at = assetTotals(), v = varOf(s);
+    const days = {}, places = {};
+    v.forEach(t => { days[t.date] = (days[t.date] || 0) + t.amount; const k = memoName(t); if (k) { places[k] = places[k] || { n: 0, sum: 0 }; places[k].n++; places[k].sum += t.amount; } });
+    const bigDay = Object.entries(days).sort((a, b) => b[1] - a[1])[0];
+    const cats = Object.entries(s.byCat).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+    const dates = v.filter(t => /^데이트/.test(t.category));
+    return { owner: p.owner, name: p.display_name || p.owner, me: p.owner === S.me, color: i === 0 ? '#6ea8ff' : '#f472b6',
+      s, prevVar: prev.variable, at, shared: at.all.filter(isShared), v, places, bigDay, topCat: (cats[0] || [])[0], ns: noSpendDays(s.start, s.end).size,
+      dates, period: `${s.start.slice(5).replace('-', '/')}~${s.end.slice(5).replace('-', '/')}` };
   }));
   $('#v-together h1').textContent = `${monthName(S.tgMonth)} 함께 보기`;
   $('#tg-period').textContent = '각자 월급날 기준 · ' + ppl.map(x => `${x.name} ${x.period}`).join(' / ');
-  const card = x => {
-    const has = x.s.salary > 0;
-    return `<div class="tg-card"><div class="nm">${esc(x.name)}</div>
-      <div class="big num ${has && x.s.remain < 0 ? 'dn' : ''}">${has ? W(x.s.remain) : W(x.s.variable)}</div>
-      <div class="sub" style="font-size:11px">${has ? (x.s.remain >= 0 ? '남은 돈' : '초과') : '월급 전 · 쓴 돈'}</div>
-      <div class="ln"><span>수입</span><span class="num">${short(x.s.income)}</span></div>
-      <div class="ln"><span>고정</span><span class="num">${short(x.s.fixed)}</span></div>
-      <div class="ln"><span>쓴 돈</span><span class="num">${short(x.s.variable)}</span></div>
-      ${x.s.excluded ? `<div class="ln"><span>특별</span><span class="num">${short(x.s.excluded)}</span></div>` : ''}</div>`;
-  };
   const sum = f => ppl.reduce((a, x) => a + f(x), 0);
-  // 카테고리 나란히
+  const total = sum(x => x.s.variable), prevTotal = sum(x => x.prevVar), diff = total - prevTotal;
+  const [A, B] = ppl;
+
+  // ① 둘이 쓴 돈 + 누가 더 썼나
+  let who = '';
+  if (A && B && total > 0) {
+    const big = A.s.variable >= B.s.variable ? A : B, small = big === A ? B : A;
+    const r = small.s.variable ? big.s.variable / small.s.variable : 0;
+    who = Math.abs(A.s.variable - B.s.variable) < total * 0.06 ? '🤝 거의 똑같이 썼어요' : small.s.variable ? `${esc(big.name)}님이 ${r >= 2 ? `${Math.round(r * 10) / 10}배` : `${Math.round((r - 1) * 100)}%`} 더 썼어요` : `${esc(small.name)}님은 아직 안 썼어요`;
+  }
+  const hero = `<div class="card tg-hero">
+    <div class="tg-k">둘이 쓴 돈</div>
+    <div class="tg-big num">${W(total)}</div>
+    ${prevTotal ? `<div class="tg-diff ${diff > 0 ? 'up' : 'dn'}">지난달보다 ${short(Math.abs(diff))} ${diff > 0 ? '더 썼어요' : '덜 썼어요 👏'}</div>` : ''}
+    ${total ? `<div class="tg-split">${ppl.map(x => `<i style="width:${x.s.variable / total * 100}%;background:${x.color}"></i>`).join('')}</div>
+    <div class="tg-split-l">${ppl.map(x => `<span><b style="color:${x.color}">${esc(x.name)}</b> ${short(x.s.variable)} · ${Math.round(x.s.variable / total * 100)}%</span>`).join('')}</div>
+    <div class="tg-line">${who}</div>` : '<div class="tg-line">아직 쓴 돈이 없어요</div>'}
+  </div>`;
+
+  // ② 이번 달 칭호
+  const titles = `<div class="tg-grid">${ppl.map(x => { const [ic, t] = tgTitle(x); return `<div class="tg-card tg-title">
+    <div class="tg-ic">${ic}</div><div class="nm">${esc(x.name)}</div><div class="tg-t">${esc(t)}</div>
+    <div class="ln"><span>${x.s.salary > 0 ? (x.s.remain >= 0 ? '남은 돈' : '초과') : '쓴 돈'}</span><span class="num">${x.s.salary > 0 ? short(x.s.remain) : short(x.s.variable)}</span></div>
+    <div class="ln"><span>무지출데이</span><span class="num">🌱 ${x.ns}일</span></div>
+    <div class="ln"><span>최고 지출일</span><span class="num">${x.bigDay ? `${mdOf(x.bigDay[0])} ${short(x.bigDay[1])}` : '-'}</span></div></div>`; }).join('')}</div>`;
+
+  // ③ 무지출 대결
+  const nsMax = Math.max(...ppl.map(x => x.ns));
+  const nsWin = ppl.filter(x => x.ns === nsMax);
+  const nsCard = nsMax ? `<div class="card"><h2>🌱 무지출 대결</h2>
+    ${ppl.map(x => `<div class="tg-bar-row"><span class="nm">${esc(x.name)}${nsWin.length === 1 && x.ns === nsMax ? ' 👑' : ''}</span><span class="tg-bar"><i style="width:${x.ns / nsMax * 100}%;background:${x.color}"></i></span><span class="num">${x.ns}일</span></div>`).join('')}
+    <div class="tg-line">${nsWin.length > 1 ? '무승부! 둘 다 잘 참았어요' : `${esc(nsWin[0].name)}님 승리 🎉`}</div></div>` : '';
+
+  // ④ 데이트
+  const dts = ppl.flatMap(x => x.dates);
+  const dDays = {}; dts.forEach(t => { dDays[t.date] = (dDays[t.date] || 0) + t.amount; });
+  const dTotal = dts.reduce((a, t) => a + t.amount, 0), dN = Object.keys(dDays).length;
+  const dBest = Object.entries(dDays).sort((a, b) => b[1] - a[1])[0];
+  const dPlace = Object.entries(dts.reduce((o, t) => { const k = memoName(t); if (k) o[k] = (o[k] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1])[0];
+  const dateCard = dTotal ? `<div class="card tg-date"><h2>💞 우리 데이트</h2>
+    <div class="tg-stats"><div><div class="k">데이트한 날</div><div class="v num">${dN}일</div></div><div><div class="k">쓴 돈</div><div class="v num">${short(dTotal)}</div></div><div><div class="k">하루 평균</div><div class="v num">${short(Math.round(dTotal / dN))}</div></div></div>
+    ${dBest ? `<div class="tg-line">제일 화려했던 날은 <b>${mdOf(dBest[0])}</b> (${short(dBest[1])})${dPlace && dPlace[1] > 1 ? ` · 단골은 <b>${esc(dPlace[0])}</b> ${dPlace[1]}번` : ''}</div>` : ''}
+    <div class="tg-split">${ppl.map(x => { const n = x.dates.reduce((a, t) => a + t.amount, 0); return `<i style="width:${n / dTotal * 100}%;background:${x.color}"></i>`; }).join('')}</div>
+    <div class="tg-split-l">${ppl.map(x => `<span><b style="color:${x.color}">${esc(x.name)}</b> ${short(x.dates.reduce((a, t) => a + t.amount, 0))} 냄</span>`).join('')}</div></div>` : '';
+
+  // ⑤ 둘 다 간 곳
+  const both = A && B ? Object.keys(A.places).filter(k => B.places[k]).map(k => [k, A.places[k], B.places[k]]).sort((a, b) => (b[1].n + b[2].n) - (a[1].n + a[2].n)).slice(0, 5) : [];
+  const bothCard = both.length ? `<div class="card"><h2>👯 둘 다 간 곳</h2>
+    ${both.map(([k, a, b]) => `<div class="tg-both"><span class="grow">${esc(k)}</span><span class="num" style="color:${A.color}">${a.n}번</span><span class="num" style="color:${B.color}">${b.n}번</span></div>`).join('')}</div>` : '';
+
+  // ⑥ 어디에 썼나 · 나란히 (양쪽 막대)
   const cats = {};
-  ppl.forEach((x, i) => Object.entries(x.s.byCat).forEach(([c, v]) => { cats[c] = cats[c] || ppl.map(() => 0); cats[c][i] += v; }));
-  const catRows = Object.entries(cats).sort((a, b) => b[1].reduce((p, q) => p + q, 0) - a[1].reduce((p, q) => p + q, 0));
-  const dateTotal = catRows.filter(([c]) => /^데이트/.test(c)).reduce((a, [, v]) => a + v.reduce((p, q) => p + q, 0), 0);
-  const top = x => Object.entries(x.s.txs.filter(t => t.type === '지출' && !t.is_fixed && !isExcluded(t)).reduce((o, t) => { const k = memoName(t); o[k] = (o[k] || 0) + t.amount; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const sharedSeen = new Set(), shared = ppl.flatMap(x => x.shared.map(a => ({ ...a, who: x.name }))).filter(a => !sharedSeen.has(a.name) && sharedSeen.add(a.name));
-  $('#tg-body').innerHTML = `
-    <div class="tg-grid">${ppl.map(card).join('')}</div>
-    <div class="card"><h2>둘이 합치면</h2>
-      <div class="ln stat-row" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
-        <div class="stat"><div class="k">수입</div><div class="v num up">${short(sum(x => x.s.income))}</div></div>
-        <div class="stat"><div class="k">쓴 돈</div><div class="v num">${short(sum(x => x.s.variable))}</div></div>
-        <div class="stat"><div class="k">데이트</div><div class="v num" style="color:#f9a8d4">${short(dateTotal)}</div></div>
-      </div></div>
-    <div class="card"><h2>어디에 썼나 · 나란히</h2>
-      <table class="tg-table"><tr><th>카테고리</th>${ppl.map(x => `<th>${esc(x.name)}</th>`).join('')}<th>합계</th></tr>
-      ${catRows.map(([c, v]) => `<tr class="${/^데이트/.test(c) ? 'date' : ''}"><td><span class="dot" style="background:${esc(ppl.map(x => withPerson(x.owner, () => catColor(c))).find(col => col !== '#6b7280') || '#6b7280')};margin-right:6px"></span>${esc(c)}</td>${v.map(n => `<td class="num">${n ? short(n) : '<span class="muted">-</span>'}</td>`).join('')}<td class="num"><b>${short(v.reduce((p, q) => p + q, 0))}</b></td></tr>`).join('') || `<tr><td colspan="${ppl.length + 2}" class="muted">아직 지출이 없어요</td></tr>`}
-      </table></div>
-    <div class="card"><h2>많이 쓴 곳 TOP 3</h2>
-      <div class="tg-grid" style="margin:0;gap:18px">${ppl.map(x => `<div><div class="sub" style="font-size:12px;margin-bottom:4px">${esc(x.name)}</div>${top(x).map(([n, v]) => `<div class="ln" style="display:flex;justify-content:space-between;gap:6px;font-size:13px;padding:3px 0"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n)}</span><span class="num" style="flex:none">${short(v)}</span></div>`).join('') || '<div class="muted" style="font-size:13px">-</div>'}</div>`).join('')}</div></div>
-    <div class="card"><h2>내 돈 <span class="muted" style="font-size:12px;font-weight:400">통장별 잔액 합계</span></h2>
+  ppl.forEach((x, i) => Object.entries(x.s.byCat).forEach(([c, v]) => { if (v > 0) { cats[c] = cats[c] || ppl.map(() => 0); cats[c][i] += v; } }));
+  const catRows = Object.entries(cats).sort((a, b) => b[1].reduce((p, q) => p + q, 0) - a[1].reduce((p, q) => p + q, 0)).slice(0, 8);
+  const cMax = Math.max(1, ...catRows.flatMap(([, v]) => v));
+  const catCard = `<div class="card"><h2>어디에 썼나 · 나란히</h2>
+    ${A && B ? `<div class="tg-fly-h"><span style="color:${A.color}">${esc(A.name)}</span><span style="color:${B.color}">${esc(B.name)}</span></div>` : ''}
+    ${catRows.map(([c, v]) => `<div class="tg-fly"><span class="l"><em class="num">${v[0] ? short(v[0]) : ''}</em><i style="width:${v[0] / cMax * 100}%;background:${ppl[0].color}"></i></span><span class="c">${esc(c)}</span><span class="r"><i style="width:${(v[1] || 0) / cMax * 100}%;background:${(ppl[1] || ppl[0]).color}"></i><em class="num">${v[1] ? short(v[1]) : ''}</em></span></div>`).join('') || '<div class="muted">아직 지출이 없어요</div>'}</div>`;
+
+  // ⑦ 주고받은 이모지
+  const rx = A && B ? [[A, B], [B, A]].map(([from, to]) => { const ids = new Set(to.s.txs.map(t => t.id)); const r = (((S.profiles.find(p => p.owner === from.owner) || {}).settings || {}).reacts) || {}; return { from, list: Object.entries(r).filter(([id]) => ids.has(+id)).map(([, e]) => e) }; }) : [];
+  const rxCard = rx.some(r => r.list.length) ? `<div class="card"><h2>💬 주고받은 이모지</h2>
+    ${rx.map(r => { const top = Object.entries(r.list.reduce((o, e) => { o[e] = (o[e] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]); return `<div class="tg-both"><span class="grow"><b style="color:${r.from.color}">${esc(r.from.name)}</b>님이 남긴 이모지</span><span>${top.map(([e, n]) => `${e}${n > 1 ? `<small>×${n}</small>` : ''}`).join(' ') || '<span class="muted">아직 없어요</span>'}</span></div>`; }).join('')}</div>` : '';
+
+  // ⑧ 내 돈
+  const sharedSeen = new Set(), shared = ppl.flatMap(x => x.shared).filter(a => !sharedSeen.has(a.name) && sharedSeen.add(a.name));
+  const money = `<div class="card"><h2>내 돈 <span class="muted" style="font-size:12px;font-weight:400">통장별 잔액 합계</span></h2>
       ${ppl.map(x => `<div class="ln" style="display:flex;justify-content:space-between;padding:4px 0"><span>${esc(x.name)}</span><span class="num"><b>${W(x.at.total)}</b> <span class="sub" style="font-size:12px">· 바로 쓸 돈 ${short(x.at.cash)}</span></span></div>`).join('')}
       ${shared.length ? `<div class="sub" style="font-size:12px;margin:10px 0 4px">모임통장</div>${shared.map(a => `<div class="ln" style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${esc(a.name)}</span><span class="num">${W(a.amount)}</span></div>`).join('')}` : ''}
     </div>`;
+
+  $('#tg-body').innerHTML = hero + titles + nsCard + dateCard + bothCard + catCard + rxCard + money;
 }
 
 // ─── 처음 설정 ───────────────────────────────────────────────
