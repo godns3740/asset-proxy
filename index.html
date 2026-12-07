@@ -1614,12 +1614,18 @@ async function loadAll(opts = {}) {
 let xferFixing = false;
 async function autoFixXfers() {
   if (xferFixing || !S.me) return;
-  const list = myTx().filter(t => GENERIC_CARD[t.payment] && looksXfer(t));
+  // ① 카드로 찍힌 이체 → 계좌이체 ② 계좌이체로 찍힌 카드 가맹점(ANTHROPIC* 처럼 영문 + *) → 체크카드
+  const CARD_MERCHANT = /[A-Z]{3,}\*|\.COM\b/;
+  const list = [
+    ...myTx().filter(t => GENERIC_CARD[t.payment] && looksXfer(t)).map(t => [t, '계좌이체']),
+    ...myTx().filter(t => t.type === '지출' && t.payment === '계좌이체' && CARD_MERCHANT.test(String(t.memo || ''))).map(t => [t, '체크카드']),
+  ];
   if (!list.length) return;
   xferFixing = true;
   try {
-    for (let k = 0; k < list.length; k += 10) await Promise.all(list.slice(k, k + 10).map(t => api('transactions', { method: 'PATCH', body: { id: t.id, payment: '계좌이체' } }).then(() => { t.payment = '계좌이체'; })));
-    toast(`카드가 아닌 이체 ${list.length}건을 계좌이체로 바꿨어요`);
+    for (let k = 0; k < list.length; k += 10) await Promise.all(list.slice(k, k + 10).map(([t, to]) => api('transactions', { method: 'PATCH', body: { id: t.id, payment: to } }).then(() => { t.payment = to; })));
+    const nx = list.filter(x => x[1] === '계좌이체').length, nc = list.length - nx;
+    toast([nx ? `이체 ${nx}건을 계좌이체로` : '', nc ? `카드 결제 ${nc}건을 체크카드로` : ''].filter(Boolean).join(', ') + ' 바로잡았어요');
     if (S.tab === 'more') renderCards();
   } catch (e) { /* 다음에 다시 */ }
   finally { xferFixing = false; }
@@ -2045,9 +2051,11 @@ function looksXfer(t) {
   return t.category === '저축' || XFER_RE.test(name) || /\((?:토뱅|토스|카뱅|카카오)\s?[가-힣]{2,4}\)$|\([가-힣]{3}\)$/.test(name);
 }
 // 예전 묶음(신용카드/체크카드)에 적어 둔 카드사·끝 4자리와 같은, 알림에서 찾은 카드 이름
+// (카카오뱅크 문자의 (1385)처럼 끝 번호가 카드가 아니라 계좌 번호일 때도 있어서, 그 카드사 카드가 하나뿐이면 그걸로)
 function realCardKey(owner, c) {
   const want = `${c.issuer}${isCardCo(c.issuer) ? '' : ' 체크'} (${c.last4})`;
-  return txOf(owner).some(t => t.card === want) ? want : null;
+  const reals = [...new Set(txOf(owner).map(t => t.card).filter(k => k && (/^(.*?)(?: 체크)?(?: \(\d{4}\))?$/.exec(k) || [])[1] === c.issuer))];
+  return reals.includes(want) ? want : reals.length === 1 ? reals[0] : null;
 }
 function cardKeyOf(t, owner) {
   // 카드로 낸 것만 (결제수단이 계좌이체·페이·현금이면 카드 이름이 붙어 있어도 빼요)
@@ -2056,17 +2064,24 @@ function cardKeyOf(t, owner) {
   if (!raw) return null;
   const c = cardsOf(owner)[raw] || {};
   if (c.same) return c.same;
-  if (!t.card && c.issuer && c.last4) return realCardKey(owner, c) || raw;
+  if (!t.card && c.issuer) return realCardKey(owner, c) || raw;
   return raw;
 }
 // 카드사·끝 4자리: 알림에서 찾은 이름(예: '삼성카드 (1234)', '카카오뱅크 체크 (1385)')에서 읽고, 직접 고친 값이 있으면 그걸로
+// 예전 묶음(체크카드/신용카드)에 적어 둔 이름·끝 4자리가 이 카드로 합쳐졌으면 그 값도 같이 (직접 적은 게 우선)
+function cardConf(key, owner = S.me) {
+  const all = cardsOf(owner), own = all[key] || {};
+  if (GENERIC_CARD[key]) return own;
+  const g = Object.entries(all).find(([k, v]) => GENERIC_CARD[k] && v.issuer && !v.same && realCardKey(owner, v) === key);
+  return g ? { ...g[1], ...Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined && v !== '')) } : own;
+}
 function cardInfo(key, owner = S.me) {
-  const c = cardsOf(owner)[key] || {};
+  const c = cardConf(key, owner);
   const m = /^(.*?)(?: 체크)?(?: \((\d{4})\))?$/.exec(GENERIC_CARD[key] ? '' : key) || [];
   return { issuer: c.issuer || m[1] || '', last4: c.last4 || m[2] || '' };
 }
 const cardSub = (key, owner = S.me) => { const i = cardInfo(key, owner); return [i.issuer, i.last4 ? `끝 ${i.last4}` : ''].filter(Boolean).join(' · '); };
-const cardTitle = (key, owner = S.me) => (cardsOf(owner)[key] || {}).name || (GENERIC_CARD[key] ? (cardInfo(key, owner).issuer ? `${cardInfo(key, owner).issuer} ${GENERIC_CARD[key] === 'credit' ? '신용' : '체크'}` : `${key} (이름 없음)`) : key);
+const cardTitle = (key, owner = S.me) => cardConf(key, owner).name || (GENERIC_CARD[key] ? (cardInfo(key, owner).issuer ? `${cardInfo(key, owner).issuer} ${GENERIC_CARD[key] === 'credit' ? '신용' : '체크'}` : `${key} (이름 없음)`) : key);
 function cardKind(key, owner = S.me, txs = null) {
   const c = cardsOf(owner)[key] || {};
   if (c.kind) return c.kind;
@@ -2098,7 +2113,7 @@ function lastBillPaid(key, owner) {
 function cardSummary(owner) {
   const month = calMonth(today()), conf = cardsOf(owner), by = {};
   const add = k => (by[k] = by[k] || { key: k, spent: 0, n: 0, txs: [] });
-  Object.keys(conf).filter(k => !conf[k].same && !(GENERIC_CARD[k] && conf[k].issuer && conf[k].last4 && realCardKey(owner, conf[k]))).forEach(add);
+  Object.keys(conf).filter(k => !conf[k].same && !(GENERIC_CARD[k] && conf[k].issuer && realCardKey(owner, conf[k]))).forEach(add);
   txOf(owner).forEach(t => {
     if (t.type !== '지출') return;
     const k = cardKeyOf(t, owner); if (!k) return;
