@@ -1595,7 +1595,7 @@ async function loadAll(opts = {}) {
     const c = loadBootCache();
     if (opts.skipSame && c && c.raw === raw && Object.keys(S.people).length) return false;
     saveBootCache(raw);
-    setProfiles(prof); setPeople(prof.people); return true;
+    setProfiles(prof); setPeople(prof.people); setTimeout(autoFixXfers, 0); return true;
   }
   // 예전 방식 (사람마다 따로)
   try { if (!prof) prof = await api('profiles'); } catch (e) { if (e.message === 'unauthorized') throw e; }
@@ -1608,7 +1608,21 @@ async function loadAll(opts = {}) {
   const owners = S.profiles.map(p => p.owner);
   const data = await Promise.all(owners.map(load));
   setPeople(Object.fromEntries(owners.map((o, i) => [o, data[i]])));
+  setTimeout(autoFixXfers, 0);
   return true;
+}
+let xferFixing = false;
+async function autoFixXfers() {
+  if (xferFixing || !S.me) return;
+  const list = myTx().filter(t => GENERIC_CARD[t.payment] && looksXfer(t));
+  if (!list.length) return;
+  xferFixing = true;
+  try {
+    for (let k = 0; k < list.length; k += 10) await Promise.all(list.slice(k, k + 10).map(t => api('transactions', { method: 'PATCH', body: { id: t.id, payment: '계좌이체' } }).then(() => { t.payment = '계좌이체'; })));
+    toast(`카드가 아닌 이체 ${list.length}건을 계좌이체로 바꿨어요`);
+    if (S.tab === 'more') renderCards();
+  } catch (e) { /* 다음에 다시 */ }
+  finally { xferFixing = false; }
 }
 // 화면에 보여 줄 사람의 데이터를 S.tx 등에 올립니다
 function applyView(owner) {
@@ -2027,15 +2041,22 @@ const XFER_RE = /충전|적금|청약|예금|저축|이체|송금|토뱅|카뱅/
 function looksXfer(t) {
   if (t.card || t.type !== '지출') return false;
   const name = String(t.memo || '').split(' · ')[0];
-  return t.category === '저축' || XFER_RE.test(name) || /\((?:토뱅|토스|카뱅|카카오)?\s?[가-힣]{2,4}\)$/.test(name);
+  return t.category === '저축' || XFER_RE.test(name) || /\((?:토뱅|토스|카뱅|카카오)\s?[가-힣]{2,4}\)$|\([가-힣]{3}\)$/.test(name);
+}
+// 예전 묶음(신용카드/체크카드)에 적어 둔 카드사·끝 4자리와 같은, 알림에서 찾은 카드 이름
+function realCardKey(owner, c) {
+  const want = `${c.issuer}${isCardCo(c.issuer) ? '' : ' 체크'} (${c.last4})`;
+  return txOf(owner).some(t => t.card === want) ? want : null;
 }
 function cardKeyOf(t, owner) {
   // 카드로 낸 것만 (결제수단이 계좌이체·페이·현금이면 카드 이름이 붙어 있어도 빼요)
   if (!GENERIC_CARD[t.payment] || looksXfer(t)) return null;
   const raw = t.card || t.payment;
   if (!raw) return null;
-  const same = (cardsOf(owner)[raw] || {}).same;
-  return same || raw;
+  const c = cardsOf(owner)[raw] || {};
+  if (c.same) return c.same;
+  if (!t.card && c.issuer && c.last4) return realCardKey(owner, c) || raw;
+  return raw;
 }
 // 카드사·끝 4자리: 알림에서 찾은 이름(예: '삼성카드 (1234)', '카카오뱅크 체크 (1385)')에서 읽고, 직접 고친 값이 있으면 그걸로
 function cardInfo(key, owner = S.me) {
@@ -2076,7 +2097,7 @@ function lastBillPaid(key, owner) {
 function cardSummary(owner) {
   const month = calMonth(today()), conf = cardsOf(owner), by = {};
   const add = k => (by[k] = by[k] || { key: k, spent: 0, n: 0, txs: [] });
-  Object.keys(conf).filter(k => !conf[k].same).forEach(add);
+  Object.keys(conf).filter(k => !conf[k].same && !(GENERIC_CARD[k] && conf[k].issuer && conf[k].last4 && realCardKey(owner, conf[k]))).forEach(add);
   txOf(owner).forEach(t => {
     if (t.type !== '지출') return;
     const k = cardKeyOf(t, owner); if (!k) return;
