@@ -2022,7 +2022,9 @@ const txOf = owner => ((S.people || {})[owner] || {}).tx || [];
 const cardsOf = owner => (((S.profiles || []).find(p => p.owner === owner) || {}).settings || {}).cards || {};
 // 이 내역이 어느 카드로 모이는지 (예전 내역은 '신용카드'/'체크카드', 합치기를 정했으면 그 카드로)
 function cardKeyOf(t, owner) {
-  const raw = t.card || (GENERIC_CARD[t.payment] ? t.payment : null);
+  // 카드로 낸 것만 (결제수단이 계좌이체·페이·현금이면 카드 이름이 붙어 있어도 빼요)
+  if (!GENERIC_CARD[t.payment]) return null;
+  const raw = t.card || t.payment;
   if (!raw) return null;
   const same = (cardsOf(owner)[raw] || {}).same;
   return same || raw;
@@ -2173,7 +2175,8 @@ document.addEventListener('click', e => {
   paintCardSheet();
   const month = calMonth(today());
   const txs = txOf(owner).filter(t => t.type === '지출' && cardKeyOf(t, owner) === key && calMonth(t.date) === month).sort((a, b) => b.date.localeCompare(a.date));
-  $('#cd-tx').innerHTML = txs.length ? `<div class="fs-h" style="margin-top:16px">${+month.slice(5)}월 결제 ${txs.length}건</div>` + txs.slice(0, 40).map(txRow).join('') : '';
+  $('#cd-tx').innerHTML = txs.length ? `<div class="fs-h" style="margin-top:20px">${+month.slice(5)}월 결제 ${txs.length}건</div>
+    ${mine ? '<div class="cd-note" style="margin:2px 0 6px">카드 앱 금액과 다르면, 카드가 아닌 이체는 눌러서 결제수단을 \'계좌이체\'로 바꿔 주세요. 카드 사용액에서 빠져요.</div>' : ''}` + txs.map(txRow).join('') : '';
   openSheet('#sh-card');
 });
 $('#cd-flip').addEventListener('click', async () => {
