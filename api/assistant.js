@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaTool } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { requireAuth, canSee, primaryOwner, dbHeaders, DB } from './_auth.js';
 import { matchFixed } from './sms.js';
+import { hiddenFor } from './_hide.js';
 
 // 대화로 고치기: "두우정보통신은 인터넷비야" 처럼 말하면 내역·고정지출·카테고리·자산·설정을 찾아보고 바꿀 내용을 제안합니다.
 //  POST /api/assistant                 { messages: [{role, content}] }  → { reply, proposal: { summary, changes } | null }
@@ -93,7 +94,8 @@ export default async function handler(req, res) {
           if (a.max_amount != null) q.push(`amount=lte.${a.max_amount}`);
           if (a.fixed_only) q.push('is_fixed=eq.true');
           const who = ownerOf(a.owner);
-          const [list, fixed] = await Promise.all([rows(`transactions?${q.join('&')}`), rows(`fixed_expenses?select=name,amount,category,is_active&owner=eq.${enc(who)}`)]);
+          const [all, fixed, hide] = await Promise.all([rows(`transactions?${q.join('&')}`), rows(`fixed_expenses?select=name,amount,category,is_active&owner=eq.${enc(who)}`), hiddenFor([who], me)]);
+          const list = all.filter(t => !hide.has(Number(t.id)));   // 짝꿍이 숨긴 내역은 빼요
           // 고정지출로 표시된 내역이 실제로 어느 고정지출 항목과 연결되는지 (앱과 같은 이름·별칭 규칙)
           return JSON.stringify(list.map(t => t.is_fixed ? { ...t, fixed_item: (matchFixed(String(t.memo || '').split(' · ')[0], fixed, Number(t.amount)) || {}).name || null } : t));
         },
