@@ -2,6 +2,7 @@ import { requireAuth } from './_auth.js';
 import { parseSms, pickCategory } from './_sms-parse.js';
 import { parsePush } from './_push-parse.js';
 import { recordMissed } from './_support.js';
+import { instOf, cardOf } from './_inst.js';
 import { findSettleTarget, SETTLE_CAT } from './_settle.js';
 
 // 아이폰 단축어가 은행 문자를, 안드로이드 '가계부 연결' 앱이 은행·카드 앱 알림을 보내면 거래내역에 저장합니다.
@@ -199,6 +200,10 @@ export default async function handler(req, res) {
     const shown = fixedHit && !norm(p.merchant).includes(norm(fixedHit.name)) ? `${fixedHit.name} (${p.merchant})` : p.merchant;
     const memo = p.time ? `${shown} · ${p.time}` : shown;
     const tx = { date: p.date, type: p.type, category, payment: guessPayment(p, ruleCategory, fixedHit), memo, amount: p.amount, is_fixed: !!fixedHit, owner: me };
+    // 어느 은행·카드 알림인지(source), 어느 카드인지(card), 문자/앱 알림(via) — docs/supabase-cards.sql 의 칸
+    const via = fromApp && !/Web\s*발신/.test(text) ? 'push' : 'sms';
+    const source = instOf(text, appName) || (p.bank || null);
+    Object.assign(tx, { source, via, card: cardOf(text, tx.payment, source) });
 
     // 내 다른 계좌로 보내서 내는 고정지출 (예: 한화생명·여행 적립): settings.selfFixed 에 적은 항목과 금액이 같으면 고정지출로 기록
     const selfFixed = (profile.settings.selfFixed || []).filter(Boolean);
@@ -310,6 +315,26 @@ export default async function handler(req, res) {
       }
     }
 
+    // 같은 거래가 문자와 앱 알림으로 둘 다 오면 (은행이 둘 다 보내는 경우) 한 번만: 3분 안, 같은 금액·종류, 받은 경로가 다를 때
+    {
+      const from = new Date(Date.parse(p.date) - 86400e3).toISOString().slice(0, 10), to = new Date(Date.parse(p.date) + 86400e3).toISOString().slice(0, 10);
+      const rr = await fetch(`${base}/transactions?select=id,date,memo,via,card,source${mine}&type=eq.${q(tx.type)}&amount=eq.${tx.amount}&date=gte.${from}&date=lte.${to}`, { headers: headers() });
+      const same = rr.ok ? await rr.json().catch(() => []) : [];   // 칸이 아직 없으면 (SQL 실행 전) 건너뜀
+      // 알림에 시각이 없으면 받은 지금 시각으로 (알림은 거래 직후에 오니까)
+      const k = new Date(Date.now() + 9 * 3600e3), nowHM = `${String(k.getUTCHours()).padStart(2, '0')}:${String(k.getUTCMinutes()).padStart(2, '0')}`;
+      const at = minutesOf(tx.date, memoTime(tx.memo) || (tx.date === k.toISOString().slice(0, 10) ? nowHM : null));
+      const twin = Array.isArray(same) && at != null ? same.find(t => t.via && t.via !== via && Math.abs((minutesOf(t.date, memoTime(t.memo)) ?? 1e9) - at) <= 3) : null;
+      if (twin) {
+        // 먼저 온 쪽이 가게 이름을 못 찾았으면 이번 이름으로 채움
+        const fix = {};
+        if (WEAK_MERCHANT.test(String(twin.memo || '').split(' · ')[0]) && !WEAK_MERCHANT.test(p.merchant)) fix.memo = tx.memo;
+        if (!twin.card && tx.card) fix.card = tx.card;
+        if (!twin.source && tx.source) fix.source = tx.source;
+        if (Object.keys(fix).length) await fetch(`${base}/transactions?id=eq.${twin.id}`, { method: 'PATCH', headers: headers(), body: JSON.stringify(fix) });
+        return res.status(200).json({ ok: true, duplicate: true, id: twin.id, message: `이미 기록됨 (${via === 'push' ? '문자' : '앱 알림'}로 먼저 옴): ${p.merchant} ${won(p.amount)}` });
+      }
+    }
+
     // 같은 문자를 두 번 보내도 한 번만 저장합니다.
     const dr = await fetch(`${base}/transactions?select=id${mine}&date=eq.${p.date}&type=eq.${q(p.type)}&amount=eq.${p.amount}&memo=eq.${q(tx.memo)}&limit=1`, { headers: headers() });
     const dup = await dr.json();
@@ -317,8 +342,13 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, duplicate: true, id: dup[0].id, message: `이미 기록됨: ${p.merchant} ${won(p.amount)}` });
     }
 
-    const ir = await fetch(`${base}/transactions`, { method: 'POST', headers: headers(), body: JSON.stringify(tx) });
-    const saved = await ir.json();
+    let ir = await fetch(`${base}/transactions`, { method: 'POST', headers: headers(), body: JSON.stringify(tx) });
+    let saved = await ir.json();
+    if (!ir.ok && /card|source|via/.test(String(saved?.message || ''))) {   // 새 칸이 아직 없으면 빼고 저장
+      const { card, source, via: v, ...rest } = tx;
+      ir = await fetch(`${base}/transactions`, { method: 'POST', headers: headers(), body: JSON.stringify(rest) });
+      saved = await ir.json();
+    }
     if (!ir.ok) return res.status(502).json({ ok: false, message: `저장 실패: ${saved?.message || ir.status}`, detail: saved });
     const sign = p.type === '수입' ? '+' : '-';
     if (settleNote) return res.status(201).json({ ok: true, id: saved?.[0]?.id, transaction: tx, message: `정산 +${won(p.amount)} (${p.merchant}) · ${settleNote}${syncMsg}` });
