@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'crypto';
 import { sendMail as send } from './_mail.js';
 import { requireAuth } from './_auth.js';
+import { hiddenSet } from './_hide.js';
 import { makeBudget, reportCycleForToday, todayKST, addDays } from './_budget.js';
 import { buildReport, renderPdf, notifyText, mailHtml } from './_report.js';
 
@@ -22,11 +23,12 @@ function isCron(req) {
   return given.length === want.length && timingSafeEqual(given, want);
 }
 
-async function load(owner) {
+async function load(owner, viewer) {
   const who = `&owner=eq.${encodeURIComponent(owner)}`;
   const get = async (t, extra = who) => { const r = await fetch(`${SUPABASE_URL}/rest/v1/${t}?select=*${extra}`, { headers: sbHeaders() }); const d = await r.json(); return Array.isArray(d) ? d : []; };
-  const [tx, fixed, cats, assets, prof] = await Promise.all([get('transactions'), get('fixed_expenses'), get('categories'), get('assets'), get('profiles', who)]);
+  let [tx, fixed, cats, assets, prof] = await Promise.all([get('transactions'), get('fixed_expenses'), get('categories'), get('assets'), get('profiles', who)]);
   const pr = prof[0] || {};
+  if (viewer && viewer !== owner) { const h = hiddenSet(pr.settings); tx = tx.filter(t => !h.has(Number(t.id))); }   // 짝꿍이 숨긴 내역은 빼요
   return { budget: makeBudget({ tx, fixed, assets, payday: pr.payday || 25, paydayRule: pr.payday_rule || 'before' }), cats };
 }
 
@@ -54,7 +56,7 @@ export default async function handler(req, res) {
   const owner = cron ? (process.env.APP_OWNER || '규원') : (q.owner || req.owner);
 
   try {
-    const { budget, cats } = await load(owner);
+    const { budget, cats } = await load(owner, cron ? null : req.owner);
     const today = todayKST();
     const paydayKey = reportCycleForToday(budget, today);
 

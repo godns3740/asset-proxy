@@ -835,6 +835,33 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 .cs.open .cs-help{margin:2px 0 14px;line-height:1.5}
 .as-r{padding:9px 0}
 .bk-row,.link-row{line-height:1.4}
+/* v65 사람 전환: 겹친 아바타 */
+.who{gap:12px;margin:2px 0 18px}
+.who-sw{position:relative;width:60px;height:38px;flex:none;padding:0;border:0;background:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;cursor:pointer}
+.who-av{position:absolute;top:0;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;border:2px solid var(--bg);transition:transform .2s ease,opacity .2s ease}
+.who-av.me{background:#1d2d4a;color:#6ea8ff}
+.who-av.pt{background:#3a1f30;color:#f472b6}
+.who-av.front{left:0;z-index:1}
+.who-av.back{left:22px;opacity:.5}
+.who-sw.flip .who-av.front{transform:translateX(22px) scale(.9);opacity:.5}
+.who-sw.flip .who-av.back{transform:translateX(-22px);opacity:1}
+.who-lb{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.35;cursor:pointer;user-select:none;-webkit-user-select:none}
+.who-lb b{font-size:15px;font-weight:600}
+.who-lb i{font-style:normal;font-size:12px;color:var(--muted);word-break:keep-all}
+body.readonly .who-lb b{color:#f472b6}
+/* 이모지 반응 */
+.rx-chip{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;font-size:13px;line-height:1;padding:3px 5px;border-radius:999px;background:var(--surface2);vertical-align:1px}
+.rx-pick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.rx-pick button{font-size:30px;padding:14px 0;border-radius:16px;background:var(--surface2);border:2px solid transparent;cursor:pointer;touch-action:manipulation}
+.rx-pick button.on{border-color:var(--accent);background:var(--accent-dim)}
+/* 숨기기 */
+.badge.hid{background:rgba(148,163,184,.16);color:#94a3b8}
+.hide-note{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.hb-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px;border-radius:18px;background:var(--surface2);margin-bottom:6px}
+.hb-card b{display:block;font-size:16px}
+.hb-card span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+.hb-price{font-size:20px;font-weight:700}
+.pair-tg .pr-ic{font-size:22px}
 </style>
 </head>
 <body>
@@ -875,7 +902,8 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
     <!-- TOGETHER -->
     <section id="v-together" data-view class="hidden">
       <div class="top">
-        <h1>함께 보기</h1>
+        <button class="back-btn" data-go="more" aria-label="뒤로">‹</button>
+        <h1 style="margin-right:auto">함께 보기</h1>
         <div class="cycle-nav">
           <button data-cycle="-1" aria-label="이전 달">‹</button>
           <button data-cycle="1" aria-label="다음 달">›</button>
@@ -1164,11 +1192,31 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
   <div class="field"><label>결제수단</label><div class="pick" id="t-pay"></div></div>
   <div class="field"><label class="check"><input type="checkbox" id="t-fixed"> 고정지출 (쓴 돈 합계에서 빼기)</label></div>
   <div class="field"><label class="check"><input type="checkbox" id="t-except"> 특별 지출 · 이번 달 예산에서 빼기 (생신 선물, 큰 경조사 등)</label></div>
+  <div class="field hidden" id="t-hide-box"><label class="check"><input type="checkbox" id="t-hide"> <span>🙈 짝꿍에게 숨기기 <span class="hide-note" id="t-hide-note"></span></span></label></div>
   <div class="field hidden" id="t-settle-box"><label class="check"><input type="checkbox" id="t-settle"> <span id="t-settle-label">정산 · 내가 낸 결제에서 빼기</span></label></div>
   <div class="sheet-actions">
     <button class="btn danger hidden" id="t-del">삭제</button>
     <button class="btn ghost" data-close>취소</button>
     <button class="btn primary" id="t-save">저장</button>
+  </div>
+</div>
+
+<div class="sheet" id="sh-react" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h3 id="rx-title"></h3>
+  <div class="sub" id="rx-sub" style="margin:-4px 0 16px;font-size:13px"></div>
+  <div class="rx-pick" id="rx-pick"></div>
+  <button class="st-skip hidden" id="rx-del" style="margin-top:14px">이모지 지우기</button>
+</div>
+
+<div class="sheet" id="sh-hidebuy" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h3>숨기기 더 쓰기</h3>
+  <div class="sub" style="margin:-4px 0 18px;font-size:14px;line-height:1.6;word-break:keep-all">숨기기는 달마다 1건 무료예요.<br>이번 달 무료 숨기기를 이미 써서, 더 숨기려면 횟수가 필요해요.</div>
+  <div class="hb-card"><div><b>숨기기 5회</b><span id="hb-left"></span></div><div class="num hb-price">4,000원</div></div>
+  <div class="sheet-actions">
+    <button class="btn ghost" data-close>닫기</button>
+    <button class="btn primary" id="hb-buy">4,000원 결제하기</button>
   </div>
 </div>
 
@@ -1402,7 +1450,7 @@ const S = {
   edit: { tx: null, fx: null, cat: null, asset: null }, assets: [],
   me: null, view: null, profiles: [], people: {}, profile: {}, dataOwner: null,
 };
-const readOnly = () => S.view !== 'together' && S.view !== S.me;
+const readOnly = () => S.view !== S.me;
 const nameOf = owner => (S.profiles.find(p => p.owner === owner) || {}).display_name || owner;
 
 // ─── 월급 사이클 ─────────────────────────────────────────────
@@ -1569,7 +1617,7 @@ function setProfiles(prof) {
   S.me = (prof && prof.me) || S.me || '규원';
   S.profiles = prof && Array.isArray(prof.profiles) && prof.profiles.length ? prof.profiles : [{ owner: S.me, display_name: S.me, payday: 25, payday_rule: 'before', setup_done: true }];
   S.profiles = [...S.profiles].sort((a, b) => (b.owner === S.me) - (a.owner === S.me));   // 나를 먼저
-  if (!S.view || (S.view !== 'together' && !S.profiles.some(p => p.owner === S.view))) S.view = S.me;
+  if (!S.view || !S.profiles.some(p => p.owner === S.view)) S.view = S.me;   // 처음 켤 땐 항상 내 화면
 }
 const normPerson = d => ({
   tx: (Array.isArray(d.tx) ? d.tx : []).map(t => ({ ...t, amount: Number(t.amount) || 0 })),
@@ -1644,20 +1692,38 @@ function withPerson(owner, fn) { commitView(); const prev = S.dataOwner; applyVi
 function setView(v) {
   commitView();
   S.view = v;
-  if (v !== 'together') applyView(v);
-  else applyView(S.me);
+  applyView(v);
   S.rvDraft = null; S.rvSkip.clear(); S.txCats.clear(); S.calSel = null;
   S.cycle = cycleOf(today());   // 사람마다 월급날이 달라서 그 사람의 이번 달로
-  if (v === 'together') S.tgMonth = cycleMonth(S.cycle);
-  go(v === 'together' ? 'together' : (S.tab === 'together' ? 'home' : S.tab));
+  go(S.tab);
 }
+// 사람 전환: 아바타 두 개를 겹쳐 두고(뒤는 흐리게), 두 번 누르면 상대 화면으로
+const WHO_OFF = ['chat', 'review', 'setup', 'settings', 'cats', 'fxsetup', 'together'];
+const nextPerson = () => { const i = S.profiles.findIndex(p => p.owner === S.view); return (S.profiles[(i + 1) % S.profiles.length] || {}).owner || S.me; };
 function renderWho() {
   const box = $('#who');
-  if (S.profiles.length < 2) { box.classList.add('hidden'); return; }
+  if (S.profiles.length < 2 || WHO_OFF.includes(S.tab)) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
-  const opts = [...S.profiles.map(p => [p.owner, p.display_name || p.owner]), ['together', '함께']];
-  box.innerHTML = `<div class="seg">${opts.map(([v, l]) => `<button data-view-person="${esc(v)}" class="${S.view === v ? 'on' : ''}">${esc(l)}${v === S.me ? ' (나)' : ''}</button>`).join('')}</div>`;
+  const cur = S.view, alt = nextPerson();
+  const av = (o, cls) => `<span class="who-av ${cls} ${o === S.me ? 'me' : 'pt'}">${esc([...(nameOf(o) || '?')][0])}</span>`;
+  box.innerHTML = `<button class="who-sw" id="who-sw" aria-label="두 번 누르면 ${esc(nameOf(alt))}님 화면">${av(alt, 'back')}${av(cur, 'front')}</button>
+    <span class="who-lb">${cur === S.me
+      ? `<b>내 화면</b><i>두 번 누르면 ${esc(nameOf(alt))}님 화면</i>`
+      : `<b>${esc(nameOf(cur))}님 화면</b><i>내역을 누르면 이모지를 남길 수 있어요</i>`}</span>`;
 }
+let whoTap = 0, whoHint = null;
+document.addEventListener('click', e => {
+  if (!e.target.closest('#who')) return;
+  const now = Date.now();
+  if (now - whoTap < 420) {
+    whoTap = 0; clearTimeout(whoHint);
+    const sw = $('#who-sw'); if (sw) sw.classList.add('flip');
+    setTimeout(() => setView(nextPerson()), 120);
+  } else {
+    whoTap = now; clearTimeout(whoHint);
+    whoHint = setTimeout(() => { if (whoTap === now) toast(`두 번 누르면 ${nameOf(nextPerson())}님 화면으로 바뀌어요`); }, 450);
+  }
+});
 
 // ─── 렌더: 홈 ────────────────────────────────────────────────
 function startItems() {
@@ -1815,6 +1881,15 @@ const needsReview = t => t.type === '지출' && !t.is_fixed && t.subcategory !==
   && (isTossUnknown(t) || isPlatformPay(t) || ((!t.category || t.category === '기타') && isAutoRecorded(t)));
 const reviewAll = () => S.tx.filter(needsReview).sort((a, b) => (b.date + memoTime(b)).localeCompare(a.date + memoTime(a)));
 // opts.card: 카드 화면용 (카드 앱처럼 결제 금액 그대로, 내 몫은 빼고, 결제수단 대신 날짜)
+// 이모지 반응: 남긴 사람의 settings.reacts = { 내역 id: 이모지 }. 내역 주인이 아닌 사람 것만
+const myProf = () => S.profiles.find(p => p.owner === S.me) || {};
+function reactsOf(t) {
+  if (S.profiles.length < 2) return [];
+  return S.profiles.filter(p => p.owner !== (t.owner || S.dataOwner)).map(p => ({ who: p.display_name || p.owner, e: ((p.settings || {}).reacts || {})[t.id] })).filter(r => r.e);
+}
+// 짝꿍에게 숨긴 내 내역
+const myHidden = () => (myProf().settings || {}).hidden || [];
+const isHiddenTx = t => (t.owner || S.dataOwner) === S.me && S.profiles.length > 1 && myHidden().some(h => Number(h.id) === t.id);
 function txRow(t, opts = {}) {
   const c = catColor(t.category);
   const [title, time] = String(t.memo || '').split(' · ');
@@ -1822,7 +1897,7 @@ function txRow(t, opts = {}) {
   const tg = isSettle(t) ? S.tx.find(x => x.id === settleTarget(t)) : null;
   return `<button class="tx" data-tx="${t.id}">
     <span class="ic" style="background:${esc(c)}22;color:${esc(c)}">${esc((t.category || '?').slice(0, 1))}</span>
-    <span class="body"><span class="t1" style="display:block">${esc(title || t.category)}${t.is_fixed ? '<span class="badge">고정</span>' : ''}${isExcluded(t) ? '<span class="badge">예외</span>' : ''}${isSettle(t) ? '<span class="badge">정산</span>' : ''}${needsReview(t) ? '<span class="badge warn">확인 필요</span>' : ''}</span>
+    <span class="body"><span class="t1" style="display:block">${esc(title || t.category)}${isHiddenTx(t) ? '<span class="badge hid">숨김</span>' : ''}${reactsOf(t).map(r => `<span class="rx-chip" title="${esc(r.who)}">${esc(r.e)}</span>`).join('')}${t.is_fixed ? '<span class="badge">고정</span>' : ''}${isExcluded(t) ? '<span class="badge">예외</span>' : ''}${isSettle(t) ? '<span class="badge">정산</span>' : ''}${needsReview(t) ? '<span class="badge warn">확인 필요</span>' : ''}</span>
       <span class="t2" style="display:block">${opts.card ? `${mdOf(t.date)}${time ? ' ' + esc(time) : ''} · ${esc(t.category)}` : `${tg ? `${esc(memoName(tg))}에서 뺌` : esc(t.category)}${t.card ? ' · ' + esc(cardTitle(t.card, t.owner)) + (cardKind(t.card, t.owner, S.tx) === 'credit' ? ' 신용' : ' 체크') : t.payment ? ' · ' + esc(t.payment) : ''}${time ? ' · ' + esc(time) : ''}`}</span></span>
     <span class="amt-col"><span class="amt num ${t.type === '수입' ? (isSettle(t) ? 'muted' : 'up') : ''}" style="display:block">${signed(t.amount, t.type)}</span>${back ? `<span class="num" style="display:block;font-size:11px;color:var(--accent)">내 몫 ${W(t.amount - back)}</span>` : ''}</span>
   </button>`;
@@ -3237,7 +3312,6 @@ function render() {
   if (!S.cycle) S.cycle = cycleOf(today());   // 불러오는 중에 탭을 눌러도 '이번 달' 기준으로
   _fxCache.clear();
   document.body.classList.toggle('readonly', readOnly());
-  document.body.classList.toggle('together', S.view === 'together');
   renderWho();
   if (S.tab === 'together') { renderTogether(); return; }
   if (S.tab === 'setup') { if (readOnly()) { go('home'); return; } renderSetup(); return; }
@@ -3262,7 +3336,7 @@ function render() {
 function go(tab) {
   S.tab = tab;
   $$('[data-view]').forEach(v => v.classList.toggle('hidden', v.id !== 'v-' + tab));
-  $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === (tab === 'settings' ? 'more' : tab)));
+  $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === (tab === 'settings' || tab === 'together' ? 'more' : tab)));
   $('#fab').classList.toggle('hidden', ['more', 'settings', 'fixed', 'review', 'assets', 'together', 'setup', 'chat', 'cats', 'fxsetup'].includes(tab));
   document.body.classList.toggle('on-fs', tab === 'fxsetup');
   document.body.classList.toggle('onb', tab === 'setup' && !(S.profile && S.profile.setup_done));
@@ -3339,8 +3413,41 @@ function renderTxPickers() {
   $('#t-cats').innerHTML = cats.map(c => `<button data-c="${esc(c.name)}" class="${c.name === txDraft.category ? 'on' : ''}"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`).join('');
   $('#t-pay').innerHTML = PAYMENTS.map(p => `<button data-p="${esc(p)}" class="${p === txDraft.payment ? 'on' : ''}">${esc(p)}</button>`).join('');
 }
+const RX = ['👍', '😂', '😮', '🥲', '💸', '❤️', '🔥', '🙏'];
+let rxTx = null;
+function openReact(t) {
+  rxTx = t;
+  const mine = ((myProf().settings || {}).reacts || {})[t.id];
+  $('#rx-title').textContent = `${memoName(t) || t.category} ${t.type === '수입' ? '+' : '-'}${W(t.amount)}`;
+  $('#rx-sub').textContent = `${nameOf(S.view)}님 내역에 이모지를 남겨요. ${nameOf(S.view)}님 화면에도 보여요.`;
+  $('#rx-pick').innerHTML = RX.map(e => `<button data-rx="${e}" class="${mine === e ? 'on' : ''}">${e}</button>`).join('');
+  $('#rx-del').classList.toggle('hidden', !mine);
+  openSheet('#sh-react');
+}
+async function saveReact(e) {
+  const t = rxTx; if (!t) return;
+  const me = myProf(), st = me.settings || {};
+  const reacts = { ...(st.reacts || {}) };
+  if (e) reacts[t.id] = e; else delete reacts[t.id];
+  const keys = Object.keys(reacts); if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(k => delete reacts[k]);
+  const settings = { ...st, reacts };
+  closeSheets();
+  try {
+    await api('profiles', { method: 'PATCH', body: { settings } });
+    me.settings = settings; render();
+    toast(e ? `${e} 남겼어요` : '이모지를 지웠어요');
+  } catch (err) { toast(err.message); }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-rx]');
+  if (b) return saveReact(b.dataset.rx);
+  if (e.target.closest('#rx-del')) saveReact(null);
+});
 function openTx(id) {
-  if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
+  if (readOnly()) {
+    const rt = id ? S.tx.find(x => x.id === id) : null;
+    return rt ? openReact(rt) : toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
+  }
   const t = id ? S.tx.find(x => x.id === id) : null;
   S.edit.tx = t ? t.id : null;
   txDraft = t ? { type: t.type, category: t.category, payment: t.payment || '' } : { type: '지출', category: '', payment: '체크카드' };
@@ -3354,12 +3461,53 @@ function openTx(id) {
   $('#t-settle-box').classList.toggle('hidden', !(t && isSettle(t)));
   if (t && isSettle(t)) { const tg = S.tx.find(x => x.id === settleTarget(t)); $('#t-settle').checked = true; $('#t-settle-label').textContent = `정산 · ${tg ? memoName(tg) + ' ' + W(tg.amount) : '대신 낸 결제'}에서 빼기 (끄면 수입으로)`; }
   $('#t-del').classList.toggle('hidden', !t);
+  paintHide(t);
   renderTxPickers();
   $('#t-sms-box').classList.toggle('hidden', !!t);
   $('#t-sms-area').classList.add('hidden'); $('#t-sms-text').value = '';
   openSheet('#sh-tx');
   if (!t) setTimeout(() => $('#t-amount').focus(), 250);
 }
+// 짝꿍에게 숨기기: 달마다 1건 무료, 더 숨기려면 산 횟수 사용 (서버가 확인)
+function hideNote(t) {
+  const st = myProf().settings || {}, month = t.date.slice(0, 7), m = Number(month.slice(5));
+  const freeUsed = myHidden().some(h => h.month === month && !h.paid && Number(h.id) !== t.id);
+  const credits = Math.max(0, Number(st.hideCredits) || 0);
+  return { freeUsed, credits, text: `${m}월 무료 ${freeUsed ? '0' : '1'}회 남음${credits ? ` · 산 횟수 ${credits}회` : ''}` };
+}
+function paintHide(t) {
+  const show = !!t && S.profiles.length > 1 && (t.owner || S.me) === S.me;
+  $('#t-hide-box').classList.toggle('hidden', !show);
+  if (!show) return;
+  $('#t-hide').checked = isHiddenTx(t);
+  $('#t-hide-note').textContent = isHiddenTx(t) ? `${nameOf(nextPerson())}님에게 안 보여요` : hideNote(t).text;
+}
+$('#t-hide').addEventListener('change', async e => {
+  const t = S.tx.find(x => x.id === S.edit.tx); if (!t) return;
+  const on = e.target.checked, partner = nameOf(nextPerson());
+  if (on) {
+    const n = hideNote(t);
+    if (n.freeUsed && !n.credits) { e.target.checked = false; return openHideBuy(); }
+    if (n.freeUsed && !(await ask({ title: '숨기기 1회를 쓸까요?', body: `${Number(t.date.slice(5, 7))}월 무료 숨기기는 이미 썼어요.\n산 횟수 1회를 써서 숨겨요 (남은 ${n.credits}회).`, ok: '숨기기' }))) { e.target.checked = false; return; }
+  } else if (myHidden().some(h => Number(h.id) === t.id && h.paid)) {
+    if (!(await ask({ title: '다시 보이게 할까요?', body: `${partner}님에게 다시 보여요.\n이 내역에 쓴 숨기기 1회는 돌아오지 않아요.`, ok: '보이게 하기' }))) { e.target.checked = true; return; }
+  }
+  e.target.disabled = true;
+  try {
+    const r = await api('profiles?action=hide', { method: 'PATCH', body: { id: t.id, on } });
+    const me = myProf(); me.settings = { ...(me.settings || {}), hidden: r.hidden, hideCredits: r.hideCredits };
+    toast(on ? `${partner}님에게 안 보이게 숨겼어요` : `${partner}님에게 다시 보여요`);
+    paintHide(t); render();
+  } catch (err) {
+    e.target.checked = !on;
+    if (/무료 숨기기를 이미/.test(err.message)) openHideBuy(); else toast(err.message);
+  } finally { e.target.disabled = false; }
+});
+function openHideBuy() {
+  $('#hb-left').textContent = `지금 남은 횟수 ${Math.max(0, Number((myProf().settings || {}).hideCredits) || 0)}회`;
+  closeSheets(); setTimeout(() => openSheet('#sh-hidebuy'), 180);
+}
+$('#hb-buy').addEventListener('click', () => toast('결제는 곧 열려요. 조금만 기다려 주세요 🙏'));
 async function saveTx() {
   const amount = digits($('#t-amount').value);
   if (!amount) return toast('금액을 입력해 주세요');
@@ -3637,8 +3785,11 @@ function renderPair() {
   const others = S.profiles.filter(p => p.owner !== S.me);
   $('#pair-body').innerHTML = others.length
     ? others.map(p => `<div class="pf-row pair-row">${avatarOf(p.display_name || p.owner)}<div class="grow"><div class="pf-name" style="font-size:16px">${esc(p.display_name || p.owner)} <span class="badge">짝꿍</span></div><div class="pf-sub">서로의 내역을 볼 수 있어요</div></div><button class="btn small ghost" id="pair-off">연결 끊기</button></div>`).join('')
+      + `<button class="pair-add pair-tg" data-tg-open><span class="pr-ic">💞</span><span class="grow"><b>${monthName(myNowMonth())} 함께 보기</b><span>둘의 수입·지출을 나란히 봐요</span></span><span class="chev">›</span></button>`
     : `<button class="pair-add" data-pair-open><span class="pr-ic">💑</span><span class="grow"><b>짝꿍 연결하기</b><span>연결하면 서로의 내역을 함께 볼 수 있어요</span></span><span class="chev">›</span></button>`;
 }
+const myNowMonth = () => withPerson(S.me, () => cycleMonth(cycleOf(today())));
+document.addEventListener('click', e => { if (e.target.closest('[data-tg-open]')) { S.tgMonth = myNowMonth(); go('together'); } });
 function pairStep(step) {
   $('#pr-intro').classList.toggle('hidden', step !== 'intro');
   $('#pr-code-view').classList.toggle('hidden', step !== 'code');
