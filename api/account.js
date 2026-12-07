@@ -1,6 +1,6 @@
 import { randomBytes } from 'crypto';
 import { sendMail } from './_mail.js';
-import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPassword } from './_auth.js';
+import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPassword, isLegacyUser } from './_auth.js';
 
 // 계정: 회원가입·로그인·로그아웃, 단축어 키, 함께 쓰기(초대 코드)
 // POST /api/account?action=signup  { email, password, name }        → { token }
@@ -14,7 +14,12 @@ import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPas
 // POST /api/account?action=invite                       → { code, expires_at }
 // POST /api/account?action=join    { code }             초대 코드로 그룹 합치기
 // POST /api/account?action=leave                        그룹에서 나가기 (내 데이터는 그대로)
-// POST /api/account?action=delete  { password }         회원 탈퇴: 내 데이터 전부 삭제 (예전 비밀번호 사용자는 불가)
+// POST /api/account?action=delete  { password | confirm } 회원 탈퇴: 내 데이터 전부 삭제 (예전 비밀번호 사용자는 불가, 카카오로만 가입했으면 confirm '탈퇴')
+// 카카오 로그인 (환경변수 KAKAO_REST_KEY, 선택 KAKAO_CLIENT_SECRET. 카카오에 등록할 Redirect URI: https://<주소>/auth/kakao)
+// POST /api/account?action=kakao-start { mode: 'login'|'link' } → { url, state }  (link 는 로그인 필요)
+// GET  /auth/kakao?code&state  (= ?action=kakao-callback)  카카오가 돌려보내는 곳. 결과를 기록하고 안내 화면
+// POST /api/account?action=kakao-poll  { state }         → { pending } | { token, isNew } | { linked }
+// POST /api/account?action=kakao-unlink                   카카오 연결 끊기 (다른 로그인 방법이 있을 때만)
 const enc = encodeURIComponent;
 const db = (path, opts = {}) => fetch(`${DB()}/${path}`, { ...opts, headers: dbHeaders() });
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -40,6 +45,85 @@ async function sendResetMail(to, link) {
       <p style="margin:24px 0"><a href="${link}" style="display:inline-block;background:#3182f6;color:#fff;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:600">새 비밀번호 정하기</a></p>
       <p style="font-size:13px;line-height:1.6;color:#8b95a1">직접 요청하지 않았다면 이 메일은 무시해 주세요. 비밀번호는 바뀌지 않아요.</p></div>`,
   });
+}
+
+// ── 카카오 로그인 ──
+// 연결 기록: app_tokens 에 kind 'kakao', token_hash 'kakao:'+sha256(카카오 회원번호) (로그인 토큰 해시와 모양이 달라 로그인에 쓸 수 없음)
+// 진행 중 표시: kind 'kstate', token_hash sha256(state), label 'login'|'link' → 끝나면 'done:login[:new]'|'done:link'|'err:메시지'
+const KAKAO_MIN = 10;
+const kakaoIdHash = id => 'kakao:' + hashToken('kakao:' + id);
+const kakaoRedirect = req => `https://${req.headers['x-forwarded-host'] || req.headers.host}/auth/kakao`;
+async function kakaoState(state) {
+  const h = hashToken(state);
+  const r = await db(`app_tokens?select=owner,kind,label,token_hash,created_at&token_hash=eq.${h}&limit=1`);
+  const t = r.ok ? (await r.json())[0] : null;
+  if (!t || t.token_hash !== h || t.kind !== 'kstate' || Date.now() - new Date(t.created_at).getTime() > KAKAO_MIN * 60e3) return null;
+  return { ...t, h };
+}
+async function kakaoUser(req, code) {
+  const form = new URLSearchParams({ grant_type: 'authorization_code', client_id: process.env.KAKAO_REST_KEY, redirect_uri: kakaoRedirect(req), code });
+  if (process.env.KAKAO_CLIENT_SECRET) form.set('client_secret', process.env.KAKAO_CLIENT_SECRET);
+  const tr = await fetch('https://kauth.kakao.com/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' }, body: form });
+  const tk = await tr.json().catch(() => ({}));
+  if (!tr.ok || !tk.access_token) throw new Error('카카오 인증에 실패했어요' + (tk.error_code ? ` (${tk.error_code})` : ''));
+  const ur = await fetch('https://kapi.kakao.com/v2/user/me', { headers: { Authorization: `Bearer ${tk.access_token}` } });
+  const u = await ur.json().catch(() => ({}));
+  if (!ur.ok || !u.id) throw new Error('카카오 정보를 받지 못했어요');
+  const nick = (u.kakao_account && u.kakao_account.profile && u.kakao_account.profile.nickname) || (u.properties && u.properties.nickname) || '';
+  return { id: String(u.id), nick: String(nick).trim().slice(0, 20) };
+}
+async function kakaoCallback(req, res) {
+  const q = req.query || {};
+  const page = (title, msg, state) => {
+    const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>머니머니</title>
+<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#101014;color:#f2f4f6;font-family:-apple-system,system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+img{width:72px;height:72px;border-radius:18px;margin-bottom:18px}h1{font-size:22px;margin:0 0 10px}p{color:#8b95a1;font-size:15px;line-height:1.6;margin:0 0 24px}
+a{display:inline-block;background:#3182f6;color:#fff;text-decoration:none;padding:14px 22px;border-radius:14px;font-weight:600;margin:4px}</style></head>
+<body><img src="/icons/icon-192.png" alt=""><h1>${esc(title)}</h1><p>${esc(msg)}</p><div id="act"></div>
+<script>(function(){var st=${JSON.stringify(state || '')},k=null;try{k=JSON.parse(localStorage.getItem('mm_kakao')||'null')}catch(e){}
+if(st&&k&&k.state===st&&!k.ext){location.replace('/#kakao='+encodeURIComponent(st));return}
+var a=document.getElementById('act');if(/Android/i.test(navigator.userAgent))a.innerHTML='<a href="intent://open#Intent;scheme=gagyebu;package=app.gagyebu;end">머니머니 앱으로 돌아가기</a>';
+else a.innerHTML='<a href="/">머니머니 열기</a>';})();</script></body></html>`);
+  };
+  const state = String(q.state || '');
+  const st = state ? await kakaoState(state) : null;
+  if (!st || !/^(login|link)$/.test(st.label || '')) return page('다시 시도해 주세요', '로그인 시간이 지났어요. 머니머니에서 카카오 로그인을 다시 눌러 주세요.', '');
+  const finish = async (label, owner) => { await db(`app_tokens?token_hash=eq.${st.h}`, { method: 'PATCH', body: JSON.stringify(owner ? { label, owner } : { label }) }); };
+  if (q.error || !q.code) { await finish('err:카카오 로그인을 취소했어요'); return page('취소했어요', '머니머니로 돌아가 주세요.', state); }
+  try {
+    const k = await kakaoUser(req, String(q.code));
+    const idh = kakaoIdHash(k.id);
+    const found = await db(`app_tokens?select=owner,token_hash&token_hash=eq.${enc(idh)}&kind=eq.kakao&limit=1`).then(r => r.json());
+    const linkedOwner = Array.isArray(found) && found[0] && found[0].token_hash === idh ? found[0].owner : null;
+    if (st.label === 'link') {
+      if (linkedOwner && linkedOwner !== st.owner) { await finish('err:이미 다른 머니머니 계정에 연결된 카카오예요'); return page('연결하지 못했어요', '이 카카오 계정은 이미 다른 머니머니 계정에 연결돼 있어요.', state); }
+      if (!linkedOwner) {
+        await db(`app_tokens?owner=eq.${enc(st.owner)}&kind=eq.kakao`, { method: 'DELETE' });   // 한 계정에 카카오 하나
+        const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: idh, owner: st.owner, kind: 'kakao', label: k.nick || '카카오' }) });
+        if (!r.ok) throw new Error('연결을 저장하지 못했어요');
+      }
+      await finish('done:link');
+      return page('카카오를 연결했어요', '이제 카카오로도 로그인할 수 있어요. 머니머니로 돌아가 주세요.', state);
+    }
+    let owner = linkedOwner, isNew = false;
+    if (!owner) {
+      // 처음이면 가입: 이름은 카카오 닉네임
+      owner = 'u_' + randomBytes(6).toString('hex'); isNew = true;
+      const pr = await db('profiles', { method: 'POST', body: JSON.stringify({ owner, display_name: k.nick || '나', payday: 25, payday_rule: 'before', settings: {}, setup_done: false, household: 'h-' + owner }) });
+      if (!pr.ok) throw new Error('가입하지 못했어요');
+      const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: idh, owner, kind: 'kakao', label: k.nick || '카카오' }) });
+      if (!r.ok) throw new Error('가입하지 못했어요');
+    }
+    await finish(isNew ? 'done:login:new' : 'done:login', owner);
+    return page(isNew ? '가입했어요' : '로그인했어요', '머니머니로 돌아가 주세요.', state);
+  } catch (e) {
+    console.error('kakao', e.message);
+    await finish('err:' + e.message).catch(() => {});
+    return page('로그인하지 못했어요', e.message + ' 다시 시도해 주세요.', state);
+  }
 }
 
 async function findUser(email) {
@@ -79,6 +163,31 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, token: await issueToken(u.owner) });
     }
 
+    if (action === 'kakao-callback') return kakaoCallback(req, res);
+    if (req.method === 'POST' && action === 'kakao-start') {
+      if (!process.env.KAKAO_REST_KEY) return fail(res, 503, '카카오 로그인 준비 중이에요');
+      const mode = body.mode === 'link' ? 'link' : 'login';
+      let owner = '-';
+      if (mode === 'link') { if (!(await requireAuth(req, res))) return; owner = req.owner; }
+      // 오래된 진행 기록 정리
+      await db(`app_tokens?kind=eq.kstate&created_at=lt.${enc(new Date(Date.now() - 3600e3).toISOString())}`, { method: 'DELETE' }).catch(() => {});
+      const state = newToken();
+      const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: hashToken(state), owner, kind: 'kstate', label: mode }) });
+      if (!r.ok) return fail(res, 500, '잠시 후 다시 시도해 주세요');
+      const url = 'https://kauth.kakao.com/oauth/authorize?' + new URLSearchParams({ client_id: process.env.KAKAO_REST_KEY, redirect_uri: kakaoRedirect(req), response_type: 'code', state });
+      return res.status(200).json({ ok: true, url, state });
+    }
+    if (req.method === 'POST' && action === 'kakao-poll') {
+      const st = await kakaoState(String(body.state || ''));
+      if (!st) return fail(res, 400, '카카오 로그인 시간이 지났어요. 다시 시도해 주세요');
+      const label = String(st.label || '');
+      if (!label.startsWith('done:') && !label.startsWith('err:')) return res.status(200).json({ pending: true });
+      await db(`app_tokens?token_hash=eq.${st.h}`, { method: 'DELETE' });   // 한 번만 쓸 수 있음
+      if (label.startsWith('err:')) return fail(res, 400, label.slice(4));
+      if (label === 'done:link') return res.status(200).json({ ok: true, linked: true });
+      return res.status(200).json({ ok: true, token: await issueToken(st.owner), isNew: label === 'done:login:new' });
+    }
+
     if (req.method === 'POST' && action === 'reset-request') {
       // 가입 여부를 알 수 없게 항상 같은 답. 메일 보내기 실패도 밖으로 드러내지 않음
       const u = EMAIL_RE.test(email) ? await findUser(email) : null;
@@ -114,7 +223,9 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const ur = await db(`app_users?select=email&owner=eq.${enc(me)}&limit=1`);
       const u = ur.ok ? (await ur.json())[0] : null;
-      return res.status(200).json({ owner: me, email: u ? u.email : null, legacy: req.authKind === 'legacy', household: req.household, members: req.members });
+      const kr = await db(`app_tokens?select=label&owner=eq.${enc(me)}&kind=eq.kakao&limit=1`);
+      const k = kr.ok ? (await kr.json())[0] : null;
+      return res.status(200).json({ owner: me, email: u ? u.email : null, kakao: k ? (k.label || '카카오') : null, legacy: isLegacyUser(me), household: req.household, members: req.members });
     }
     if (req.method !== 'POST') return fail(res, 405, '지원하지 않는 요청이에요');
 
@@ -163,11 +274,22 @@ export default async function handler(req, res) {
       await db(`app_invites?code=eq.${enc(code)}`, { method: 'PATCH', body: JSON.stringify({ used_by: me, used_at: new Date().toISOString() }) });
       return res.status(200).json({ ok: true });
     }
+    if (action === 'kakao-unlink') {
+      const u = await db(`app_users?select=owner&owner=eq.${enc(me)}&limit=1`).then(r => r.json());
+      if (!u[0] && !isLegacyUser(me)) return fail(res, 400, '카카오로만 로그인하고 있어요. 이메일 로그인을 먼저 만들어 주세요');
+      await db(`app_tokens?owner=eq.${enc(me)}&kind=eq.kakao`, { method: 'DELETE' });
+      return res.status(200).json({ ok: true });
+    }
     if (action === 'delete') {
       // 회원 탈퇴: 비밀번호 확인 후 내 데이터 전부 삭제. 예전 비밀번호(환경변수) 사용자는 실수 방지를 위해 막음
-      if (req.authKind === 'legacy') return fail(res, 403, '이 계정은 앱에서 탈퇴할 수 없어요');
+      if (req.authKind === 'legacy' || isLegacyUser(me)) return fail(res, 403, '이 계정은 앱에서 탈퇴할 수 없어요');
       const u = await db(`app_users?select=pw_hash&owner=eq.${enc(me)}&limit=1`).then(r => r.json());
-      if (!u[0] || !checkPassword(password, u[0].pw_hash)) { await sleep(600); return fail(res, 401, '비밀번호가 맞지 않아요'); }
+      if (u[0]) { if (!checkPassword(password, u[0].pw_hash)) { await sleep(600); return fail(res, 401, '비밀번호가 맞지 않아요'); } }
+      else {
+        // 카카오로만 가입한 사람: 비밀번호 대신 '탈퇴' 입력으로 확인
+        const kk = await db(`app_tokens?select=owner&owner=eq.${enc(me)}&kind=eq.kakao&limit=1`).then(r => r.json());
+        if (!kk[0] || String(body.confirm || '').trim() !== '탈퇴') return fail(res, 401, "확인을 위해 '탈퇴'라고 입력해 주세요");
+      }
       for (const t of ['transactions', 'fixed_expenses', 'categories', 'assets', 'app_tokens', 'profiles', 'app_users']) {
         const r = await db(`${t}?owner=eq.${enc(me)}`, { method: 'DELETE' });
         if (!r.ok) return fail(res, 500, `일부만 지워졌어요 (${t}). 다시 시도해 주세요`);
