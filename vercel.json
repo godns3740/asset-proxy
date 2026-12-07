@@ -57,5 +57,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/auth/kakao",
+      "destination": "/api/account?action=kakao-callback"
+    }
   ]
 }
