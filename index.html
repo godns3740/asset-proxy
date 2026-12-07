@@ -207,6 +207,16 @@ body.together .tabs,body.together .fab{display:none!important}
 .st-dots i.on{background:var(--accent)}
 .st-title{font-size:22px;font-weight:700;margin-bottom:4px}
 .st-desc{color:var(--sub);font-size:14px;margin-bottom:16px}
+.oc-list{display:flex;flex-direction:column;gap:8px;margin-bottom:4px}
+.oc-row{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px}
+.oc-top{display:flex;align-items:center;gap:8px}.oc-top b{flex:1;min-width:0;font-size:15px}
+.oc-kind{padding:2px}.oc-kind button{padding:6px 12px}
+.oc-del{width:30px;height:30px;border-radius:50%;color:var(--sub);font-size:13px;flex:none}
+.oc-f{display:flex;gap:10px;margin-top:10px}.oc-f label{flex:1;min-width:0;font-size:12px;color:var(--sub);display:flex;flex-direction:column;gap:5px}
+.oc-f .input{padding:9px 10px;font-size:15px}.oc-day{display:flex;align-items:center;gap:6px;color:var(--text);font-size:14px}
+.oc-warn{font-size:12px;color:var(--yellow);margin-top:8px}.oc-hint{font-size:12px;color:var(--sub);margin-top:8px;line-height:1.5}
+.oc-more{margin:6px 0 4px}.oc-more summary{font-size:13px;color:var(--sub);padding:8px 0;cursor:pointer}.oc-more .pick{margin-top:6px}
+.st-sub2{font-size:15px;font-weight:700;margin:24px 0 6px}
 .st-row{display:grid;grid-template-columns:auto 1fr 110px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}
 .st-row:first-child{border-top:0}
 .st-row input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
@@ -1991,6 +2001,12 @@ function nextBill(payDay, base = today()) {
   else { const [ay, am] = shift(by, bm, -2), [py, pm] = shift(by, bm, -1); from = dayOf(ay, am, payDay + 17); to = dayOf(py, pm, payDay + 16); }
   return { pay: dstr(pay), from: dstr(from), to: dstr(to) };
 }
+// 신용카드 카드값이 빠져나간 기록 (자동 기록이 settings.billPaid[카드사] 에 적어 둠) → 최근 45일 안의 마지막 것
+function lastBillPaid(key, owner) {
+  const bp = ((((S.profiles || []).find(p => p.owner === owner) || {}).settings || {}).billPaid || {})[cardInfo(key, owner).issuer] || [];
+  const x = bp[bp.length - 1];
+  return x && (Date.parse(today()) - Date.parse(x.date)) / 86400e3 <= 45 ? x : null;
+}
 function cardSummary(owner) {
   const month = calMonth(today()), conf = cardsOf(owner), by = {};
   const add = k => (by[k] = by[k] || { key: k, spent: 0, n: 0, txs: [] });
@@ -2008,7 +2024,7 @@ function cardSummary(owner) {
       const w = nextBill(+cf.payDay);
       bill = { ...w, amount: c.txs.filter(t => t.date >= w.from && t.date <= w.to).reduce((a, t) => a + t.amount, 0) };
     }
-    return { ...c, ...cf, title: cardTitle(c.key, owner), kind, bill };
+    return { ...c, ...cf, title: cardTitle(c.key, owner), kind, bill, paid: kind === 'credit' ? lastBillPaid(c.key, owner) : null };
   }).filter(c => c.n || conf[c.key] || c.txs.length)
     .sort((a, b) => (a.kind === b.kind ? b.spent - a.spent : a.kind === 'credit' ? -1 : 1));
 }
@@ -2027,11 +2043,12 @@ function renderCards() {
     const goalLine = goal ? `<div class="cd-bar"><i style="width:${Math.min(100, c.spent / goal * 100)}%"></i></div>
       <div class="cd-note">${left > 0 ? `실적 <span class="nw">${manW(goal)}</span>까지 <b>${W(left)}</b> 남았어요` : `✓ 실적 ${manW(goal)} 채웠어요`}</div>` : '';
     const billLine = c.bill ? `<div class="cd-note">${mdOf(c.bill.pay)} 결제 예정 <b>약 ${W(c.bill.amount)}</b> <span class="muted nw">(${mdOf(c.bill.from)}~${mdOf(c.bill.to)} 사용분)</span></div>` : '';
+    const paidLine = c.paid ? `<div class="cd-note">✓ ${mdOf(c.paid.date)} <span class="nw">카드값 <b>${W(c.paid.amount)}</b></span> <span class="nw">빠져나갔어요</span></div>` : '';
     const limitLine = credit && limit ? `<div class="cd-note">한도 <span class="nw">${manW(limit)}</span> 중 <span class="nw">${Math.round(c.spent / limit * 100)}% 썼어요</span></div>` : '';
-    const hint = !goal && !limitLine && !billLine ? `<div class="cd-note muted">${GENERIC_CARD[c.key] && !c.name && !c.issuer ? '예전 내역이에요 · 눌러서 카드사를 골라 주세요' : credit ? (mine ? '눌러서 결제일·실적 목표·한도를 정해 보세요' : '') : '통장에서 바로 나가는 카드예요'}</div>` : '';
+    const hint = !goal && !limitLine && !billLine && !paidLine ? `<div class="cd-note muted">${GENERIC_CARD[c.key] && !c.name && !c.issuer ? '예전 내역이에요 · 눌러서 카드사를 골라 주세요' : credit ? (mine ? '눌러서 결제일·실적 목표·한도를 정해 보세요' : '') : '통장에서 바로 나가는 카드예요'}</div>` : '';
     return `<button class="cd-row" data-card="${esc(c.key)}">
       <span class="cd-ic ${credit ? 'credit' : ''}">${GENERIC_CARD[c.key] && !c.name && !c.issuer ? '💳' : cardIc(cardInfo(c.key, owner).issuer || c.name || c.key)}</span>
-      <span class="grow"><span class="cd-t">${esc(c.title)} <span class="badge">${credit ? '신용' : '체크'}</span></span>${(() => { const sub = cardSub(c.key, owner); return sub && sub !== c.title ? `<span class="cd-sub">${esc(sub)}</span>` : ''; })()}${billLine}${goalLine}${limitLine}${hint}</span>
+      <span class="grow"><span class="cd-t">${esc(c.title)} <span class="badge">${credit ? '신용' : '체크'}</span></span>${(() => { const sub = cardSub(c.key, owner); return sub && sub !== c.title ? `<span class="cd-sub">${esc(sub)}</span>` : ''; })()}${paidLine}${billLine}${goalLine}${limitLine}${hint}</span>
       <span class="cd-amt num">${W(c.spent)}</span></button>`;
   }).join('') : `<div class="cd-empty">카드로 결제하면 여기에 카드별로 모여요.</div>`;
 }
@@ -2630,6 +2647,36 @@ function bankHow(x) {
   if (x.kind === 'pay') return `${x.k}는 문자 알림이 없어서 아이폰에서는 자동으로 읽을 수 없어요. ${x.k}에 연결한 통장·카드의 문자 알림으로 기록돼요.`;
   return x.how || ST_HOW[x.kind];
 }
+// 처음 설정의 '결제에 쓰는 카드': [{ key?, issuer, kind: 'credit'|'check'|null, last4, payDay }]
+// 이미 쓰던 사람은 저장해 둔 카드 + 알림으로 찾은 카드로 미리 채움
+const ST_ISSUERS = () => ST_BANKS.filter(x => x.kind === 'card' || x.kind === 'bank');
+const isCardCo = k => (ST_BANKS.find(x => x.k === k) || {}).kind === 'card';
+function stCardsFrom(st) {
+  const conf = st.cards || {}, out = [], seen = new Set();
+  const keys = [...new Set([...Object.keys(conf).filter(k => !conf[k].same), ...myTx().map(t => t.card).filter(Boolean)])];
+  keys.forEach(k => {
+    if ((conf[k] || {}).same) return;
+    const info = cardInfo(k), c = conf[k] || {};
+    if (!info.issuer) return;
+    out.push({ key: k, issuer: info.issuer, kind: c.kind || cardKind(k), last4: info.last4 || '', payDay: c.payDay || '' });
+    seen.add(info.issuer);
+  });
+  (st.banks || []).filter(b => isCardCo(b) && !seen.has(b)).forEach(b => out.push({ issuer: b, kind: null, last4: '', payDay: '' }));
+  return out;
+}
+function stSalaryFrom(st) {
+  if (st.salaryBank) return st.salaryBank;
+  const banks = (st.banks || []).filter(b => (ST_BANKS.find(x => x.k === b) || {}).kind === 'bank');
+  return banks.length === 1 ? banks[0] : '';
+}
+// 카드 하나의 이름 (자동 기록이 붙이는 이름과 같게: '삼성카드 (1234)', '카카오뱅크 체크 (1385)')
+const stCardKey = c => c.key || `${c.issuer}${isCardCo(c.issuer) ? '' : ' 체크'}${c.last4 ? ` (${c.last4})` : ''}`;
+// 알림을 확인할 곳: 카드사 + 월급 통장 + 그 밖에 고른 통장·간편결제
+function stPicked(d) {
+  const set = new Set([...d.cardList.map(c => c.issuer), d.salaryBank, ...Object.keys(d.banks).filter(k => d.banks[k].on && !isCardCo(k))].filter(Boolean));
+  set.forEach(k => { if (!d.banks[k]) d.banks[k] = { on: false, done: false }; });
+  return ST_BANKS.filter(x => set.has(x.k));
+}
 const ST_HOW = { bank: '은행 앱 → 설정(또는 알림 설정) → "입출금 알림" → 문자(SMS)로 받기. 보통 월 몇백 원이에요.', card: '카드사 앱 → 설정(또는 알림 설정) → "결제 알림" / "이용 알림" → 문자(SMS)로 받기. 보통 월 300원 안팎이에요.' };
 // 자산 종류: [이름, DB type, 이름 예시]
 const AS_KINDS = [['입출금', '현금', '예: 카카오뱅크 입출금'], ['적금·예금', '적금', '예: 신한 청년도약계좌'], ['청약', '적금', '예: 주택청약'], ['주식', '국내주식', '예: 삼성전자'], ['연금', '퇴직연금', '예: IRP'], ['전세·보증금', '전세', '예: 전세 보증금 (내 돈)'], ['모임통장', '기타', '예: 커플 통장'], ['기타', '기타', '']];
@@ -2653,7 +2700,7 @@ const SHORTCUT_URL = '';   // 예: 'https://www.icloud.com/shortcuts/…' — �
 const appOpenLink = () => `intent://open?t=${encodeURIComponent(getToken() || '')}#Intent;scheme=gagyebu;package=app.gagyebu;S.browser_fallback_url=${encodeURIComponent(location.origin + APK_URL)};end`;
 const EDIT_FLOW = PLATFORM === 'android' ? [0, 'android', 1, 3, 5, 6] : [0, 1, 2, 3, 5, 6];
 const ST_FX_STEP = 4;   // 고정지출은 처음 설정에서 묻지 않고 고정지출 탭에서 등록
-const ST_STEPS = ['기본 정보', '은행·카드 알림', '단축어 연결', '카테고리', '고정지출', '자산', '완료'];
+const ST_STEPS = ['기본 정보', '카드·통장 알림', '단축어 연결', '카테고리', '고정지출', '자산', '완료'];
 
 function setupDraft() {
   if (S.setup) return S.setup;
@@ -2667,6 +2714,7 @@ function setupDraft() {
     display_name: p.display_name || S.me, payday: p.payday || 25, payday_rule: p.payday_rule || 'before',
     owner_name: p.owner_name || '', salaryNames: (st.salaryNames || []).join(', '),
     banks: Object.fromEntries((st.banks || []).map(b => [b, { on: true, done: true }])),
+    cardList: stCardsFrom(st), salaryBank: stSalaryFrom(st),
     cats: Object.entries(ST_CATS).flatMap(([type, list]) => list.map(name => ({ type, name, on: !S.cats.length, have: haveCats.has(`${type}:${name}`) }))),
     extraCat: '',
     fixed: ST_FIXED.filter(([n]) => !haveFixed.has(n)).map(([name, category]) => ({ name, category, on: false, amount: '' })),
@@ -2693,7 +2741,7 @@ function renderSetup() {
   $('.st-nav').classList.toggle('hidden', $('#st-prev').classList.contains('hidden') && $('#st-next').classList.contains('hidden'));
   $('#st-next').textContent = d.pos === d.flow.length - 1 ? (onb ? '시작하기' : '저장하기') : i === 'intro' ? '3분 만에 시작하기' : i === -1 && !d.scanTx.length && !d.scanAssets.length ? '건너뛰기' : '다음';
   const b = $('#st-body');
-  const picked = ST_BANKS.filter(x => d.banks[x.k] && d.banks[x.k].on);
+  const picked = stPicked(d);
 
   const laterLink = onb && (i === 1 || i === 2 || i === 'android') ? `<button class="st-skip" data-st-skip="goal">나중에 할게요 · 홈의 '시작하기'에서 다시 할 수 있어요</button>` : '';
   if (i === 'intro') {
@@ -2778,17 +2826,35 @@ function renderSetup() {
       <div class="sub" style="font-size:12px;margin-top:6px">"급여·월급"이 들어가면 따로 안 적어도 돼요. 여러 개면 쉼표로.</div></div>`;
 
   const AND = PLATFORM === 'android';
-  if (i === 1) b.innerHTML = `
-    <div class="st-title">${AND ? (onb ? '쓰는 은행·카드를<br>골라 주세요' : '알림 받는 은행·카드') : onb ? '은행·카드<br>문자 알림을 켜 주세요' : '은행·카드 알림 켜기'}</div>
-    <div class="st-desc">${AND ? '고른 곳마다 <b>문자 알림이나 앱 알림 중 하나</b>만 켜져 있으면 돼요. 둘 다 켜져 있어도 한 번만 기록돼요.<br><span style="font-size:12px">알림이 안 오는 곳이 있으면 더보기에서 알려 드려요.</span>' : '아이폰은 결제 <b>문자</b>를 읽어서 자동으로 기록해요. 쓰는 은행·카드를 고르고 문자 알림을 켜 주세요.<br><span style="font-size:12px">앱 푸시 알림은 아이폰이 막아서 읽을 수 없어요.</span>'}</div>
-    ${['bank', 'card', 'pay'].map(kind => `<div class="field"><label>${kind === 'bank' ? '월급·이체 받는 통장' : kind === 'card' ? '결제하는 카드' : '간편결제'}</label><div class="pick big">${ST_BANKS.filter(x => x.kind === kind).map(x => `<button data-bank="${esc(x.k)}" class="${d.banks[x.k] && d.banks[x.k].on ? 'on' : ''}">${esc(x.k)}</button>`).join('')}</div></div>`).join('')}
-    ${picked.length ? `<div class="card" style="padding:6px 14px">${picked.map(x => `<div style="padding:10px 0;border-top:1px solid var(--border)">
+  if (i === 1) {
+    const chips = (list, attr, on) => `<div class="pick">${list.map(x => `<button ${attr}="${esc(x.k)}" class="${on(x.k) ? 'on' : ''}">${esc(x.k)}</button>`).join('')}</div>`;
+    const cardRow = (c, k) => `<div class="oc-row">
+      <div class="oc-top"><b>${esc(c.issuer)}</b>
+        <div class="seg oc-kind">${[['credit', '신용'], ['check', '체크']].map(([v, l]) => `<button data-oc-kind="${k}:${v}" class="${c.kind === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <button class="oc-del" data-oc-del="${k}" aria-label="빼기">✕</button></div>
+      <div class="oc-f">
+        <label><span>끝 4자리 <span class="muted">(선택)</span></span><input class="input num" data-oc-last4="${k}" inputmode="numeric" maxlength="4" placeholder="1234" value="${esc(c.last4)}"></label>
+        ${c.kind === 'credit' ? `<label><span>카드값 나가는 날</span><span class="oc-day"><input class="input num" data-oc-payday="${k}" inputmode="numeric" maxlength="2" placeholder="14" value="${esc(c.payDay)}">일</span></label>` : ''}
+      </div>
+      ${c.kind === null ? '<div class="oc-warn">신용카드인지 체크카드인지 골라 주세요</div>' : c.kind === 'credit' ? '<div class="oc-hint">결제일에 통장에서 빠지는 카드값은 두 번 세지 않고, 언제 얼마 빠져나갔는지만 카드에 적어 둬요.</div>' : ''}
+    </div>`;
+    b.innerHTML = `
+    <div class="st-title">${onb ? '결제에 쓰는 카드를<br>골라 주세요' : '카드·통장 알림'}</div>
+    <div class="st-desc">카드사를 누르면 카드가 추가돼요. 같은 곳 카드가 여러 장이면 <b>한 번 더</b> 눌러 주세요.<br><span style="font-size:12px">은행 체크카드는 아래 '은행' 줄에서 골라요.</span></div>
+    <div class="field"><label>카드사</label>${chips(ST_BANKS.filter(x => x.kind === 'card'), 'data-oc-add', k => d.cardList.some(c => c.issuer === k))}</div>
+    <div class="field"><label>은행 (체크카드)</label>${chips(ST_BANKS.filter(x => x.kind === 'bank'), 'data-oc-add', k => d.cardList.some(c => c.issuer === k))}</div>
+    ${d.cardList.length ? `<div class="oc-list">${d.cardList.map(cardRow).join('')}</div>` : '<div class="empty" style="padding:12px 0">위에서 카드를 골라 주세요<br><span style="font-size:12px">카드를 안 쓰면 비워 둬도 돼요</span></div>'}
+    <div class="field" style="margin-top:22px"><label>월급 받는 통장</label>${chips(ST_BANKS.filter(x => x.kind === 'bank'), 'data-salary', k => d.salaryBank === k)}</div>
+    <details class="oc-more" ${Object.keys(d.banks).some(k => d.banks[k].on && !isCardCo(k) && k !== d.salaryBank) ? 'open' : ''}><summary>그 밖에 알림 받을 통장·간편결제 (선택)</summary>
+      ${chips(ST_BANKS.filter(x => x.kind !== 'card' && x.k !== d.salaryBank), 'data-bank', k => d.banks[k] && d.banks[k].on)}</details>
+    ${picked.length ? `<div class="st-sub2">${AND ? '알림 켜기' : '문자 알림 켜기'}</div><div class="st-desc" style="margin-top:0">${AND ? '아래 곳마다 <b>문자 알림이나 앱 알림 중 하나</b>만 켜져 있으면 돼요. 둘 다 켜져 있어도 한 번만 기록돼요.' : '아이폰은 결제 <b>문자</b>를 읽어서 기록해요. 아래 곳마다 문자 알림을 켜 주세요.'}</div>
+    <div class="card" style="padding:6px 14px">${picked.map(x => `<div style="padding:10px 0;border-top:1px solid var(--border)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(x.k)}</b>
         ${x.none && !AND ? '<span class="badge warn">문자 없음</span>' : `<button class="btn small ${d.banks[x.k].done ? 'primary' : 'ghost'}" data-bank-done="${esc(x.k)}">${d.banks[x.k].done ? '✓ 켰어요' : '켰어요'}</button>`}</div>
       <div class="sub" style="font-size:13px;margin-top:4px;white-space:pre-line">${esc(bankHow(x))}</div>
       ${x.none || AND ? '' : `<div style="font-size:12px;margin-top:4px;color:${x.ok ? 'var(--accent)' : 'var(--yellow)'}">${x.ok ? '✓ 바로 연결돼요' : '첫 문자가 오면 캡처해서 보내 주세요. 형식을 맞춰 드려요.'}</div>`}
-      ${x.kind === 'card' ? '<div class="sub" style="font-size:12px;margin-top:4px">신용카드라면 통장에서 빠지는 카드값은 자동으로 건너뛰어요 (결제마다 이미 기록되니까요).</div>' : ''}
-    </div>`).join('')}</div>` : '<div class="empty" style="padding:16px 0">위에서 은행·카드를 골라 주세요</div>'}${laterLink}`;
+    </div>`).join('')}</div>` : ''}${laterLink}`;
+  }
 
   if (i === 2) {
     const ok = !!((S.profile.settings || {}).smsOk);
@@ -2862,7 +2928,8 @@ function renderSetup() {
     b.innerHTML = `<div class="st-title">준비 끝 🎉</div><div class="st-desc">${onb ? '시작하면 홈의 \'시작하기\'에서 고정지출·자산을 마저 등록할 수 있어요.' : '아래 내용으로 저장할게요.'}</div>
     <div class="card">
       ${stLine('월급날', `매달 ${esc(d.payday)}일 · 주말이면 ${d.payday_rule === 'after' ? '미룸' : '앞당김'}`)}
-      ${stLine('은행·카드', picked.length ? esc(picked.map(x => x.k).join(', ')) : '-')}
+      ${d.cardList.length ? stLine('카드', esc(d.cardList.map(c => `${c.issuer} ${c.kind === 'credit' ? '신용' : '체크'}`).join(', '))) : ''}
+      ${d.salaryBank ? stLine('월급 통장', esc(d.salaryBank)) : ''}
       ${stLine('새 카테고리', `${nc}개`)}
       ${d.goal !== undefined && digits(d.goal) ? stLine('매달 남길 돈', W(digits(d.goal))) : ''}
       ${as.length ? stLine('새 자산', `${as.length}개`) : ''}
@@ -2883,6 +2950,8 @@ function readSetupInputs() {
     $$(`#st-body [data-${attr.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}]`).forEach(el => { d.assets[+el.dataset[attr]][key] = el.value; });
   });
   const sms = $('#st-sms'); if (sms) d.smsText = sms.value;
+  $$('#st-body [data-oc-last4]').forEach(el => { d.cardList[+el.dataset.ocLast4].last4 = el.value.replace(/\D/g, '').slice(0, 4); });
+  $$('#st-body [data-oc-payday]').forEach(el => { d.cardList[+el.dataset.ocPayday].payDay = el.value.replace(/\D/g, '').slice(0, 2); });
 }
 
 async function saveSetup() {
@@ -2892,11 +2961,23 @@ async function saveSetup() {
     const settings = { ...(S.profile.settings || {}) };
     settings.salaryNames = d.salaryNames.split(',').map(x => x.trim()).filter(Boolean);
     if (d.flow.includes('goal')) { const g = digits(d.goal); if (g) settings.saveGoal = g; else delete settings.saveGoal; }
-    const picked = ST_BANKS.filter(x => d.banks[x.k] && d.banks[x.k].on);
+    const picked = stPicked(d);
     const before = (settings.banks || []).join(',');
     settings.banks = picked.map(x => x.k);
     if (settings.banks.join(',') !== before) settings.banksAt = today();
-    settings.cardBills = picked.filter(x => x.kind === 'card').flatMap(x => x.match || [x.k]);   // 통장 문자의 카드값 출금은 건너뜀
+    if (d.flow.includes(1)) {
+      settings.salaryBank = d.salaryBank || undefined;
+      // 카드: settings.cards[카드 이름] 에 카드사·신용/체크·끝 4자리·결제일을 합쳐 저장 (이름·실적 목표 등 원래 값은 그대로)
+      const cards = { ...(settings.cards || {}) };
+      d.cardList.filter(c => c.kind).forEach(c => {
+        const key = stCardKey(c);
+        cards[key] = { ...(cards[key] || {}), issuer: c.issuer, kind: c.kind, last4: c.last4 || undefined, payDay: c.kind === 'credit' && +c.payDay ? +c.payDay : (cards[key] || {}).payDay };
+      });
+      settings.cards = cards;
+      // 신용카드 카드사: 통장에서 빠지는 카드값은 결제마다 이미 기록돼서 건너뛰고, 빠져나간 날·금액만 카드에 적어 둠
+      const credit = [...new Set(d.cardList.filter(c => c.kind === 'credit').map(c => c.issuer))];
+      settings.cardBills = credit.flatMap(k => (ST_BANKS.find(x => x.k === k) || {}).match || [k]);
+    }
     const sms = d.assets.filter(a => a.name.trim() && a.sms);
     if (sms.length) settings.balanceAssets = { ...(settings.balanceAssets || {}), ...Object.fromEntries(sms.map(a => [a.sms, a.name.trim()])) };
     const cats = [...d.cats.filter(c => c.on && !c.have), ...d.extraCat.split(',').map(x => x.trim()).filter(Boolean).map(name => ({ type: '지출', name }))]
@@ -3803,7 +3884,10 @@ function applyScanToSetup(d) {
   const tx = d.scanTx;
   if (!tx.length && !d.scanAssets.length) return;
   d.scanApplied = true;
-  scanBanks(d).forEach(k => { if (!d.banks[k]) d.banks[k] = { on: true, done: false }; });
+  scanBanks(d).forEach(k => {
+    if (isCardCo(k)) { if (!d.cardList.some(c => c.issuer === k)) d.cardList.push({ issuer: k, kind: null, last4: '', payDay: '' }); }
+    else if (!d.banks[k]) d.banks[k] = { on: true, done: false };
+  });
   const sal = scanSalary(tx);
   if (sal) { d.payday = sal.day; if (!/급여|월급|상여/.test(sal.name) && !d.salaryNames.includes(sal.name)) d.salaryNames = [d.salaryNames, sal.name].filter(Boolean).join(', '); }
   if (tx.length) {
@@ -4108,6 +4192,11 @@ $('#rv-body').addEventListener('click', e => {
 $('#st-next').addEventListener('click', () => {
   readSetupInputs(); const d = S.setup;
   if ((d.step === 0 || d.step === 'pay') && !(parseInt(d.payday, 10) >= 1 && parseInt(d.payday, 10) <= 31)) return toast('월급날을 골라 주세요');
+  if (d.step === 1) {
+    if (d.cardList.some(c => !c.kind)) return toast('카드마다 신용·체크를 골라 주세요');
+    const bad = d.cardList.find(c => c.kind === 'credit' && c.payDay && !(+c.payDay >= 1 && +c.payDay <= 31));
+    if (bad) return toast(`${bad.issuer} 카드값 나가는 날을 1~31 사이로 적어 주세요`);
+  }
   if (d.pos === d.flow.length - 1) return saveSetup();
   if (d.step === -1) applyScanToSetup(d);
   stGo(d.pos + 1);
@@ -4154,6 +4243,10 @@ $('#st-body').addEventListener('click', async e => {
   else if (t.id === 'st-app-allow') { t.disabled = true; try { await appAllow(); } catch (er) { toast(er.message); } t.disabled = false; }
   else if (t.dataset.stSkip) { const k = d.flow.indexOf(t.dataset.stSkip); if (k >= 0) stGo(k); }
   else if (t.dataset.bank) { const k = t.dataset.bank; d.banks[k] = d.banks[k] && d.banks[k].on ? { on: false, done: false } : { on: true, done: false }; renderSetup(); }
+  else if (t.dataset.ocAdd) { const k = t.dataset.ocAdd; d.cardList.push({ issuer: k, kind: isCardCo(k) ? null : 'check', last4: '', payDay: '' }); renderSetup(); }
+  else if (t.dataset.ocKind) { const [k, v] = t.dataset.ocKind.split(':'); d.cardList[+k].kind = v; renderSetup(); }
+  else if (t.dataset.ocDel !== undefined) { d.cardList.splice(+t.dataset.ocDel, 1); renderSetup(); }
+  else if (t.dataset.salary) { d.salaryBank = d.salaryBank === t.dataset.salary ? '' : t.dataset.salary; renderSetup(); }
   else if (t.dataset.bankDone) { const x = d.banks[t.dataset.bankDone]; if (x) { x.done = !x.done; renderSetup(); } }
   else if (t.dataset.catPick) { const [type, name] = t.dataset.catPick.split(':'); const c = d.cats.find(x => x.type === type && x.name === name); if (c && !c.have) { c.on = !c.on; renderSetup(); } }
   else if (t.id === 'st-fx-add') { d.fixed.push({ name: '', category: '기타', on: true, amount: '' }); renderSetup(); }

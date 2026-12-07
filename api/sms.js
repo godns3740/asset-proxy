@@ -2,7 +2,7 @@ import { requireAuth } from './_auth.js';
 import { parseSms, pickCategory } from './_sms-parse.js';
 import { parsePush } from './_push-parse.js';
 import { recordMissed } from './_support.js';
-import { instOf, cardOf } from './_inst.js';
+import { instOf, cardOf, applyMyCards, billPaidText } from './_inst.js';
 import { findSettleTarget, SETTLE_CAT } from './_settle.js';
 
 // 아이폰 단축어가 은행 문자를, 안드로이드 '가계부 연결' 앱이 은행·카드 앱 알림을 보내면 거래내역에 저장합니다.
@@ -35,6 +35,16 @@ const FIXED_ALIASES = [
   [/인터넷/, /인터넷|SK브로드밴드|(^|[^A-Z])KT([^A-Z]|$)|LG유플러스|두우정보통신/i],
 ];
 // ─── 사람별 설정 (profiles 표) ───────────────────────────────
+// 신용카드 카드값이 빠져나간 날·금액 (카드사마다 최근 6번). 은행 문자와 카드사 안내가 둘 다 와도 한 번만
+async function noteBillPaid(base, owner, issuer, date, amount) {
+  const raw = await fetch(`${base}/profiles?select=settings&owner=eq.${enc(owner)}&limit=1`, { headers: headers() }).then(r => r.json());
+  if (!Array.isArray(raw) || !raw[0]) return false;
+  const settings = raw[0].settings || {}, all = { ...(settings.billPaid || {}) };
+  const list = (all[issuer] || []).filter(x => !(x.amount === amount && Math.abs(Date.parse(x.date) - Date.parse(date)) <= 3 * 86400e3));
+  all[issuer] = [...list, { date, amount }].sort((a, b) => a.date.localeCompare(b.date)).slice(-6);
+  const r = await fetch(`${base}/profiles?owner=eq.${enc(owner)}`, { method: 'PATCH', headers: { ...headers(), 'Content-Type': 'application/json' }, body: JSON.stringify({ settings: { ...settings, billPaid: all } }) });
+  return r.ok;
+}
 const enc = s => encodeURIComponent(s);
 async function loadProfile(base, owner) {
   const fallback = owner === (process.env.APP_OWNER || '규원')
@@ -204,6 +214,8 @@ export default async function handler(req, res) {
     const via = fromApp && !/Web\s*발신/.test(text) ? 'push' : 'sms';
     const source = instOf(text, appName) || (p.bank || null);
     Object.assign(tx, { source, via, card: cardOf(text, tx.payment, source) });
+    // 처음 설정에서 등록한 카드로 신용/체크 바로잡기 (체크카드 문자에도 '일시불'이 찍히는 카드사가 있어서)
+    Object.assign(tx, applyMyCards(tx, text, source, profile.settings.cards));
 
     // 내 다른 계좌로 보내서 내는 고정지출 (예: 한화생명·여행 적립): settings.selfFixed 에 적은 항목과 금액이 같으면 고정지출로 기록
     const selfFixed = (profile.settings.selfFixed || []).filter(Boolean);
@@ -224,7 +236,12 @@ export default async function handler(req, res) {
     // 카드사가 보내는 '카드대금 ○○원이 출금/납부되었습니다' 안내도 같은 카드값이라 건너뜀 (입금처럼 보여도)
     const billNotice = cardBills.some(c => text.includes(c)) && /대금|청구|납부/.test(text);
     if (billNotice || (p.type === '지출' && cardBills.some(c => p.merchant.includes(c)))) {
-      return res.status(200).json({ ok: true, ignored: true, message: `카드값 출금 ${won(p.amount)} · 결제마다 이미 기록돼서 건너뜀${syncMsg}` });
+      // 기록은 안 하지만 언제 얼마 빠져나갔는지는 카드에 적어 둠 (settings.billPaid { 카드사: [{ date, amount }] })
+      const name = cardBills.find(c => text.includes(c)) || '';
+      const issuer = instOf(name) || name;
+      let noted = false;
+      if (issuer && p.amount && (!billNotice || p.type === '지출' || billPaidText(text))) noted = await noteBillPaid(base, me, issuer, p.date, p.amount).catch(() => false);
+      return res.status(200).json({ ok: true, ignored: true, billPaid: noted ? { issuer, date: p.date, amount: p.amount } : null, message: `카드값 출금 ${won(p.amount)} · 결제마다 이미 기록돼서 건너뜀${noted ? ` · ${issuer} 카드값 빠져나간 날로 적어 둠` : ''}${syncMsg}` });
     }
 
     // 충전 환불: 페이(하나머니·카카오페이 등)에 충전했다가 남은 돈을 내 통장으로 돌려받으면 내 이름으로 입금됨
