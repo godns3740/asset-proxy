@@ -89,14 +89,18 @@ async function syncBalances(base, p, owner, profile) {
 
 // 카카오뱅크는 체크카드 결제도 "출금"으로 보내서, 받는 쪽 이름으로 결제수단을 추정합니다
 // hasCheck: 이 은행 체크카드를 등록해 뒀는지 (처음 설정 · 카드 설정)
+// 카드 가맹점 표기 (해외 결제·구독: 'ANTHROPIC* CLAUDE SUB', 'NETFLIX.COM' 등) — 이체에는 안 나와요
+export const CARD_MERCHANT = /[A-Z]{3,}\*|\.COM\b/;
 function guessPayment(p, ruleCategory, fixedHit, hasCheck = false) {
   if (p.type !== '지출' || p.payment !== '계좌이체' || p.kind !== '출금') return p.payment;
+  if (hasCheck && CARD_MERCHANT.test(p.merchant)) return '체크카드';   // 구독·해외 결제는 고정지출이어도 카드
   if (fixedHit) return '계좌이체';                                   // 자동이체로 나가는 고정지출
   if (brandOf(p.merchant)) return '계좌이체';                         // 카카오페이 등 페이로 옮긴 돈 (충전)
   const personLike = /^간편이체/.test(p.merchant) || /^[가-힣]{2,4}$/.test(p.merchant);
   if (personLike && ruleCategory === '기타') return '계좌이체';        // 사람에게 보낸 돈
   // 통장 '출금'에 가게 이름만 찍힌 건 체크카드 결제일 수도, 가게·회사로 보낸 이체일 수도 있어요.
   // 이 은행 체크카드를 등록한 사람만 카드로 보고, 아니면 이체로 둬요 (카드 사용액에 이체가 섞이지 않게)
+  if (/충전|적금|청약|예금|저축|이체|송금|토뱅|카뱅|보험|대출|월세|관리비/.test(p.merchant)) return '계좌이체';   // 저축·충전·납부는 이체
   return hasCheck ? '체크카드' : '계좌이체';
 }
 export function matchFixed(merchant, list, amount) {
@@ -213,7 +217,8 @@ export default async function handler(req, res) {
     const shown = fixedHit && !norm(p.merchant).includes(norm(fixedHit.name)) ? `${fixedHit.name} (${p.merchant})` : p.merchant;
     const memo = p.time ? `${shown} · ${p.time}` : shown;
     const instGuess = instOf(text, appName) || p.bank || '';
-    const hasCheck = Object.entries(profile.settings.cards || {}).some(([k, v]) => v && v.kind === 'check' && !v.same && instGuess && (v.issuer === instGuess || k.startsWith(instGuess)));
+    // 이 은행 체크카드를 등록했는지 (예전 '체크카드' 묶음에 카드사를 정해 둔 것도)
+    const hasCheck = Object.entries(profile.settings.cards || {}).some(([k, v]) => v && !v.same && (v.kind === 'check' || (!v.kind && k === '체크카드')) && instGuess && (v.issuer === instGuess || k.startsWith(instGuess)));
     const tx = { date: p.date, type: p.type, category, payment: guessPayment(p, ruleCategory, fixedHit, hasCheck), memo, amount: p.amount, is_fixed: !!fixedHit, owner: me };
     // 어느 은행·카드 알림인지(source), 어느 카드인지(card), 문자/앱 알림(via) — docs/supabase-cards.sql 의 칸
     const via = fromApp && !/Web\s*발신/.test(text) ? 'push' : 'sms';
