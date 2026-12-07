@@ -1195,6 +1195,7 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
   <div class="field" id="cd-payday-f"><label>결제일 (매달)</label><input class="input num" id="cd-payday" inputmode="numeric" maxlength="2" placeholder="예: 14"><div class="sub" style="font-size:12px;margin-top:6px">결제일을 적으면 다음에 낼 카드값을 미리 계산해요</div></div>
   <div class="field" id="cd-limit-f"><label>한도</label><input class="input num" id="cd-limit" inputmode="numeric" placeholder="예: 3,000,000"></div>
   <div class="sheet-actions"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="cd-save">저장</button></div>
+  <button class="link-row hidden" id="cd-flip" style="width:100%;margin-top:8px"><span class="lr-t" id="cd-flip-t"></span> <span>›</span></button>
   <div id="cd-tx"></div>
 </div>
 
@@ -2057,6 +2058,12 @@ document.addEventListener('click', e => {
   $('#cd-same').innerHTML = `<option value="">따로 두기</option>` + reals.map(k => `<option value="${esc(k)}">${esc(cardTitle(k, owner))}</option>`).join('');
   $$('#sh-card input, #sh-card select').forEach(x => { x.disabled = !mine; });
   $('#cd-save').classList.toggle('hidden', !mine);
+  // 예전 내역 묶음: 결제수단이 잘못 찍혔으면 한 번에 바꾸기 (예: 신용카드가 없는데 신용카드로 기록된 것)
+  const allGeneric = txOf(owner).filter(t => t.type === '지출' && !t.card && t.payment === key);
+  const to = key === '신용카드' ? '체크카드' : '신용카드';
+  $('#cd-flip').classList.toggle('hidden', !mine || !GENERIC_CARD[key] || !allGeneric.length);
+  $('#cd-flip-t').textContent = `이 ${allGeneric.length}건 모두 ${to}로 바꾸기`;
+  cardEdit.flip = { list: allGeneric, to };
   paintCardKind();
   const month = calMonth(today());
   const txs = txOf(owner).filter(t => t.type === '지출' && cardKeyOf(t, owner) === key && calMonth(t.date) === month).sort((a, b) => b.date.localeCompare(a.date));
@@ -2069,6 +2076,14 @@ function paintCardKind() {
   $('#cd-payday-f').classList.toggle('hidden', cardEdit.kind !== 'credit');
   $('#cd-goal-hint').textContent = cardEdit.kind === 'credit' ? '혜택을 받으려면 한 달에 얼마 이상 써야 하는지 (카드사 앱 → 혜택·실적에서 확인)' : '체크카드도 실적 혜택이 있으면 적어 주세요';
 }
+$('#cd-flip').addEventListener('click', async () => {
+  const { list, to } = cardEdit.flip || {}; if (!list || !list.length) return;
+  if (!(await ask({ title: `${list.length}건을 ${to}로 바꿀까요?`, body: `결제수단이 '${cardEdit.key}'로 기록된 예전 내역의 결제수단만 '${to}'로 바꿔요. 금액·날짜는 그대로예요.`, ok: '바꾸기' }))) return;
+  try {
+    for (let k = 0; k < list.length; k += 10) await Promise.all(list.slice(k, k + 10).map(t => api('transactions', { method: 'PATCH', body: { id: t.id, payment: to } }).then(() => { t.payment = to; })));
+    closeSheets(); renderCards(); toast(`${list.length}건을 ${to}로 바꿨어요`);
+  } catch (err) { toast(err.message); await loadAll(); renderCards(); }
+});
 $('#cd-kind').addEventListener('click', e => { const b = e.target.closest('button[data-kind]'); if (!b || cardEdit.owner !== S.me) return; cardEdit.kind = b.dataset.kind; paintCardKind(); });
 ['#cd-goal', '#cd-limit'].forEach(id => $(id).addEventListener('input', e => { const v = digits(e.target.value); e.target.value = v ? v.toLocaleString('ko-KR') : ''; }));
 $('#cd-save').addEventListener('click', async () => {
