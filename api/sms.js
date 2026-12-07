@@ -358,7 +358,8 @@ export default async function handler(req, res) {
     }
 
     // 같은 문자를 두 번 보내도 한 번만 저장합니다.
-    const dr = await fetch(`${base}/transactions?select=id${mine}&date=eq.${p.date}&type=eq.${q(p.type)}&amount=eq.${p.amount}&memo=eq.${q(tx.memo)}&limit=1`, { headers: headers() });
+    // 단, 아이폰 문자에 잔액이 찍혀 있으면 같은 분에 같은 금액을 여러 번 결제한 것(인형뽑기 등)이라 따로 기록
+    const dr = p.balance != null && !fromApp ? { json: async () => [] } : await fetch(`${base}/transactions?select=id${mine}&date=eq.${p.date}&type=eq.${q(p.type)}&amount=eq.${p.amount}&memo=eq.${q(tx.memo)}&limit=1`, { headers: headers() });
     const dup = await dr.json();
     if (Array.isArray(dup) && dup[0]) {
       return res.status(200).json({ ok: true, duplicate: true, id: dup[0].id, message: `이미 기록됨: ${p.merchant} ${won(p.amount)}` });
