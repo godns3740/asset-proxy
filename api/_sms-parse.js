@@ -39,7 +39,8 @@ function parseCardSms(lines, text, now) {
   const date = dm ? resolveDate(+dm[1], +dm[2], now) : resolveDate(kstNow().getUTCMonth() + 1, kstNow().getUTCDate(), now);
   const time = dm ? `${dm[3].padStart(2, '0')}:${dm[4]}` : null;
   const merchant = (lines.slice(ai + 1).find(l => !/^\d{1,2}\/\d{1,2}/.test(l) && !/^(누적|잔액|한도|일시불|할부)/.test(l)) || '알 수 없음').replace(/\s+/g, ' ').trim();
-  const credit = /일시불|할부|개월/.test(lines[ai]) || /신용/.test(text);
+  // 체크카드 문자에도 '일시불'이 찍히는 카드사가 있어서, '체크'가 보이면 체크카드로
+  const credit = !/체크/.test(text) && (/일시불|할부|개월/.test(lines[ai]) || /신용/.test(text));
   return {
     ok: true, kind: isCancel ? '취소' : '승인', isCancel, type: '지출', amount, date, time, merchant,
     payment: credit ? '신용카드' : '체크카드', isSelfTransfer: false, isSafebox: false, balance: null, bank: '',
