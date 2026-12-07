@@ -1,6 +1,7 @@
 import { requireAuth } from './_auth.js';
 import { parseSms, pickCategory } from './_sms-parse.js';
 import { parsePush } from './_push-parse.js';
+import { recordMissed } from './_support.js';
 import { findSettleTarget, SETTLE_CAT } from './_settle.js';
 
 // 아이폰 단축어가 은행 문자를, 안드로이드 '가계부 연결' 앱이 은행·카드 앱 알림을 보내면 거래내역에 저장합니다.
@@ -98,6 +99,12 @@ export function matchFixed(merchant, list, amount) {
   return list.find(f => f.is_active !== false && norm(f.name).length >= 2 && m.includes(norm(f.name).slice(0, 2)) && Number(f.amount) === amount) || null;
 }
 
+// 안드로이드 연결 앱(Filter.java)과 같은 기준: 금액 + 돈이 오갔다는 단어
+const MONEY_AMOUNT = /[0-9]{1,3}(,[0-9]{3})+\s*원|[0-9]{3,}\s*원|(입금|출금|승인|결제|이체|사용)\s*[0-9]{1,3}(,[0-9]{3})+/;
+const MONEY_WORD = /입금|출금|승인|결제|이체|취소|잔액|사용|일시불|할부|송금|충전|환불|지급|보냈|받았|도착/;
+// 문자 규칙이 가게·사람 이름을 못 찾은 경우 (AI가 더 잘 읽음)
+const WEAK_MERCHANT = /^(알 수 없음|은행 (입금|출금|결제)|[\d,]+원.*)$/;
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
@@ -121,11 +128,18 @@ export default async function handler(req, res) {
   let p = parseSms(text, undefined, { ownerName: profile.owner_name });
   // 안드로이드 연결 앱이 보낸 은행·카드 앱 푸시: 문구가 앱마다 달라서 AI로 읽음 (은행 문자 [Web발신]은 문자 규칙 그대로)
   const fromApp = body && typeof body === 'object' && body.source === 'android';
-  if (fromApp && !/Web\s*발신/.test(text)) {
-    const ai = await parsePush(text, profile.owner_name, String(body.app || '').slice(0, 40));
-    if (ai) p = ai;
+  const appName = fromApp ? String(body.app || '').slice(0, 40) : '';
+  // 처음 보는 은행·카드 문자도 놓치지 않게: 문자 규칙으로 못 읽었지만 돈 얘기(금액 + 입금·결제 같은 단어)면 AI로 한 번 더 읽음
+  const looksMoney = MONEY_AMOUNT.test(text) && MONEY_WORD.test(text);
+  if ((fromApp && !/Web\s*발신/.test(text)) || (looksMoney && (!p.ok || WEAK_MERCHANT.test(p.merchant || '')))) {
+    const ai = await parsePush(text, profile.owner_name, appName);
+    if (ai && (ai.ok || !p.ok)) p = ai;
   }
-  if (!p.ok) return res.status(422).json({ ok: false, message: `기록 못 함: ${p.reason}` });
+  if (!p.ok) {
+    // 그래도 못 읽은 돈 알림은 '기록 못 한 알림'에 남김 (숫자는 가려서, 14일 보관. 사용자가 앱에서 보고 직접 넣거나 운영자에게 알려줄 수 있음)
+    if (looksMoney && !req.query?.dryRun) await recordMissed(me, text, { source: fromApp ? 'android' : 'shortcut', app: appName || (fromApp ? '' : '문자'), reason: String(p.reason || '').slice(0, 80) }, profile.owner_name);
+    return res.status(422).json({ ok: false, message: `기록 못 함: ${p.reason}` });
+  }
 
   try {
     const [cr, fr] = await Promise.all([
