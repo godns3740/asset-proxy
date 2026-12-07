@@ -26,7 +26,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/** 자동 기록 상태 화면 (더보기에서 열림): ① 가계부와 연결 ② 알림 접근 허용 ③ 시험 보내기 ④ 최근 보낸 알림 */
+/** 자동 기록 상태 화면 (더보기에서 열림): ① 머니머니와 연결 ② 알림 접근 허용 ③ 시험 보내기 ④ 최근 보낸 알림 */
 public class StatusActivity extends Activity {
     private static final int BG = 0xFF101014, CARD = 0xFF1C1C22, FIELD = 0xFF2B2B33, TEXT = 0xFFF2F4F6, SUB = 0xFF8B95A1, BLUE = 0xFF3182F6, GREEN = 0xFF2FCA73, RED = 0xFFF04452;
     private LinearLayout root;
@@ -64,11 +64,11 @@ public class StatusActivity extends Activity {
 
         // ① 연결
         LinearLayout c1 = card();
-        c1.addView(stepTitle("① 가계부와 연결", linked));
+        c1.addView(stepTitle("① 머니머니와 연결", linked));
         if (linked) {
             c1.addView(text("연결되어 있어요.", 14, SUB, false));
         } else {
-            c1.addView(text("가계부 화면의 시작하기 → 자동 기록 켜기에서 '허용하러 가기'를 누르면 자동으로 연결돼요. 안 되면 아래에 키를 붙여 넣어 주세요.", 14, SUB, false));
+            c1.addView(text("머니머니 화면의 시작하기 → 자동 기록 켜기에서 '허용하러 가기'를 누르면 자동으로 연결돼요. 안 되면 아래에 키를 붙여 넣어 주세요.", 14, SUB, false));
             EditText in = new EditText(this);
             in.setHint("연결 키 붙여넣기");
             in.setHintTextColor(SUB);
@@ -91,7 +91,7 @@ public class StatusActivity extends Activity {
         LinearLayout c2 = card();
         c2.addView(stepTitle("② 알림 읽기 허용", on));
         c2.addView(text(on ? "허용되어 있어요. 돈이 오간 알림(금액 + 입금·출금·결제 같은 단어)만 가계부로 보내고, 대화 메시지는 보내지 않아요."
-                : "아래 버튼 → 목록에서 '가계부 연결'을 켜 주세요. 은행·카드 알림을 읽으려면 꼭 필요해요.", 14, SUB, false));
+                : "아래 버튼 → 목록에서 '머니머니'를 켜 주세요. 은행·카드 알림을 읽으려면 꼭 필요해요.", 14, SUB, false));
         if (!on) c2.addView(button("알림 접근 설정 열기", true, v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
         root.addView(c2);
 
@@ -101,7 +101,7 @@ public class StatusActivity extends Activity {
         c3.addView(text("가짜 결제 알림을 서버에 보내 읽어 보기만 해요. 가계부에는 저장되지 않아요.", 14, SUB, false));
         if (!testResult.isEmpty()) { TextView r = text(testResult, 14, TEXT, false); r.setPadding(0, dp(10), 0, 0); c3.addView(r); }
         c3.addView(button("시험 보내기", false, v -> {
-            if (!linked) { toast("먼저 가계부와 연결해 주세요"); return; }
+            if (!linked) { toast("먼저 머니머니와 연결해 주세요"); return; }
             testResult = "보내는 중…"; render();
             Sender.send(this, "시험", "[Web발신]\n[카카오뱅크]\n홍*동(1234)\n" + new SimpleDateFormat("MM/dd HH:mm", Locale.KOREA).format(new Date()) + "\n체크카드결제 4,500원\n스타벅스\n잔액 100,000원", true,
                     (ok, msg) -> runOnUiThread(() -> { testResult = (ok ? "✅ " : "⚠️ ") + msg; render(); }));

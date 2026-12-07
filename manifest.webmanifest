@@ -1,6 +1,6 @@
 {
-  "name": "가계부",
-  "short_name": "가계부",
+  "name": "머니머니",
+  "short_name": "머니머니",
   "description": "월급날 기준으로 쓸 수 있는 돈과 지출을 한눈에",
   "lang": "ko",
   "start_url": "/",
