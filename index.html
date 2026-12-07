@@ -1593,7 +1593,7 @@ async function loadAll(opts = {}) {
   } catch (e) { if (e.message === 'unauthorized') throw e; }
   if (prof && prof.people) {
     const c = loadBootCache();
-    if (opts.skipSame && c && c.raw === raw && Object.keys(S.people).length) return false;
+    if (opts.skipSame && c && c.raw === raw && Object.keys(S.people).length) { setTimeout(autoFixXfers, 0); return false; }
     saveBootCache(raw);
     setProfiles(prof); setPeople(prof.people); setTimeout(autoFixXfers, 0); return true;
   }
@@ -1626,7 +1626,8 @@ async function autoFixXfers() {
     for (let k = 0; k < list.length; k += 10) await Promise.all(list.slice(k, k + 10).map(([t, to]) => api('transactions', { method: 'PATCH', body: { id: t.id, payment: to } }).then(() => { t.payment = to; })));
     const nx = list.filter(x => x[1] === '계좌이체').length, nc = list.length - nx;
     toast([nx ? `이체 ${nx}건을 계좌이체로` : '', nc ? `카드 결제 ${nc}건을 체크카드로` : ''].filter(Boolean).join(', ') + ' 바로잡았어요');
-    if (S.tab === 'more') renderCards();
+    try { localStorage.removeItem(BOOT_CACHE); } catch (e) {}   // 다음에 열 때 예전 값으로 그리지 않게
+    if (S.tab && S.tab !== 'setup') render();
   } catch (e) { /* 다음에 다시 */ }
   finally { xferFixing = false; }
 }
