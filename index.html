@@ -1811,7 +1811,7 @@ const memoName = t => String(t.memo || '').split(' · ')[0];
 const memoTime = t => { const m = String(t.memo || '').match(/ · (\d{2}:\d{2})$/); return m ? m[1] : ''; };
 // 쿠팡·네이버페이는 여러 가지를 파는 곳이라 무엇을 샀는지 자동으로 알 수 없음 (쿠팡이츠·쿠팡와우 제외)
 const isPlatformPay = t => t.type === '지출' && /쿠팡(?!이츠|와우)|네이버페이/.test(memoName(t)) && !/^(쿠팡이츠|쿠팡와우)/.test(memoName(t));
-const needsReview = t => t.type === '지출' && !t.is_fixed && t.subcategory !== REVIEWED && !isExcluded(t)
+const needsReview = t => t.type === '지출' && !t.is_fixed && t.subcategory !== REVIEWED && t.subcategory !== '결제수단 확인' && !isExcluded(t)
   && (isTossUnknown(t) || isPlatformPay(t) || ((!t.category || t.category === '기타') && isAutoRecorded(t)));
 const reviewAll = () => S.tx.filter(needsReview).sort((a, b) => (b.date + memoTime(b)).localeCompare(a.date + memoTime(a)));
 // opts.card: 카드 화면용 (카드 앱처럼 결제 금액 그대로, 내 몫은 빼고, 결제수단 대신 날짜)
@@ -2410,6 +2410,49 @@ function learnedCategory(name) {   // 이전에 같은 이름을 어떤 카테�
   const hit = S.tx.filter(x => x.type === '지출' && x.category && x.category !== '기타' && (memoName(x) === name || memoName(x).endsWith(`(${name})`))).sort((a, b) => b.date.localeCompare(a.date))[0];
   return hit ? hit.category : '';
 }
+// 카드인지 이체인지 문자만으로 모르는 출금 (서버가 subcategory 로 표시). 답하면 그 가게는 기억해요 (settings.payRules)
+const PAY_ASK = '결제수단 확인';
+function payQueue() { return readOnly() ? [] : S.tx.filter(t => t.subcategory === PAY_ASK && !S.rvSkip.has('p' + t.id)); }
+function payCard(t, done, total) {
+  const name = memoName(t), same = payQueue().filter(x => x.id !== t.id && normName(memoName(x)) === normName(name)).length;
+  const dd = parseD(t.date);
+  return `
+    <div class="rv-progress"><i style="width:${total ? done / total * 100 : 0}%"></i></div>
+    <div class="rv-card">
+      <div class="rv-tag">💳 카드였나요?</div>
+      <div class="rv-when num">${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]}${memoTime(t) ? ' · ' + memoTime(t) : ''}</div>
+      <div class="rv-amt num">-${W(t.amount)}</div>
+      <div class="rv-orig">${esc(name || '(이름 없음)')}</div>
+      <div class="rf-q">카드로 결제했어요, 이체했어요?</div>
+      <div class="rf-note">통장 알림에 '출금'으로만 와서 구분이 안 됐어요. 한 번 알려 주시면 <b>${esc(name || '이 곳')}</b>은 다음부터 묻지 않아요${same ? ` (같은 곳 ${same}건도 같이 정리)` : ''}.</div>
+      <div class="rf-actions pq-actions">
+        <button class="btn ghost" data-pq="${t.id}:계좌이체">이체했어요</button>
+        <button class="btn primary" data-pq="${t.id}:체크카드">카드로 결제했어요</button>
+      </div>
+      <button class="st-skip" data-pq-later="${t.id}" style="margin-top:10px">나중에</button>
+    </div>`;
+}
+document.addEventListener('click', async e => {
+  const later = e.target.closest('[data-pq-later]'), b = e.target.closest('[data-pq]');
+  if (later) { S.rvSkip.add('p' + later.dataset.pqLater); render(); return; }
+  if (!b) return;
+  const [id, to] = b.dataset.pq.split(':');
+  const t = S.tx.find(x => x.id === +id); if (!t) return;
+  const key = normName(memoName(t));
+  const list = payQueue().filter(x => x.id === t.id || (key && normName(memoName(x)) === key));
+  $$('[data-pq]').forEach(x => { x.disabled = true; });
+  try {
+    await Promise.all(list.map(x => api('transactions', { method: 'PATCH', body: { id: x.id, payment: to, subcategory: null } }).then(() => { x.payment = to; x.subcategory = null; })));
+    if (key) {
+      const settings = { ...mySettings(), payRules: { ...(mySettings().payRules || {}), [key]: to } };
+      await api('profiles', { method: 'PATCH', body: { settings } });
+      S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
+    }
+    S.rvDoneCount = (S.rvDoneCount || 0) + list.length;
+    toast(`${to === '체크카드' ? '카드 결제' : '이체'}로 기억할게요${list.length > 1 ? ` · ${list.length}건 정리` : ''}`);
+    render();
+  } catch (err) { toast(err.message); $$('[data-pq]').forEach(x => { x.disabled = false; }); }
+});
 function dateQueue() { return readOnly() ? [] : S.tx.filter(t => t.subcategory === '날짜 확인' && !S.rvSkip.has('d' + t.id)); }
 function dateCard(t, done, total) {
   return `
@@ -2481,7 +2524,7 @@ document.addEventListener('click', async e => {
   } catch (err) { toast(err.message); save.disabled = false; }
 });
 function renderReview() {
-  const refunds = refundCandidates(), sq = stockQueue(), dq = dateQueue(), notes = refunds.length + sq.length + dq.length;
+  const refunds = refundCandidates(), sq = stockQueue(), dq = dateQueue(), pq = payQueue(), notes = refunds.length + sq.length + dq.length + pq.length;
   if (readOnly()) {
     const all = reviewAll();
     $('#rv-count').textContent = all.length ? `${all.length}건` : '';
@@ -2491,7 +2534,7 @@ function renderReview() {
   const all = reviewAll(), queue = all.filter(t => !S.rvSkip.has(t.id));
   $('#rv-count').textContent = all.length + notes ? `${all.length + notes}건 남음` : '';
   const body = $('#rv-body');
-  if (notes) { const done = S.rvDoneCount || 0, total = done + all.length + notes; body.innerHTML = dq.length ? dateCard(dq[0], done, total) : refunds.length ? refundCard(refunds[0], done, total) : stockCard(sq[0], done, total); return; }
+  if (notes) { const done = S.rvDoneCount || 0, total = done + all.length + notes; body.innerHTML = pq.length ? payCard(pq[0], done, total) : dq.length ? dateCard(dq[0], done, total) : refunds.length ? refundCard(refunds[0], done, total) : stockCard(sq[0], done, total); return; }
   if (!all.length) {
     body.innerHTML = `<div class="rv-done"><div class="big">🎉</div><b style="font-size:18px">모두 정리했어요</b><p>새로 들어온 내역 중 애매한 게 생기면 여기에 모아 둘게요.${S.rvDoneCount ? `<br>이번에 ${S.rvDoneCount}건 정리했어요.` : ''}</p></div>`;
     return;
@@ -4275,7 +4318,7 @@ async function saveScan() {
     scanDone(on.length, skipped);
   } catch (e) { scanError('저장하지 못했어요: ' + e.message); btn.disabled = false; }
 }
-function reviewTotal() { return reviewAll().length + refundCandidates().length + stockQueue().length + dateQueue().length; }
+function reviewTotal() { return reviewAll().length + refundCandidates().length + stockQueue().length + dateQueue().length + payQueue().length; }
 function scanDone(saved, skipped) {
   const n = reviewTotal(), unit = SC.kind === 'assets' ? '개' : '건';
   $('#sc-status').textContent = ''; $('#sc-thumbs').classList.add('hidden');
