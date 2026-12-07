@@ -2,6 +2,7 @@ import { requireAuth, actAs } from './_auth.js';
 
 // 사람별 설정
 //  GET   → { me, household, profiles: [...] }  (같은 그룹 사람만)
+//  GET ?boot=1 → 위 + people: { 이름: { tx, fixed, cats, assets } }  (앱 시작용, 한 번에)
 //  PATCH → 내 설정만 수정 (display_name, payday, payday_rule, owner_name, settings, setup_done)
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -18,10 +19,30 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const list = req.members.map(m => `"${String(m).replace(/"/g, '')}"`).map(encodeURIComponent).join(',');
-      const r = await fetch(`${base}?order=created_at.asc&owner=in.(${list})`, { headers: headers() });
+      const get = path => fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: headers() });
+      // ?boot=1 : 앱을 켤 때 필요한 것(사람·내역·고정지출·카테고리·자산)을 한 번에. 요청 9번 → 1번
+      const [r, ...rest] = await Promise.all([
+        get(`profiles?order=created_at.asc&owner=in.(${list})`),
+        ...((req.query || {}).boot ? [
+          get(`transactions?order=date.desc&owner=in.(${list})`),
+          get(`fixed_expenses?order=id.asc&owner=in.(${list})`),
+          get(`categories?order=type.asc,name.asc&owner=in.(${list})`),
+          get(`assets?order=id.asc&owner=in.(${list})`),
+        ] : []),
+      ]);
       const data = await r.json();
       if (!r.ok) return res.status(500).json({ error: data?.message, message: 'profiles 표가 없어요. docs/supabase-multiuser.sql 을 Supabase에서 실행해 주세요.' });
-      return res.status(200).json({ me: req.owner, household: req.household, profiles: data });
+      const out = { me: req.owner, household: req.household, profiles: data };
+      if (rest.length) {
+        const [tx, fixed, cats, assets] = await Promise.all(rest.map(x => x.json().then(d => (x.ok && Array.isArray(d) ? d : null)).catch(() => null)));
+        if (!tx || !fixed || !cats) return res.status(500).json({ message: '데이터를 불러오지 못했어요' });
+        const people = {};
+        for (const m of req.members) people[m] = { tx: [], fixed: [], cats: [], assets: [] };
+        const put = (rows, k) => (rows || []).forEach(x => { if (people[x.owner]) people[x.owner][k].push(x); });
+        put(tx, 'tx'); put(fixed, 'fixed'); put(cats, 'cats'); put(assets, 'assets');
+        out.people = people;
+      }
+      return res.status(200).json(out);
     }
     if (req.method === 'PATCH') {
       const who = actAs(req, res);
