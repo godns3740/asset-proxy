@@ -55,6 +55,13 @@ input,select{font:inherit;color:var(--text)}
 .bar > i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .4s}
 .bar.over > i{background:var(--red)}
 .bar-legend{display:flex;justify-content:space-between;font-size:12px;color:var(--sub)}
+.as-bar{display:flex;gap:3px;height:10px;border-radius:5px;overflow:hidden;margin:14px 0 12px;background:var(--surface3)}
+.as-bar i{display:block;min-width:4px}
+.as-r{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:14px}
+.as-dot{width:8px;height:8px;border-radius:50%;flex:none}
+.as-k{flex:1;min-width:0;color:var(--sub)}
+.as-p{font-size:12px;color:var(--muted);width:34px;text-align:right}
+.as-v{font-weight:650;white-space:nowrap;min-width:0}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
 .stat{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px}
 .stat .k{font-size:12px;color:var(--sub)} .stat .v{font-size:15px;font-weight:650;margin-top:2px}
@@ -151,6 +158,26 @@ input,select{font:inherit;color:var(--text)}
 .cd-bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
 .cd-note{font-size:12px;color:var(--sub);margin-top:5px}
 .cd-note b{color:var(--text)}
+.cs-list{border-top:1px solid var(--border);margin-top:14px}
+.cs{border-bottom:1px solid var(--border)}
+.cs-h,.cs-inline{display:flex;align-items:center;gap:10px;width:100%;padding:14px 0;background:none;border:0;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.cs-k{flex:none;font-size:15px}
+.cs-v{flex:1;min-width:0;text-align:right;font-size:14px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-v.cs-none{color:var(--muted)}
+.cs-h i{font-style:normal;color:var(--muted);flex:none;transition:transform .15s}
+.cs.open .cs-h i{transform:rotate(90deg)}
+.cs-inline{justify-content:space-between;cursor:default}
+.cs-inline .seg{padding:3px}.cs-inline .seg button{padding:6px 16px}
+.cs-ed,.cs-help{display:none}
+.cs.open .cs-ed{display:flex;gap:8px;padding:0 0 12px}
+.cs.open .cs-help{display:block;font-size:12px;color:var(--sub);margin:-4px 0 12px}
+.cs-ed .input{flex:1;min-width:0;padding:10px 12px;font-size:15px}
+.cs-ed .btn{flex:none}
+.ro .cs-h{cursor:default}.ro .cs-h i{display:none}
+.cd-hd{display:flex;align-items:center;gap:12px;margin:-4px 0 4px}
+.cd-hd .cd-ic{width:44px;height:44px;border-radius:13px;font-size:17px}
+.cd-hd-t{font-size:13px;color:var(--sub)}
+.cd-hd-v{font-size:22px;font-weight:700;letter-spacing:-.02em}
 .cd-empty{font-size:13px;color:var(--sub);line-height:1.6;padding:4px 0}
 .cd-empty span{color:var(--muted);font-size:12px}
 .bk-row{display:flex;align-items:center;gap:8px;width:100%;padding:12px 0;border:0;border-top:1px solid var(--border);background:none;color:var(--text);font-size:15px;font-family:inherit;text-align:left;cursor:pointer}
@@ -904,13 +931,10 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
       <div class="card hero">
         <div class="label">전체</div>
         <div class="big num" id="as-total">—</div>
-        <div class="stats" style="margin:12px 0 0">
-          <div class="stat"><div class="k">바로 쓸 수 있는 돈</div><div class="v num up" id="as-cash">—</div></div>
-          <div class="stat"><div class="k">적금·청약</div><div class="v num" id="as-save">—</div></div>
-          <div class="stat"><div class="k">투자·연금</div><div class="v num" id="as-invest">—</div></div>
-        </div>
+        <div class="as-bar" id="as-bar"></div>
+        <div id="as-split"></div>
       </div>
-      <div class="sub" style="font-size:12px;margin:0 2px 10px">카카오뱅크·신한·세이프박스는 문자가 올 때마다, 주식은 화면을 열 때(10분마다) 자동으로 맞춰져요. 나머지는 눌러서 고쳐 주세요.</div>
+      <div class="sub" style="font-size:12px;margin:0 2px 10px;line-height:1.5">문자로 잔액이 오는 통장은 문자가 올 때마다, 주식은 화면을 열 때 시세로 맞춰져요. 나머지는 눌러서 고쳐 주세요.</div>
       <div id="as-list"></div>
     </section>
 
@@ -959,8 +983,8 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
         <div class="bar"><i id="fx-bar" style="width:0;background:var(--blue)"></i></div>
         <div class="bar-legend num"><span id="fx-paid"></span><span id="fx-left"></span></div>
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 2px 10px">
-        <span class="sub" style="font-size:12px">실제로 나간 금액이 있으면 그걸로, 아직이면 예상 금액으로 계산해요</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;margin:4px 2px 12px">
+        <span class="sub" style="font-size:12px;line-height:1.5;flex:1;min-width:0;word-break:keep-all">실제로 나간 금액이 있으면 그걸로, 아직이면 예상 금액으로 계산해요</span>
         <button class="btn small ghost" id="fx-add" style="flex-shrink:0">+ 추가</button>
       </div>
       </div>
@@ -1195,18 +1219,30 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 
 <div class="sheet" id="sh-card" role="dialog" aria-modal="true">
   <div class="grab"></div>
-  <h3 id="cd-title">카드 설정</h3>
-  <div class="sub" style="font-size:12px;margin:-8px 0 14px" id="cd-key"></div>
-  <div class="field"><label>카드 이름</label><input class="input" id="cd-name" maxlength="20" placeholder="예: 생활비 카드, 현대 M"></div>
-  <div class="field" style="display:flex;gap:8px"><div style="flex:1.4"><label>카드사·은행</label><select class="input" id="cd-issuer"></select></div><div style="flex:1"><label>끝 4자리</label><input class="input num" id="cd-last4" inputmode="numeric" maxlength="4" placeholder="1234"></div></div>
-  <div class="field"><label>종류</label><div class="seg" id="cd-kind" style="display:flex"><button data-kind="credit" style="flex:1">신용카드</button><button data-kind="check" style="flex:1">체크카드</button></div></div>
-  <div class="field"><label>실적 목표 (한 달)</label><input class="input num" id="cd-goal" inputmode="numeric" placeholder="예: 300,000"><div class="sub" id="cd-goal-hint" style="font-size:12px;margin-top:6px"></div></div>
-  <div class="field hidden" id="cd-same-f"><label>알림에서 찾은 카드와 합치기</label><select class="input" id="cd-same"></select><div class="sub" style="font-size:12px;margin-top:6px">같은 카드면 합쳐서 한 줄로 보여요</div></div>
-  <div class="field" id="cd-payday-f"><label>결제일 (매달)</label><input class="input num" id="cd-payday" inputmode="numeric" maxlength="2" placeholder="예: 14"><div class="sub" style="font-size:12px;margin-top:6px">결제일을 적으면 다음에 낼 카드값을 미리 계산해요</div></div>
-  <div class="field" id="cd-limit-f"><label>한도</label><input class="input num" id="cd-limit" inputmode="numeric" placeholder="예: 3,000,000"></div>
-  <div class="sheet-actions"><button class="btn ghost" data-close>닫기</button><button class="btn primary" id="cd-save">저장</button></div>
-  <button class="link-row hidden" id="cd-flip" style="width:100%;margin-top:8px"><span class="lr-t" id="cd-flip-t"></span> <span>›</span></button>
+  <h3 id="cd-title">카드</h3>
+  <div id="cd-sum"></div>
+  <!-- 설정: 줄마다 지금 값을 보여 주고, 누르면 그 줄만 펼쳐서 고쳐요. 고치면 바로 저장 -->
+  <div class="cs-list" id="cs-list">
+    <div class="cs cs-inline"><span class="cs-k">종류</span><div class="seg" id="cd-kind"><button data-kind="credit">신용</button><button data-kind="check">체크</button></div></div>
+    <div class="cs" data-cs="name"><button class="cs-h"><span class="cs-k">이름</span><span class="cs-v" id="cs-v-name"></span><i>›</i></button>
+      <div class="cs-ed"><input class="input" id="cd-name" maxlength="20" placeholder="예: 생활비 카드, 현대 M"><button class="btn primary small cs-ok">확인</button></div></div>
+    <div class="cs" data-cs="issuer"><button class="cs-h"><span class="cs-k">카드사 · 끝 4자리</span><span class="cs-v" id="cs-v-issuer"></span><i>›</i></button>
+      <div class="cs-ed"><select class="input" id="cd-issuer"></select><input class="input num" id="cd-last4" inputmode="numeric" maxlength="4" placeholder="1234" style="max-width:84px"><button class="btn primary small cs-ok">확인</button></div></div>
+    <div class="cs cr" data-cs="payday"><button class="cs-h"><span class="cs-k">결제일</span><span class="cs-v" id="cs-v-payday"></span><i>›</i></button>
+      <div class="cs-ed"><input class="input num" id="cd-payday" inputmode="numeric" maxlength="2" placeholder="매달 며칠 (예: 14)"><button class="btn primary small cs-ok">확인</button></div>
+      <div class="cs-help">적어 두면 다음에 낼 카드값을 미리 계산해요</div></div>
+    <div class="cs" data-cs="goal"><button class="cs-h"><span class="cs-k">실적 목표</span><span class="cs-v" id="cs-v-goal"></span><i>›</i></button>
+      <div class="cs-ed"><input class="input num" id="cd-goal" inputmode="numeric" placeholder="한 달에 (예: 300,000)"><button class="btn primary small cs-ok">확인</button></div>
+      <div class="cs-help" id="cd-goal-hint"></div></div>
+    <div class="cs cr" data-cs="limit"><button class="cs-h"><span class="cs-k">한도</span><span class="cs-v" id="cs-v-limit"></span><i>›</i></button>
+      <div class="cs-ed"><input class="input num" id="cd-limit" inputmode="numeric" placeholder="예: 3,000,000"><button class="btn primary small cs-ok">확인</button></div></div>
+    <div class="cs hidden" id="cd-same-f" data-cs="same"><button class="cs-h"><span class="cs-k">다른 카드와 합치기</span><span class="cs-v">같은 카드면 한 줄로</span><i>›</i></button>
+      <div class="cs-ed"><select class="input" id="cd-same"></select><button class="btn primary small cs-ok">합치기</button></div></div>
+  </div>
+  <button class="link-row hidden" id="cd-flip" style="width:100%;margin-top:4px"><span class="lr-t" id="cd-flip-t"></span> <span>›</span></button>
+  <div class="sub" style="font-size:11px;margin-top:10px" id="cd-key"></div>
   <div id="cd-tx"></div>
+  <div class="sheet-actions" style="margin-top:14px"><button class="btn ghost" data-close>닫기</button></div>
 </div>
 
 <div class="sheet" id="sh-help" role="dialog" aria-modal="true">
@@ -2038,28 +2074,50 @@ function renderCards() {
   $('#cd-month').textContent = `${m}월 사용`;
   const list = cardSummary(owner);
   $('#cd-list').innerHTML = list.length ? list.map(c => {
-    const credit = c.kind === 'credit', goal = Number(c.goal) || 0, limit = Number(c.limit) || 0;
-    const left = goal - c.spent;
-    const goalLine = goal ? `<div class="cd-bar"><i style="width:${Math.min(100, c.spent / goal * 100)}%"></i></div>
-      <div class="cd-note">${left > 0 ? `실적 <span class="nw">${manW(goal)}</span>까지 <b>${W(left)}</b> 남았어요` : `✓ 실적 ${manW(goal)} 채웠어요`}</div>` : '';
-    const billLine = c.bill ? `<div class="cd-note">${mdOf(c.bill.pay)} 결제 예정 <b>약 ${W(c.bill.amount)}</b> <span class="muted nw">(${mdOf(c.bill.from)}~${mdOf(c.bill.to)} 사용분)</span></div>` : '';
-    const paidLine = c.paid ? `<div class="cd-note">✓ ${mdOf(c.paid.date)} <span class="nw">카드값 <b>${W(c.paid.amount)}</b></span> <span class="nw">빠져나갔어요</span></div>` : '';
-    const limitLine = credit && limit ? `<div class="cd-note">한도 <span class="nw">${manW(limit)}</span> 중 <span class="nw">${Math.round(c.spent / limit * 100)}% 썼어요</span></div>` : '';
-    const hint = !goal && !limitLine && !billLine && !paidLine ? `<div class="cd-note muted">${GENERIC_CARD[c.key] && !c.name && !c.issuer ? '예전 내역이에요 · 눌러서 카드사를 골라 주세요' : credit ? (mine ? '눌러서 결제일·실적 목표·한도를 정해 보세요' : '') : '통장에서 바로 나가는 카드예요'}</div>` : '';
+    const credit = c.kind === 'credit', notes = cardNotes(c);
+    const hint = !notes ? `<div class="cd-note muted">${GENERIC_CARD[c.key] && !c.name && !c.issuer ? '예전 내역이에요 · 눌러서 카드사를 골라 주세요' : credit ? (mine ? '눌러서 결제일·실적 목표·한도를 정해 보세요' : '') : '통장에서 바로 나가는 카드예요'}</div>` : '';
     return `<button class="cd-row" data-card="${esc(c.key)}">
       <span class="cd-ic ${credit ? 'credit' : ''}">${GENERIC_CARD[c.key] && !c.name && !c.issuer ? '💳' : cardIc(cardInfo(c.key, owner).issuer || c.name || c.key)}</span>
-      <span class="grow"><span class="cd-t">${esc(c.title)} <span class="badge">${credit ? '신용' : '체크'}</span></span>${(() => { const sub = cardSub(c.key, owner); return sub && sub !== c.title ? `<span class="cd-sub">${esc(sub)}</span>` : ''; })()}${paidLine}${billLine}${goalLine}${limitLine}${hint}</span>
+      <span class="grow"><span class="cd-t">${esc(c.title)} <span class="badge">${credit ? '신용' : '체크'}</span></span>${(() => { const sub = cardSub(c.key, owner); return sub && sub !== c.title ? `<span class="cd-sub">${esc(sub)}</span>` : ''; })()}${notes}${hint}</span>
       <span class="cd-amt num">${W(c.spent)}</span></button>`;
   }).join('') : `<div class="cd-empty">카드로 결제하면 여기에 카드별로 모여요.</div>`;
 }
 let cardEdit = null;
+// 카드 한 장의 요약 줄 (카드값 빠져나감·결제 예정·실적·한도) — 목록과 카드 화면이 같이 씀
+function cardNotes(c) {
+  const credit = c.kind === 'credit', goal = Number(c.goal) || 0, limit = Number(c.limit) || 0, left = goal - c.spent;
+  return [
+    c.paid ? `<div class="cd-note">✓ ${mdOf(c.paid.date)} <span class="nw">카드값 <b>${W(c.paid.amount)}</b></span> <span class="nw">빠져나갔어요</span></div>` : '',
+    c.bill ? `<div class="cd-note">${mdOf(c.bill.pay)} 결제 예정 <b>약 ${W(c.bill.amount)}</b> <span class="muted nw">(${mdOf(c.bill.from)}~${mdOf(c.bill.to)} 사용분)</span></div>` : '',
+    goal ? `<div class="cd-bar"><i style="width:${Math.min(100, c.spent / goal * 100)}%"></i></div><div class="cd-note">${left > 0 ? `실적 <span class="nw">${manW(goal)}</span>까지 <b>${W(left)}</b> 남았어요` : `✓ 실적 ${manW(goal)} 채웠어요`}</div>` : '',
+    credit && limit ? `<div class="cd-note">한도 <span class="nw">${manW(limit)}</span> 중 <span class="nw">${Math.round(c.spent / limit * 100)}% 썼어요</span></div>` : '',
+  ].join('');
+}
+function paintCardSheet() {
+  const { key, owner } = cardEdit, mine = owner === S.me;
+  const c = cardSummary(owner).find(x => x.key === key) || { key, spent: 0 };
+  const conf = cardsOf(owner)[key] || {}, info = cardInfo(key, owner), credit = cardEdit.kind === 'credit';
+  $('#cd-title').textContent = cardTitle(key, owner);
+  $('#cd-sum').innerHTML = `<div class="cd-hd"><span class="cd-ic ${credit ? 'credit' : ''}">${GENERIC_CARD[key] && !info.issuer && !conf.name ? '💳' : cardIc(info.issuer || conf.name || key)}</span>
+    <div><div class="cd-hd-t">${+today().slice(5, 7)}월에 쓴 돈</div><div class="cd-hd-v num">${W(c.spent || 0)}</div></div></div>${cardNotes({ ...c, kind: cardEdit.kind })}`;
+  const val = (id, v, ph) => { const el = $(id); el.textContent = v || ph; el.classList.toggle('cs-none', !v); };
+  val('#cs-v-name', conf.name, mine ? '이름 짓기' : '-');
+  val('#cs-v-issuer', [info.issuer, info.last4 ? `끝 ${info.last4}` : ''].filter(Boolean).join(' · '), mine ? '고르기' : '-');
+  val('#cs-v-payday', conf.payDay ? `매달 ${conf.payDay}일` : '', mine ? '정하기' : '-');
+  val('#cs-v-goal', conf.goal ? manW(+conf.goal) : '', mine ? '없음' : '-');
+  val('#cs-v-limit', conf.limit ? manW(+conf.limit) : '', mine ? '모름' : '-');
+  $$('#cd-kind button').forEach(x => x.classList.toggle('on', x.dataset.kind === cardEdit.kind));
+  $$('#cs-list .cr').forEach(x => x.classList.toggle('hidden', !credit));
+  $('#cd-goal-hint').textContent = credit ? '혜택을 받으려면 한 달에 얼마 이상 써야 하는지 (카드사 앱 → 혜택·실적)' : '체크카드도 실적 혜택이 있으면 적어 주세요';
+}
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-card]'); if (!b) return;
   const owner = cardOwner(), mine = owner === S.me;
   const key = b.dataset.card, c = cardsOf(owner)[key] || {};
   cardEdit = { key, owner, kind: cardKind(key, owner) };
-  $('#cd-title').textContent = mine ? '카드 설정' : `${nameOf(owner)}님 카드`;
-  $('#cd-key').textContent = GENERIC_CARD[key] ? `알림에 카드사가 안 찍힌 예전 ${key} 내역이에요. 카드사를 골라 주세요` : `알림에 찍힌 이름: ${key}`;
+  $('#sh-card').classList.toggle('ro', !mine);
+  $$('#cs-list .cs').forEach(x => x.classList.remove('open'));
+  $('#cd-key').textContent = GENERIC_CARD[key] ? `알림에 카드사가 안 찍힌 예전 ${key} 내역이에요` : `알림에 찍힌 이름: ${key}`;
   $('#cd-name').value = c.name || '';
   $('#cd-goal').value = c.goal ? Number(c.goal).toLocaleString('ko-KR') : '';
   $('#cd-limit').value = c.limit ? Number(c.limit).toLocaleString('ko-KR') : '';
@@ -2067,32 +2125,25 @@ document.addEventListener('click', e => {
   const info = cardInfo(key, owner);
   const issuers = ST_BANKS.filter(x => x.kind !== 'pay').map(x => x.k);
   if (info.issuer && !issuers.includes(info.issuer)) issuers.unshift(info.issuer);
-  $('#cd-issuer').innerHTML = `<option value="">모름</option>` + issuers.map(k => `<option ${k === info.issuer ? 'selected' : ''}>${esc(k)}</option>`).join('');
+  $('#cd-issuer').innerHTML = `<option value="">카드사 모름</option>` + issuers.map(k => `<option ${k === info.issuer ? 'selected' : ''}>${esc(k)}</option>`).join('');
   $('#cd-last4').value = info.last4;
   // 예전 내역 묶음 → 알림으로 찾은 실제 카드와 합치기
   const reals = [...new Set(txOf(owner).map(t => t.card).filter(Boolean))].filter(k => k !== key && !(cardsOf(owner)[k] || {}).same);
   $('#cd-same-f').classList.toggle('hidden', !GENERIC_CARD[key] || !reals.length || !mine);
-  $('#cd-same').innerHTML = `<option value="">따로 두기</option>` + reals.map(k => `<option value="${esc(k)}">${esc(cardTitle(k, owner))}</option>`).join('');
+  $('#cd-same').innerHTML = reals.map(k => `<option value="${esc(k)}">${esc(cardTitle(k, owner))}</option>`).join('');
   $$('#sh-card input, #sh-card select').forEach(x => { x.disabled = !mine; });
-  $('#cd-save').classList.toggle('hidden', !mine);
   // 예전 내역 묶음: 결제수단이 잘못 찍혔으면 한 번에 바꾸기 (예: 신용카드가 없는데 신용카드로 기록된 것)
   const allGeneric = txOf(owner).filter(t => t.type === '지출' && !t.card && t.payment === key);
   const to = key === '신용카드' ? '체크카드' : '신용카드';
   $('#cd-flip').classList.toggle('hidden', !mine || !GENERIC_CARD[key] || !allGeneric.length);
   $('#cd-flip-t').textContent = `이 ${allGeneric.length}건 모두 ${to}로 바꾸기`;
   cardEdit.flip = { list: allGeneric, to };
-  paintCardKind();
+  paintCardSheet();
   const month = calMonth(today());
   const txs = txOf(owner).filter(t => t.type === '지출' && cardKeyOf(t, owner) === key && calMonth(t.date) === month).sort((a, b) => b.date.localeCompare(a.date));
   $('#cd-tx').innerHTML = txs.length ? `<div class="fs-h" style="margin-top:16px">${+month.slice(5)}월 결제 ${txs.length}건</div>` + txs.slice(0, 40).map(txRow).join('') : '';
   openSheet('#sh-card');
 });
-function paintCardKind() {
-  $$('#cd-kind button').forEach(x => x.classList.toggle('on', x.dataset.kind === cardEdit.kind));
-  $('#cd-limit-f').classList.toggle('hidden', cardEdit.kind !== 'credit');
-  $('#cd-payday-f').classList.toggle('hidden', cardEdit.kind !== 'credit');
-  $('#cd-goal-hint').textContent = cardEdit.kind === 'credit' ? '혜택을 받으려면 한 달에 얼마 이상 써야 하는지 (카드사 앱 → 혜택·실적에서 확인)' : '체크카드도 실적 혜택이 있으면 적어 주세요';
-}
 $('#cd-flip').addEventListener('click', async () => {
   const { list, to } = cardEdit.flip || {}; if (!list || !list.length) return;
   if (!(await ask({ title: `${list.length}건을 ${to}로 바꿀까요?`, body: `결제수단이 '${cardEdit.key}'로 기록된 예전 내역의 결제수단만 '${to}'로 바꿔요. 금액·날짜는 그대로예요.`, ok: '바꾸기' }))) return;
@@ -2101,22 +2152,36 @@ $('#cd-flip').addEventListener('click', async () => {
     closeSheets(); renderCards(); toast(`${list.length}건을 ${to}로 바꿨어요`);
   } catch (err) { toast(err.message); await loadAll(); renderCards(); }
 });
-$('#cd-kind').addEventListener('click', e => { const b = e.target.closest('button[data-kind]'); if (!b || cardEdit.owner !== S.me) return; cardEdit.kind = b.dataset.kind; paintCardKind(); });
+// 줄 누르기 → 그 줄만 펼치기 (다른 줄은 접기). 확인·엔터 → 바로 저장
+$('#cs-list').addEventListener('click', e => {
+  if (e.target.closest('.cs-ok')) { saveCard(e.target.closest('.cs').dataset.cs); return; }
+  const h = e.target.closest('.cs-h'); if (!h || cardEdit.owner !== S.me) return;
+  const row = h.parentElement, open = !row.classList.contains('open');
+  $$('#cs-list .cs').forEach(x => x.classList.toggle('open', x === row && open));
+  if (open) setTimeout(() => { const el = row.querySelector('.cs-ed input'); if (el) { el.focus(); el.select(); } }, 50);
+});
+$('#cs-list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.cs-ed')) { e.preventDefault(); saveCard(e.target.closest('.cs').dataset.cs); } });
+$('#cd-kind').addEventListener('click', e => { const b = e.target.closest('button[data-kind]'); if (!b || cardEdit.owner !== S.me || b.dataset.kind === cardEdit.kind) return; cardEdit.kind = b.dataset.kind; paintCardSheet(); saveCard('kind'); });
 ['#cd-goal', '#cd-limit'].forEach(id => $(id).addEventListener('input', e => { const v = digits(e.target.value); e.target.value = v ? v.toLocaleString('ko-KR') : ''; }));
-$('#cd-save').addEventListener('click', async () => {
+async function saveCard(what) {
   const settings = { ...mySettings() }, cards = { ...(settings.cards || {}) };
   const issuer = $('#cd-issuer').value, last4 = ($('#cd-last4').value.match(/\d{4}/) || [''])[0];
   const auto = GENERIC_CARD[cardEdit.key] ? { issuer: '', last4: '' } : (() => { const m = /^(.*?)(?: 체크)?(?: \((\d{4})\))?$/.exec(cardEdit.key) || []; return { issuer: m[1] || '', last4: m[2] || '' }; })();
   const name = $('#cd-name').value.trim().slice(0, 20), payDay = Math.min(31, Math.max(0, parseInt($('#cd-payday').value, 10) || 0));
-  const same = !$('#cd-same-f').classList.contains('hidden') ? $('#cd-same').value : '';
+  const same = what === 'same' ? $('#cd-same').value : '';
   cards[cardEdit.key] = { ...(cards[cardEdit.key] || {}), name: name || undefined, kind: cardEdit.kind, goal: digits($('#cd-goal').value) || undefined,
-    limit: cardEdit.kind === 'credit' ? (digits($('#cd-limit').value) || undefined) : undefined,
-    payDay: cardEdit.kind === 'credit' && payDay ? payDay : undefined, same: same || undefined,
+    limit: digits($('#cd-limit').value) || undefined, payDay: payDay || undefined, same: same || undefined,
     issuer: issuer && issuer !== auto.issuer ? issuer : undefined, last4: last4 && last4 !== auto.last4 ? last4 : undefined };
   settings.cards = JSON.parse(JSON.stringify(cards));
-  try { await api('profiles', { method: 'PATCH', body: { settings } }); S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings; closeSheets(); renderCards(); toast(same ? '합쳤어요' : '저장했어요'); }
-  catch (err) { toast(err.message); }
-});
+  try {
+    await api('profiles', { method: 'PATCH', body: { settings } });
+    S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
+    renderCards();
+    if (same) { closeSheets(); toast('합쳤어요'); return; }
+    $$('#cs-list .cs').forEach(x => x.classList.remove('open'));
+    paintCardSheet(); toast('저장했어요');
+  } catch (err) { toast(err.message); }
+}
 
 // 알림 받는 은행·카드: 고른 곳마다 최근 알림이 언제 왔는지 (2주 넘게 안 오면 알림이 꺼진 걸로 보고 안내)
 const BANK_QUIET_DAYS = 14;
@@ -2494,9 +2559,12 @@ function renderAssetsCard() {
 function renderAssets() {
   const t = assetTotals();
   $('#as-total').textContent = W(t.total);
-  $('#as-cash').textContent = short(t.cash);
-  $('#as-save').textContent = short(t.save);
-  $('#as-invest').textContent = short(t.invest);
+  // 종류별 비율 막대 + 한 줄씩 (세 칸으로 나누면 금액이 줄바꿈돼서 알아보기 어려워서)
+  const etc = t.total - t.cash - t.save - t.invest;
+  const parts = [['바로 쓸 수 있는 돈', t.cash, 'var(--accent)'], ['적금·청약', t.save, '#34d399'], ['투자·연금', t.invest, '#f59e0b'], ['그 밖에', etc, 'var(--muted)']].filter(([, v], k) => v > 0 || k < 3);
+  const pos = parts.filter(([, v]) => v > 0), sumPos = pos.reduce((a, [, v]) => a + v, 0) || 1;
+  $('#as-bar').innerHTML = pos.map(([, v, c]) => `<i style="flex:${v / sumPos};background:${c}"></i>`).join('');
+  $('#as-split').innerHTML = parts.map(([k, v, c]) => `<div class="as-r"><span class="as-dot" style="background:${c}"></span><span class="as-k">${k}</span><span class="as-p">${t.total > 0 && v > 0 ? Math.round(v / t.total * 100) + '%' : ''}</span><span class="as-v num">${W(v)}</span></div>`).join('');
   const groups = {};
   t.all.forEach(a => { (groups[assetGroup(a)] = groups[assetGroup(a)] || []).push(a); });
   $('#as-list').innerHTML = AS_ORDER.filter(g => groups[g]).map(g => {
