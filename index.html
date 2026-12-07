@@ -128,6 +128,14 @@ input,select{font:inherit;color:var(--text)}
 .link-row:first-of-type{border-top:0}
 .link-row span{color:var(--muted)}
 .link-row span.lr-t{color:inherit}
+.hp-new{font-size:11px;font-weight:700;color:#fff;background:var(--red);border-radius:8px;padding:2px 7px;margin-left:6px;vertical-align:1px}
+.hp-item{border-top:1px solid var(--border);padding:14px 0}
+.hp-item .hp-q{font-size:14px;line-height:1.55;white-space:pre-wrap}
+.hp-item .hp-a{margin-top:8px;font-size:14px;line-height:1.55;white-space:pre-wrap;background:var(--accent-dim);border-radius:12px;padding:10px 12px}
+.hp-item .hp-meta{font-size:12px;color:var(--muted);margin-top:6px}
+.ms-text{font-size:13px;line-height:1.5;white-space:pre-wrap;background:var(--surface2);border-radius:12px;padding:10px 12px;font-family:inherit}
+.ms-acts{display:flex;gap:6px;margin-top:8px}
+.ms-acts .btn{flex:1}
 
 /* buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:13px 16px;border-radius:13px;font-weight:600;font-size:15px}
@@ -1008,6 +1016,12 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
         <button class="link-row" id="rp-send" style="width:100%">지난 기간 리포트 메일로 보내기 <span>›</span></button>
       </div>
       <div class="card">
+        <h2>도움</h2>
+        <button class="link-row" id="hp-ask" style="width:100%"><span class="lr-t">문의하기 <b class="hp-new hidden" id="hp-new">답변 왔어요</b></span> <span>›</span></button>
+        <button class="link-row hidden" id="hp-missed" style="width:100%"><span class="lr-t" id="hp-missed-t">기록 못 한 알림</span> <span>›</span></button>
+        <a class="link-row hidden" id="hp-admin" href="/admin.html" style="width:100%">운영자 화면 <span>›</span></a>
+      </div>
+      <div class="card">
         <h2>계정</h2>
         <button class="link-row hidden" id="ac-link" style="width:100%">이메일로 로그인할 수 있게 만들기 <span>›</span></button>
         <button class="link-row hidden" id="ac-kakao" style="width:100%"><span class="lr-t" id="ac-kakao-t">카카오로 로그인할 수 있게 연결하기</span> <span>›</span></button>
@@ -1127,6 +1141,26 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
     <button class="btn ghost" data-close>닫기</button>
     <button class="btn primary" id="sc-save" disabled>저장</button>
   </div>
+</div>
+
+<div class="sheet" id="sh-help" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h3>문의하기</h3>
+  <div class="sub" style="font-size:13px;line-height:1.6;margin:-6px 0 12px">불편한 점, 기록이 안 되는 은행·카드, 바랐으면 하는 기능 무엇이든 적어 주세요. 답변은 여기와 메일(이메일 회원)로 드려요.</div>
+  <textarea class="input" id="hp-text" rows="4" maxlength="2000" placeholder="예: OO은행 알림이 기록이 안 돼요" style="width:100%;resize:vertical;min-height:96px"></textarea>
+  <div class="sheet-actions" style="margin-top:10px">
+    <button class="btn ghost" data-close>닫기</button>
+    <button class="btn primary" id="hp-send">보내기</button>
+  </div>
+  <div id="hp-list"></div>
+</div>
+
+<div class="sheet" id="sh-missed" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h3>기록 못 한 알림</h3>
+  <div class="sub" style="font-size:13px;line-height:1.6;margin:-6px 0 12px">돈이 오간 것처럼 보이는데 읽지 못한 알림이에요. 계좌·카드 번호는 가려서 14일 동안만 보관해요. 광고·안내 알림일 수도 있어요.<br>'알려주기'를 누르면 운영자가 이 형식을 읽을 수 있게 고쳐요.</div>
+  <div id="ms-list"></div>
+  <div class="sheet-actions" style="margin-top:12px"><button class="btn ghost" data-close>닫기</button></div>
 </div>
 
 <div class="sheet" id="sh-goal" role="dialog" aria-modal="true">
@@ -1849,7 +1883,67 @@ $('#fs-save').addEventListener('click', async () => {
 // ─── 렌더: 더보기 ────────────────────────────────────────────
 function renderMore() {
   renderAccount();
+  loadSupport();
 }
+
+// ─── 문의하기 · 기록 못 한 알림 ───
+async function loadSupport() {
+  let d;
+  try { d = await api('account?action=support'); } catch (e) { return; }
+  S.support = d;
+  $('#hp-new').classList.toggle('hidden', !d.unread);
+  const n = (d.missed || []).filter(m => !m.shared).length;
+  $('#hp-missed').classList.toggle('hidden', !(d.missed || []).length);
+  $('#hp-missed-t').innerHTML = `기록 못 한 알림${n ? ` <b class="hp-new" style="background:var(--surface3);color:var(--text)">${n}</b>` : ''}`;
+  if ($('#sh-help').classList.contains('open')) renderHelp();
+  if ($('#sh-missed').classList.contains('open')) renderMissed();
+}
+const hpWhen = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function renderHelp() {
+  const d = S.support || {};
+  const asks = d.asks || [];
+  $('#hp-list').innerHTML = asks.length ? `<div class="fs-h" style="margin-top:18px">보낸 문의</div>` + asks.map(a => `<div class="hp-item">
+    <div class="hp-q">${esc(a.body)}</div>
+    ${a.reply ? `<div class="hp-a">${esc(a.reply)}</div>` : ''}
+    <div class="hp-meta">${hpWhen(a.created_at)} · ${a.reply ? '답변 완료' : '확인 중이에요'}</div></div>`).join('') : '';
+}
+function renderMissed() {
+  const list = (S.support || {}).missed || [];
+  $('#ms-list').innerHTML = list.length ? list.map(m => `<div class="hp-item">
+    <div class="ms-text">${esc(m.body)}</div>
+    <div class="hp-meta">${hpWhen(m.created_at)}${m.meta && m.meta.app ? ' · ' + esc(m.meta.app) : ''}${m.shared ? ' · 운영자에게 알렸어요' : ''}</div>
+    <div class="ms-acts">
+      <button class="btn small ghost" data-ms-add="${m.id}">직접 넣기</button>
+      ${m.shared ? '' : `<button class="btn small ghost" data-ms-share="${m.id}">알려주기</button>`}
+      <button class="btn small ghost" data-ms-del="${m.id}">지우기</button>
+    </div></div>`).join('') : '<div class="sub" style="padding:16px 0">없어요. 모두 잘 기록되고 있어요 👍</div>';
+}
+$('#hp-ask').addEventListener('click', () => { if (S.support && S.support.ready === false) return toast('문의하기 준비 중이에요. 잠시 뒤에 다시 해 주세요'); renderHelp(); openSheet('#sh-help'); if (S.support && S.support.unread) { S.support.unread = 0; $('#hp-new').classList.add('hidden'); } });
+$('#hp-missed').addEventListener('click', () => { renderMissed(); openSheet('#sh-missed'); });
+$('#hp-send').addEventListener('click', async () => {
+  const body = $('#hp-text').value.trim();
+  if (body.length < 2) return toast('내용을 적어 주세요');
+  const btn = $('#hp-send'); btn.disabled = true;
+  try { await api('account?action=support-ask', { method: 'POST', body: { body } }); $('#hp-text').value = ''; toast('보냈어요. 확인하고 답변 드릴게요'); await loadSupport(); renderHelp(); }
+  catch (e) { toast(e.message); }
+  btn.disabled = false;
+});
+$('#ms-list').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = +(b.dataset.msAdd || b.dataset.msShare || b.dataset.msDel);
+  const m = ((S.support || {}).missed || []).find(x => x.id === id); if (!m) return;
+  if (b.dataset.msAdd) {
+    closeSheets(); openTx(null);
+    const amt = /([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{3,})\s*원/.exec(m.body);
+    if (amt) $('#t-amount').value = Number(amt[1].replace(/,/g, '')).toLocaleString('ko-KR');
+    return;
+  }
+  try {
+    if (b.dataset.msShare) { await api('account?action=support-share', { method: 'POST', body: { id } }); toast('알렸어요. 이 형식도 읽을 수 있게 고칠게요'); }
+    else { await api('account?action=support-del', { method: 'POST', body: { id } }); }
+    await loadSupport(); renderMissed();
+  } catch (err) { toast(err.message); }
+});
 function renderCats() {
   $$('#cat-type button').forEach(b => b.classList.toggle('on', b.dataset.t === S.catType));
   const cats = S.cats.filter(c => c.type === S.catType).sort((a, b) => a.name.localeCompare(b.name));
@@ -3044,6 +3138,7 @@ async function renderAccount() {
   $('#ac-kakao').classList.remove('hidden');
   $('#ac-kakao-t').textContent = a.kakao ? `카카오 연결됨 · ${a.kakao}` : '카카오로 로그인할 수 있게 연결하기';
   $('#ac-delete').classList.toggle('hidden', !!a.legacy || !(a.email || a.kakao));
+  $('#hp-admin').classList.toggle('hidden', !a.admin);
 }
 $('#ac-delete').addEventListener('click', async () => {
   const kakaoOnly = S.account && !S.account.email;
