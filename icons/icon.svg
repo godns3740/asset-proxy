@@ -6,6 +6,7 @@
     <linearGradient id="tie" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a5c"/><stop offset=".6" stop-color="#f4622a"/><stop offset="1" stop-color="#d9481a"/></linearGradient>
     <radialGradient id="coin" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#dfe5ee"/><stop offset="1" stop-color="#aeb8c8"/></radialGradient>
     <linearGradient id="coinEdge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c3ccd9"/><stop offset="1" stop-color="#8994a8"/></linearGradient>
+    <linearGradient id="neck" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e9a800"/><stop offset=".35" stop-color="#ffd84a"/><stop offset=".7" stop-color="#f7c21a"/><stop offset="1" stop-color="#e09a00"/></linearGradient>
     <filter id="soft"><feGaussianBlur stdDeviation="22"/></filter>
     <filter id="tiny"><feGaussianBlur stdDeviation="3"/></filter>
   </defs>
@@ -27,6 +28,9 @@
   </g>
   <ellipse cx="548" cy="356" rx="70" ry="34" fill="url(#coinEdge)" transform="rotate(-8 548 356)"/>
   <ellipse cx="546" cy="348" rx="70" ry="34" fill="url(#coin)" transform="rotate(-8 546 348)"/>
+
+  <!-- neck of the bag (fills the gap between lip, tie and body) -->
+  <path d="M366 372 H686 C 676 404, 650 426, 640 470 H 400 C 390 426, 370 404, 366 372 Z" fill="url(#neck)"/>
 
   <!-- ruffled lip of the bag -->
   <path d="M352 362 C 360 330, 392 318, 416 340 C 432 312, 470 310, 488 338 C 506 312, 548 312, 562 340 C 584 314, 624 318, 636 344 C 660 326, 690 340, 690 372 C 690 404, 352 404, 352 362 Z" fill="url(#lip)"/>

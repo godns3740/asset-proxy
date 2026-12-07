@@ -1,5 +1,5 @@
 import { randomBytes } from 'crypto';
-import nodemailer from 'nodemailer';
+import { sendMail } from './_mail.js';
 import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPassword } from './_auth.js';
 
 // 계정: 회원가입·로그인·로그아웃, 단축어 키, 함께 쓰기(초대 코드)
@@ -28,15 +28,11 @@ async function issueToken(owner, kind = 'login', label = null) {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'token');
   return token;
 }
-// 비밀번호 재설정 메일 (네이버 메일로 보냄: NAVER_SMTP_USER / NAVER_SMTP_PASS)
+// 비밀번호 재설정 메일 (가계부 전용 메일 계정으로 보냄: api/_mail.js)
 const RESET_MIN = 60;
 async function sendResetMail(to, link) {
-  const user = process.env.NAVER_SMTP_USER, pass = process.env.NAVER_SMTP_PASS;
-  if (!user || !pass) throw new Error('메일 설정이 없어요');
-  const from = user.includes('@') ? user : `${user}@naver.com`;
-  const t = nodemailer.createTransport({ host: 'smtp.naver.com', port: 465, secure: true, auth: { user: from.split('@')[0], pass } });
-  await t.sendMail({
-    from: `가계부 <${from}>`, to, subject: '[가계부] 비밀번호 다시 정하기',
+  await sendMail({
+    to, subject: '[가계부] 비밀번호 다시 정하기',
     text: `아래 링크를 눌러 새 비밀번호를 정해 주세요. 링크는 ${RESET_MIN}분 동안 한 번만 쓸 수 있어요.\n\n${link}\n\n직접 요청하지 않았다면 이 메일은 무시해 주세요. 비밀번호는 바뀌지 않아요.`,
     html: `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#191f28">
       <h2 style="font-size:20px;margin:0 0 12px">비밀번호 다시 정하기</h2>

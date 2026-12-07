@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'crypto';
-import nodemailer from 'nodemailer';
+import { sendMail as send } from './_mail.js';
 import { requireAuth } from './_auth.js';
 import { makeBudget, reportCycleForToday, todayKST, addDays } from './_budget.js';
 import { buildReport, renderPdf, notifyText, mailHtml } from './_report.js';
@@ -9,7 +9,7 @@ import { buildReport, renderPdf, notifyText, mailHtml } from './_report.js';
 //  GET /api/report?notify=1            단축어용. 오늘이 월급날이면 알림 문구, 아니면 빈 문구
 //  GET /api/report?pdf=1&cycle=YYYY-MM PDF 바로 보기 (cycle 생략 시 지난 기간)
 //  GET /api/report?send=1&cycle=YYYY-MM 그 기간 리포트를 지금 메일로 보냄
-// 환경변수: NAVER_SMTP_USER, NAVER_SMTP_PASS, REPORT_EMAIL, CRON_SECRET
+// 환경변수: MAIL_USER, MAIL_PASS (api/_mail.js), REPORT_EMAIL, CRON_SECRET
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 const sbHeaders = () => ({ apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` });
@@ -31,13 +31,11 @@ async function load(owner) {
 }
 
 async function sendMail(report, pdf) {
-  const user = process.env.NAVER_SMTP_USER, pass = process.env.NAVER_SMTP_PASS, to = process.env.REPORT_EMAIL;
-  if (!user || !pass || !to) throw new Error('메일 설정이 없어요 (NAVER_SMTP_USER / NAVER_SMTP_PASS / REPORT_EMAIL)');
-  const from = user.includes('@') ? user : `${user}@naver.com`;
-  const transport = nodemailer.createTransport({ host: 'smtp.naver.com', port: 465, secure: true, auth: { user: from.split('@')[0], pass } });
+  const to = process.env.REPORT_EMAIL;
+  if (!to) throw new Error('받는 메일 설정이 없어요 (REPORT_EMAIL)');
   const res = report.remain >= 0 ? `${Math.round(report.remain / 10000)}만원 남김` : `${Math.round(-report.remain / 10000)}만원 초과`;
-  await transport.sendMail({
-    from: `"가계부" <${from}>`, to,
+  await send({
+    to,
     subject: `[가계부] ${report.title} · ${res}`,
     html: mailHtml(report),
     attachments: [{ filename: `가계부-${report.key}-결산.pdf`, content: pdf, contentType: 'application/pdf' }],
