@@ -852,6 +852,8 @@ body.readonly .who-lb b{color:#f472b6}
 /* 내역 제목이 길면 두 줄까지 (배지도 같이 줄바꿈) */
 .tx .t1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
 .tx .t1 .badge{white-space:nowrap}
+/* 상단 상태바 자리: 내용이 비쳐 흐릿하게(블러) 보이지 않게 막아요 */
+body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t);background:var(--bg);z-index:70;pointer-events:none}
 /* 이모지 반응: 카테고리 아이콘 오른쪽 아래에 스티커처럼 */
 .tx .ic{position:relative;overflow:visible}
 .rx-on{position:absolute;right:-6px;bottom:-6px;display:flex;gap:1px}
@@ -1719,12 +1721,30 @@ function renderWho() {
       ? `<b>내 화면</b><i>두 번 누르면 ${esc(nameOf(alt))}님 화면</i>`
       : `<b>${esc(nameOf(cur))}님 화면</b><i>내역을 누르면 이모지를 남길 수 있어요</i>`}</span>`;
 }
+// 살짝 진동: 안드로이드는 vibrate, 아이폰(iOS 18+)은 숨긴 스위치를 눌러 시스템 햅틱을 내요
+let _hapLabel = null;
+function haptic() {
+  try {
+    if (navigator.vibrate) { navigator.vibrate(12); return; }
+    if (!_hapLabel) {
+      _hapLabel = document.createElement('label');
+      _hapLabel.setAttribute('aria-hidden', 'true');
+      _hapLabel.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+      const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1;
+      _hapLabel.appendChild(i); document.body.appendChild(_hapLabel);
+    }
+    _hapLabel.click();
+  } catch (e) { /* 진동 없이 */ }
+}
+// 앱 안의 스위치(체크박스)를 켜고 끌 때도 살짝 진동
+document.addEventListener('change', e => { const t = e.target; if (t && t.type === 'checkbox' && !(_hapLabel && _hapLabel.contains(t))) haptic(); });
 let whoTap = 0, whoHint = null;
 document.addEventListener('click', e => {
   if (!e.target.closest('#who')) return;
   const now = Date.now();
   if (now - whoTap < 420) {
     whoTap = 0; clearTimeout(whoHint);
+    haptic();
     const sw = $('#who-sw'); if (sw) sw.classList.add('flip');
     setTimeout(() => setView(nextPerson()), 120);
   } else {
@@ -3448,7 +3468,7 @@ async function saveReact(e) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-rx]');
-  if (b) return saveReact(b.dataset.rx);
+  if (b) { haptic(); return saveReact(b.dataset.rx); }
   if (e.target.closest('#rx-del')) saveReact(null);
 });
 function openTx(id) {
