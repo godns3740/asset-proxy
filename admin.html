@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>머니머니 운영자</title>
+<link rel="icon" href="/icons/icon.svg">
+<style>
+:root{
+  --bg:#f2f4f6;--surface:#fff;--surface2:#f2f4f6;--border:#e5e8eb;--text:#191f28;--sub:#4e5968;--muted:#8b95a1;
+  --accent:#3182f6;--accent-dim:rgba(49,130,246,.12);--red:#e5484d;--red-dim:rgba(229,72,77,.1);--green:#12a150;--yellow:#c98a00;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0c0f16;--surface:#141923;--surface2:#1b2130;--border:#262d3d;--text:#e8ecf3;--sub:#aab3c2;--muted:#6f7a8c;
+  --accent:#4c8dff;--accent-dim:rgba(76,141,255,.15);--red:#f87171;--red-dim:rgba(248,113,113,.13);--green:#34d399;--yellow:#fbbf24;
+}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Pretendard',-apple-system,system-ui,sans-serif;font-size:14px;line-height:1.5;word-break:keep-all;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+header h1{font-size:20px;font-weight:700;letter-spacing:-.02em}
+header .who{color:var(--muted);font-size:13px}
+header .sp{flex:1}
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:4px;margin-bottom:16px;overflow-x:auto}
+.tabs button{padding:8px 14px;border-radius:9px;color:var(--sub);font-weight:600;white-space:nowrap}
+.tabs button.on{background:var(--accent-dim);color:var(--accent)}
+.tabs .cnt{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:18px;margin-left:4px;text-align:center}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;margin-bottom:14px}
+.card h2{font-size:15px;font-weight:700;margin-bottom:12px}
+.card h2 .sub{font-weight:500;color:var(--muted);font-size:12px;margin-left:6px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px}
+.tile .k{font-size:12px;color:var(--sub)}
+.tile .v{font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:2px}
+.tile .d{font-size:12px;color:var(--muted)}
+.chart{position:relative;height:160px}
+.chart svg{display:block;width:100%;height:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--text);color:var(--bg);font-size:12px;padding:5px 8px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-100%);opacity:0;transition:opacity .1s}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.kv{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--border)}
+.kv:first-of-type{border-top:0}
+.kv b{font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:3px;background:var(--surface2);margin-top:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.tools{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.input{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px 12px;min-width:0}
+.input:focus{outline:2px solid var(--accent-dim);border-color:var(--accent)}
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{font-size:12px;color:var(--muted);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+.tbl td{padding:11px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+.tbl tr.row{cursor:pointer}
+.tbl tr.row:hover td{background:var(--surface2)}
+.tbl .num{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto;margin:0 -18px;padding:0 18px}
+.pill{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:7px;background:var(--surface2);color:var(--sub);margin:0 3px 3px 0;white-space:nowrap}
+.pill.blue{background:var(--accent-dim);color:var(--accent)}
+.pill.green{background:rgba(52,211,153,.14);color:var(--green)}
+.pill.red{background:var(--red-dim);color:var(--red)}
+.muted{color:var(--muted)} .sub{color:var(--sub)}
+.btn{padding:9px 14px;border-radius:10px;background:var(--surface2);font-weight:600;border:1px solid var(--border)}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.danger{color:var(--red)}
+.btn:disabled{opacity:.5;cursor:default}
+.ticket{border-top:1px solid var(--border);padding:14px 0}
+.ticket:first-child{border-top:0;padding-top:0}
+.ticket .q{white-space:pre-wrap;margin:6px 0}
+.ticket .a{white-space:pre-wrap;background:var(--accent-dim);border-radius:10px;padding:9px 12px;margin:6px 0}
+.ticket pre{white-space:pre-wrap;font-family:inherit;background:var(--surface2);border-radius:10px;padding:9px 12px;margin:6px 0;font-size:13px}
+.ticket textarea{width:100%;min-height:70px;resize:vertical;margin-top:6px}
+.row-acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.drawer{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;z-index:10}
+.drawer.open{display:block}
+.drawer .panel{position:absolute;right:0;top:0;bottom:0;width:min(480px,100%);background:var(--bg);overflow-y:auto;padding:20px 16px 40px}
+.drawer h3{font-size:19px;font-weight:700;margin-bottom:4px}
+.empty{color:var(--muted);padding:20px 0;text-align:center}
+.banner{background:rgba(251,191,36,.12);color:var(--yellow);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:13px}
+.gate{max-width:380px;margin:18vh auto;text-align:center}
+.gate h1{font-size:20px;margin-bottom:8px}
+.gate a{color:var(--accent)}
+.hidden{display:none!important}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+@media (max-width:640px){.hide-sm{display:none}}
+</style>
+</head>
+<body>
+<div class="gate hidden" id="gate"><h1 id="gate-t">운영자 화면</h1><p class="sub" id="gate-b"></p></div>
+
+<div class="wrap hidden" id="app">
+  <header><h1>머니머니 운영자</h1><span class="who" id="who"></span><span class="sp"></span><button class="btn" id="reload">새로고침</button><a class="btn" href="/" style="text-decoration:none;color:inherit">앱으로</a></header>
+  <div class="banner hidden" id="banner"></div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="ov" class="on">개요</button>
+    <button data-tab="us">회원</button>
+    <button data-tab="cs">문의 <span class="cnt hidden" id="cs-cnt"></span></button>
+    <button data-tab="ms">못 읽은 알림 <span class="cnt hidden" id="ms-cnt"></span></button>
+  </nav>
+
+  <section data-sec="ov">
+    <div class="tiles" id="tiles"></div>
+    <div class="card"><h2>날짜별 가입 <span class="sub">최근 30일</span></h2><div class="chart" id="chart"></div></div>
+    <div class="split">
+      <div class="card"><h2>가입 방법</h2><div id="how"></div></div>
+      <div class="card"><h2>자동 기록 <span class="sub">최근 7일 안에 알림·문자가 들어온 회원</span></h2><div id="auto"></div></div>
+    </div>
+    <div class="card"><p class="muted" style="font-size:12px;line-height:1.7">· 활동은 앱을 열거나 자동 기록이 들어온 마지막 시각이에요. 예전 비밀번호로 쓰는 회원은 앱을 연 기록이 없어요.<br>· 회원의 거래 내용은 여기서 보이지 않아요 (개수와 마지막 날짜만).</p></div>
+  </section>
+
+  <section data-sec="us" class="hidden">
+    <div class="card">
+      <div class="tools"><input class="input" id="q" placeholder="이름·이메일·카카오 이름 검색" style="flex:1;min-width:180px">
+        <select class="input" id="sort"><option value="joined">가입 최신순</option><option value="seen">최근 활동순</option><option value="tx">내역 많은 순</option></select></div>
+      <div class="scroll"><table class="tbl"><thead><tr><th>이름</th><th>로그인</th><th class="hide-sm">가입</th><th>마지막 활동</th><th class="num">내역</th><th class="hide-sm">자동 기록</th></tr></thead><tbody id="users"></tbody></table></div>
+    </div>
+  </section>
+
+  <section data-sec="cs" class="hidden">
+    <div class="card">
+      <div class="tools"><select class="input" id="cs-f"><option value="open">답변 기다리는 문의</option><option value="done">처리 완료</option><option value="all">전체</option></select></div>
+      <div id="tickets"></div>
+    </div>
+  </section>
+
+  <section data-sec="ms" class="hidden">
+    <div class="card"><h2>앱별 못 읽은 알림 <span class="sub">최근 14일 · 내용 없이 개수만</span></h2><div id="ms-apps"></div></div>
+    <div class="card"><h2>회원이 알려준 알림 <span class="sub">계좌·카드 번호는 가려져 있어요</span></h2><div id="ms-list"></div></div>
+    <div class="card"><p class="muted" style="font-size:12px;line-height:1.7">· 은행·카드 알림은 ① 안드로이드 앱이 금액과 '입금·결제' 같은 단어로 걸러 보내고 ② 서버가 문자 규칙으로 읽고 ③ 못 읽으면 AI가 다시 읽어요. 그래도 못 읽은 것만 여기 쌓여요.<br>· 회원이 '알려주기'를 누른 알림만 내용을 볼 수 있어요. 형식을 확인했으면 규칙을 고치고 '처리 완료'를 눌러 주세요.</p></div>
+  </section>
+</div>
+
+<div class="drawer" id="drawer"><div class="panel" id="panel"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token = (() => { try { return localStorage.getItem('gw_app_token') || ''; } catch (e) { return ''; } })();
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2400); };
+async function api(q, body) {
+  const r = await fetch('/api/account?action=' + q, { method: body ? 'POST' : 'GET', headers: { 'x-app-token': token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(d.message || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+  return d;
+}
+const DAY = 86400e3;
+let D = null, NOW = Date.now();
+const ago = t => {
+  if (!t) return '–';
+  const s = (NOW - new Date(t).getTime()) / 1000;
+  if (s < 60) return '방금'; if (s < 3600) return `${Math.floor(s / 60)}분 전`; if (s < 86400) return `${Math.floor(s / 3600)}시간 전`;
+  if (s < 86400 * 31) return `${Math.floor(s / 86400)}일 전`; return date(t);
+};
+const date = t => { if (!t) return '–'; const d = new Date(t); return `${String(d.getFullYear()).slice(2)}.${d.getMonth() + 1}.${d.getDate()}`; };
+const when = t => { const d = new Date(t); return `${date(t)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const within = (t, ms) => t && NOW - new Date(t).getTime() < ms;
+const how = u => [u.email ? '<span class="pill blue">이메일</span>' : '', u.kakao ? '<span class="pill" style="background:rgba(254,229,0,.25);color:inherit">카카오</span>' : '', u.legacy ? '<span class="pill">처음 사용자</span>' : ''].join('') || '<span class="pill">–</span>';
+
+function gate(title, body) { $('#app').classList.add('hidden'); $('#gate').classList.remove('hidden'); $('#gate-t').textContent = title; $('#gate-b').innerHTML = body; }
+
+async function load() {
+  if (!token) return gate('로그인이 필요해요', '<a href="/">머니머니</a>에서 운영자 계정으로 로그인한 뒤 이 화면을 다시 열어 주세요.');
+  try { D = await api('admin'); }
+  catch (e) {
+    if (e.status === 401) return gate('로그인이 필요해요', '<a href="/">머니머니</a>에서 다시 로그인해 주세요.');
+    if (e.status === 403) return gate('운영자만 볼 수 있어요', '운영자 계정으로 로그인해 주세요.');
+    return gate('불러오지 못했어요', esc(e.message));
+  }
+  NOW = new Date(D.now).getTime();
+  $('#gate').classList.add('hidden'); $('#app').classList.remove('hidden');
+  const notes = [];
+  if (!D.ready) notes.push('문의·못 읽은 알림 표가 아직 없어요. Supabase SQL Editor에서 docs/supabase-admin.sql 을 실행해 주세요.');
+  else if (!D.statsReady) notes.push('내역 개수를 보려면 docs/supabase-admin.sql 을 실행해 주세요.');
+  $('#banner').classList.toggle('hidden', !notes.length); $('#banner').textContent = notes.join(' ');
+  renderOverview(); renderUsers(); renderTickets(); renderMissed();
+}
+
+function renderOverview() {
+  const U = D.users;
+  const act = ms => U.filter(u => within(u.lastSeen, ms)).length;
+  const autoOn = U.filter(u => within(u.autoLast, 7 * DAY));
+  const open = D.tickets.filter(t => t.kind === 'ask' && t.status === 'open').length;
+  const newWeek = U.filter(u => within(u.joined, 7 * DAY)).length;
+  const tiles = [
+    ['전체 회원', U.length, `이번 주 새로 ${newWeek}명`],
+    ['오늘 활동', act(DAY), '24시간 안'],
+    ['7일 활동', act(7 * DAY), U.length ? `${Math.round(act(7 * DAY) / U.length * 100)}%` : ''],
+    ['30일 활동', act(30 * DAY), ''],
+    ['자동 기록 켜짐', autoOn.length, '최근 7일'],
+    ['답변할 문의', open, open ? '문의 탭에서 답변' : '모두 답변함'],
+  ];
+  $('#tiles').innerHTML = tiles.map(([k, v, d]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v.toLocaleString('ko-KR')}</div><div class="d">${d}</div></div>`).join('');
+
+  // 날짜별 가입 막대 (한 계열이라 범례 없이 제목으로)
+  const days = [...Array(30)].map((_, i) => { const d = new Date(NOW - (29 - i) * DAY); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; });
+  const cnt = Object.fromEntries(days.map(k => [k, 0]));
+  U.forEach(u => { if (!u.joined) return; const d = new Date(u.joined); const k = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; if (k in cnt) cnt[k]++; });
+  const vals = days.map(k => cnt[k]), max = Math.max(1, ...vals);
+  const W = 600, H = 140, pad = 18, bw = W / 30;
+  const bars = vals.map((v, i) => {
+    const h = v ? Math.max(3, (H - pad) * v / max) : 0, x = i * bw + 1, y = H - h;
+    const [yy, m, dd] = days[i].split('-');
+    return `<g data-tip="${m}/${dd} · ${v}명"><rect x="${i * bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>${v ? `<path d="M${x},${H} V${y + 4} Q${x},${y} ${x + 4},${y} H${x + bw - 6} Q${x + bw - 2},${y} ${x + bw - 2},${y + 4} V${H} Z" fill="var(--accent)"/>` : ''}</g>`;
+  }).join('');
+  const lab = i => { const [, m, d] = days[i].split('-'); return `${m}/${d}`; };
+  $('#chart').innerHTML = `<div class="muted" style="font-size:11px;margin-bottom:4px">최대 ${max}명</div><div style="height:130px"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="최근 30일 날짜별 가입 수">
+    <line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="var(--border)" vector-effect="non-scaling-stroke"/>${bars}</svg></div>
+    <div class="muted" style="display:flex;justify-content:space-between;font-size:11px;margin-top:4px"><span>${lab(0)}</span><span>${lab(14)}</span><span>${lab(29)}</span></div><div class="tip" id="tip"></div>`;
+  const tip = $('#tip'), box = $('#chart');
+  box.querySelectorAll('g[data-tip]').forEach(g => {
+    g.addEventListener('mouseenter', () => { const r = g.getBoundingClientRect(), b = box.getBoundingClientRect(); tip.textContent = g.dataset.tip; tip.style.left = (r.left - b.left + r.width / 2) + 'px'; tip.style.top = '18px'; tip.style.opacity = 1; });
+    g.addEventListener('mouseleave', () => { tip.style.opacity = 0; });
+  });
+
+  const n = U.length || 1;
+  const line = (k, v) => `<div class="kv"><span>${k}</span><b>${v}명 <span class="muted" style="font-weight:400">${Math.round(v / n * 100)}%</span></b></div><div class="bar"><i style="width:${v / n * 100}%"></i></div>`;
+  $('#how').innerHTML = line('카카오', U.filter(u => u.kakao).length) + line('이메일', U.filter(u => u.email).length) + line('처음 사용자 (예전 비밀번호)', U.filter(u => u.legacy).length)
+    + `<div class="kv"><span>처음 설정 마침</span><b>${U.filter(u => u.setup).length}명</b></div><div class="kv"><span>짝꿍과 연결</span><b>${(() => { const h = {}; U.forEach(u => { if (u.household) h[u.household] = (h[u.household] || 0) + 1; }); return Object.values(h).filter(c => c > 1).reduce((a, c) => a + c, 0); })()}명</b></div>`;
+  $('#auto').innerHTML = line('아이폰 단축어', autoOn.filter(u => u.auto === '아이폰 단축어').length) + line('안드로이드 앱', autoOn.filter(u => u.auto === '안드로이드').length)
+    + `<div class="kv"><span>한 번도 안 들어옴</span><b>${U.filter(u => !u.autoLast).length}명</b></div>`;
+}
+
+function renderUsers() {
+  const q = $('#q').value.trim().toLowerCase(), s = $('#sort').value;
+  let list = D.users.filter(u => !q || [u.name, u.owner, u.email, u.kakao].some(v => v && String(v).toLowerCase().includes(q)));
+  const key = { joined: u => u.joined || '', seen: u => u.lastSeen || '', tx: u => u.tx || 0 }[s];
+  list.sort((a, b) => (key(b) > key(a) ? 1 : key(b) < key(a) ? -1 : 0));
+  $('#users').innerHTML = list.length ? list.map(u => `<tr class="row" data-owner="${esc(u.owner)}">
+    <td><b>${esc(u.name)}</b>${u.name !== u.owner ? ` <span class="muted">${esc(u.owner)}</span>` : ''}${u.openAsks ? ' <span class="pill red">문의</span>' : ''}${!u.setup ? ' <span class="pill">설정 전</span>' : ''}</td>
+    <td>${how(u)}</td><td class="hide-sm">${date(u.joined)}</td><td>${ago(u.lastSeen)}</td>
+    <td class="num">${u.tx == null ? '–' : u.tx.toLocaleString('ko-KR')}</td>
+    <td class="hide-sm">${within(u.autoLast, 7 * DAY) ? `<span class="pill green">${esc(u.auto)}</span>` : u.autoLast ? `<span class="muted">${ago(u.autoLast)}</span>` : '<span class="muted">–</span>'}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="empty">회원이 없어요</td></tr>';
+}
+
+function ticketHtml(t, withName = true) {
+  const missed = t.kind === 'missed';
+  return `<div class="ticket" data-id="${t.id}">
+    <div>${withName ? `<button class="pill blue" data-user="${esc(t.owner)}">${esc(t.name || t.owner)}</button>` : ''}<span class="pill">${missed ? '못 읽은 알림' + (t.meta && t.meta.app ? ' · ' + esc(t.meta.app) : '') : '문의'}</span><span class="muted" style="font-size:12px">${when(t.created_at)}</span>${t.status === 'done' ? ' <span class="pill green">처리 완료</span>' : ''}</div>
+    ${missed ? `<pre>${esc(t.body)}</pre>${t.meta && t.meta.reason ? `<div class="muted" style="font-size:12px">못 읽은 이유: ${esc(t.meta.reason)}</div>` : ''}` : `<div class="q">${esc(t.body)}</div>`}
+    ${t.reply ? `<div class="a">${esc(t.reply)}</div><div class="muted" style="font-size:12px">${when(t.replied_at)} 답변</div>` : ''}
+    ${!missed && t.status === 'open' ? `<textarea class="input" placeholder="답변 (앱에 보이고, 이메일 회원은 메일로도 가요)"></textarea>` : ''}
+    <div class="row-acts">
+      ${!missed && t.status === 'open' ? '<button class="btn primary" data-act="reply">답변 보내기</button>' : ''}
+      ${t.status === 'open' ? '<button class="btn" data-act="done">처리 완료</button>' : '<button class="btn" data-act="open">다시 열기</button>'}
+      <button class="btn danger" data-act="del">지우기</button>
+    </div></div>`;
+}
+function renderTickets() {
+  const f = $('#cs-f').value;
+  const asks = D.tickets.filter(t => t.kind === 'ask');
+  const open = asks.filter(t => t.status === 'open').length;
+  $('#cs-cnt').textContent = open; $('#cs-cnt').classList.toggle('hidden', !open);
+  const list = asks.filter(t => f === 'all' || t.status === f);
+  $('#tickets').innerHTML = list.length ? list.map(t => ticketHtml(t)).join('') : `<div class="empty">${f === 'open' ? '답변할 문의가 없어요' : '없어요'}</div>`;
+}
+function renderMissed() {
+  const apps = Object.entries(D.missed || {}).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(1, ...apps.map(a => a[1]));
+  $('#ms-apps').innerHTML = apps.length ? apps.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b>${v}건</b></div><div class="bar"><i style="width:${v / max * 100}%"></i></div>`).join('') : '<div class="empty">없어요</div>';
+  const list = D.tickets.filter(t => t.kind === 'missed');
+  const open = list.filter(t => t.status === 'open').length;
+  $('#ms-cnt').textContent = open; $('#ms-cnt').classList.toggle('hidden', !open);
+  $('#ms-list').innerHTML = list.length ? list.map(t => ticketHtml(t)).join('') : '<div class="empty">회원이 알려준 알림이 없어요</div>';
+}
+
+async function ticketAct(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.user) return openUser(b.dataset.user);
+  const box = b.closest('.ticket'); if (!box || !b.dataset.act) return;
+  const id = +box.dataset.id, act = b.dataset.act;
+  try {
+    b.disabled = true;
+    if (act === 'reply') {
+      const reply = box.querySelector('textarea').value.trim();
+      if (!reply) { b.disabled = false; return toast('답변을 적어 주세요'); }
+      const r = await api('admin-reply', { id, reply });
+      toast(r.mailed ? '답변했어요 (메일도 보냈어요)' : '답변했어요 (앱에서 볼 수 있어요)');
+    } else if (act === 'del') {
+      if (!confirm('이 항목을 지울까요?')) { b.disabled = false; return; }
+      await api('admin-ticket', { id, remove: true });
+    } else await api('admin-ticket', { id, status: act });
+    await load();
+    if ($('#drawer').classList.contains('open') && $('#panel').dataset.owner) openUser($('#panel').dataset.owner);
+  } catch (err) { toast(err.message); b.disabled = false; }
+}
+
+async function openUser(owner) {
+  const p = $('#panel'); p.dataset.owner = owner;
+  p.innerHTML = '<div class="empty">불러오는 중…</div>'; $('#drawer').classList.add('open');
+  let u;
+  try { u = await api('admin-user&owner=' + encodeURIComponent(owner)); } catch (e) { p.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const kinds = { login: '앱 로그인', sms: '자동 기록 키' };
+  const st = u.setup || {};
+  p.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><h3>${esc(u.name)}</h3><div class="muted">${esc(u.owner)} · ${date(u.joined)} 가입</div></div><button class="btn" id="close">닫기</button></div>
+    <div style="margin:12px 0">${how(u)}${u.admin ? '<span class="pill blue">운영자</span>' : ''}</div>
+    <div class="card"><h2>정보</h2>
+      <div class="kv"><span>이메일</span><b>${esc(u.email || '–')}</b></div>
+      <div class="kv"><span>카카오</span><b>${esc(u.kakao || '–')}</b></div>
+      <div class="kv"><span>내역</span><b>${u.tx == null ? '–' : u.tx.toLocaleString('ko-KR') + '건'}${u.lastTx ? ` <span class="muted" style="font-weight:400">마지막 ${esc(u.lastTx)}</span>` : ''}</b></div>
+      <div class="kv"><span>월급날</span><b>${st.payday ? st.payday + '일' : '–'}</b></div>
+      <div class="kv"><span>처음 설정</span><b>${st.setupDone ? '마침' : '아직'}</b></div>
+      <div class="kv"><span>자동 기록 첫 성공</span><b>${esc(st.smsOk || '–')}</b></div>
+      <div class="kv"><span>짝꿍</span><b>${u.members.length ? u.members.map(m => esc(m.display_name || m.owner)).join(', ') : '–'}</b></div>
+    </div>
+    <div class="card"><h2>기기 <span class="sub">${u.devices.length}개</span></h2>${u.devices.length ? u.devices.map(d => `<div class="kv"><span>${kinds[d.kind] || esc(d.kind)}${d.label ? ' · ' + esc(d.label) : ''}<br><span class="muted" style="font-size:12px">${date(d.created_at)} 만듦</span></span><b style="font-weight:500">${ago(d.last_used_at)}</b></div>`).join('') : '<div class="muted">없어요</div>'}</div>
+    <div class="card"><h2>문의·알림</h2>${u.feedback.length ? u.feedback.map(t => ticketHtml(t, false)).join('') : '<div class="muted">없어요</div>'}</div>
+    <div class="card"><h2>관리</h2>
+      <div class="row-acts">
+        <button class="btn" data-ua="logout">모든 기기 로그아웃</button>
+        ${u.email ? '<button class="btn" data-ua="reset">비밀번호 재설정 메일</button>' : ''}
+        ${!u.legacy && !u.admin ? '<button class="btn danger" data-ua="delete">회원 삭제</button>' : ''}
+      </div>
+      <p class="muted" style="font-size:12px;margin-top:8px;line-height:1.6">로그아웃해도 자동 기록 키는 그대로라 기록은 계속돼요. 회원 삭제는 데이터를 모두 지우고 되돌릴 수 없어요.</p>
+    </div>`;
+  $('#close').onclick = () => $('#drawer').classList.remove('open');
+}
+$('#panel').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-ua]');
+  if (!b) return ticketAct(e);
+  const owner = $('#panel').dataset.owner, a = b.dataset.ua;
+  try {
+    if (a === 'logout') { if (!confirm(`${owner} 님을 모든 기기에서 로그아웃할까요?`)) return; await api('admin-logout', { owner }); toast('로그아웃했어요'); }
+    if (a === 'reset') { const r = await api('admin-reset', { owner }); toast(`${r.email} 로 보냈어요`); }
+    if (a === 'delete') {
+      const v = prompt(`정말 삭제할까요? 되돌릴 수 없어요.\n확인을 위해 회원 이름 "${owner}" 을(를) 그대로 입력해 주세요.`);
+      if (v == null) return;
+      await api('admin-delete', { owner, confirm: v }); toast('삭제했어요'); $('#drawer').classList.remove('open'); return load();
+    }
+    openUser(owner);
+  } catch (err) { toast(err.message); }
+});
+$('#drawer').addEventListener('click', e => { if (e.target.id === 'drawer') $('#drawer').classList.remove('open'); });
+$('#users').addEventListener('click', e => { const r = e.target.closest('tr[data-owner]'); if (r) openUser(r.dataset.owner); });
+$('#tickets').addEventListener('click', ticketAct);
+$('#ms-list').addEventListener('click', ticketAct);
+$('#q').addEventListener('input', renderUsers);
+$('#sort').addEventListener('change', renderUsers);
+$('#cs-f').addEventListener('change', renderTickets);
+$('#reload').addEventListener('click', () => load().then(() => toast('새로 불러왔어요')));
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tab]'); if (!b) return;
+  $$('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  $$('section[data-sec]').forEach(s => s.classList.toggle('hidden', s.dataset.sec !== b.dataset.tab));
+});
+load();
+</script>
+</body>
+</html>

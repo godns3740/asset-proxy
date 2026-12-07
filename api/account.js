@@ -1,6 +1,7 @@
 import { randomBytes } from 'crypto';
 import { sendMail } from './_mail.js';
 import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPassword, isLegacyUser } from './_auth.js';
+import { supportAction, adminAction, deleteOwnerData, isAdmin } from './_support.js';
 
 // 계정: 회원가입·로그인·로그아웃, 단축어 키, 함께 쓰기(초대 코드)
 // POST /api/account?action=signup  { email, password, name }        → { token }
@@ -20,6 +21,7 @@ import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPas
 // GET  /auth/kakao?code&state  (= ?action=kakao-callback)  카카오가 돌려보내는 곳. 결과를 기록하고 안내 화면
 // POST /api/account?action=kakao-poll  { state }         → { pending } | { token, isNew } | { linked }
 // POST /api/account?action=kakao-unlink                   카카오 연결 끊기 (다른 로그인 방법이 있을 때만)
+// 문의하기·기록 못 한 알림(support*)과 운영자 화면(admin*): api/_support.js
 const enc = encodeURIComponent;
 const db = (path, opts = {}) => fetch(`${DB()}/${path}`, { ...opts, headers: dbHeaders() });
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -45,6 +47,13 @@ async function sendResetMail(to, link) {
       <p style="margin:24px 0"><a href="${link}" style="display:inline-block;background:#3182f6;color:#fff;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:600">새 비밀번호 정하기</a></p>
       <p style="font-size:13px;line-height:1.6;color:#8b95a1">직접 요청하지 않았다면 이 메일은 무시해 주세요. 비밀번호는 바뀌지 않아요.</p></div>`,
   });
+}
+
+async function sendReset(req, owner, email) {
+  await db(`app_tokens?owner=eq.${enc(owner)}&kind=eq.reset`, { method: 'DELETE' });
+  const tok = await issueToken(owner, 'reset', '비밀번호 재설정');
+  const origin = `https://${req.headers['x-forwarded-host'] || req.headers.host}`;
+  await sendResetMail(email, `${origin}/#reset=${tok}`);
 }
 
 // ── 카카오 로그인 ──
@@ -193,12 +202,7 @@ export default async function handler(req, res) {
       // 가입 여부를 알 수 없게 항상 같은 답. 메일 보내기 실패도 밖으로 드러내지 않음
       const u = EMAIL_RE.test(email) ? await findUser(email) : null;
       if (u) {
-        try {
-          await db(`app_tokens?owner=eq.${enc(u.owner)}&kind=eq.reset`, { method: 'DELETE' });
-          const tok = await issueToken(u.owner, 'reset', '비밀번호 재설정');
-          const origin = `https://${req.headers['x-forwarded-host'] || req.headers.host}`;
-          await sendResetMail(u.email, `${origin}/#reset=${tok}`);
-        } catch (e) { console.error('reset mail', e.message); }
+        try { await sendReset(req, u.owner, u.email); } catch (e) { console.error('reset mail', e.message); }
       } else await sleep(600);
       return res.status(200).json({ ok: true });
     }
@@ -221,13 +225,15 @@ export default async function handler(req, res) {
     if (!(await requireAuth(req, res))) return;
     const me = req.owner;
 
-    if (req.method === 'GET') {
+    if (req.method === 'GET' && !action) {
       const ur = await db(`app_users?select=email&owner=eq.${enc(me)}&limit=1`);
       const u = ur.ok ? (await ur.json())[0] : null;
       const kr = await db(`app_tokens?select=label&owner=eq.${enc(me)}&kind=eq.kakao&limit=1`);
       const k = kr.ok ? (await kr.json())[0] : null;
-      return res.status(200).json({ owner: me, email: u ? u.email : null, kakao: k ? (k.label || '카카오') : null, legacy: isLegacyUser(me), household: req.household, members: req.members });
+      return res.status(200).json({ owner: me, email: u ? u.email : null, kakao: k ? (k.label || '카카오') : null, legacy: isLegacyUser(me), admin: isAdmin(me), household: req.household, members: req.members });
     }
+    if (action.startsWith('support')) return supportAction(req, res, action, body);
+    if (action.startsWith('admin')) return adminAction(req, res, action, body, { sendReset });
     if (req.method !== 'POST') return fail(res, 405, '지원하지 않는 요청이에요');
 
     if (action === 'logout') {
@@ -291,11 +297,7 @@ export default async function handler(req, res) {
         const kk = await db(`app_tokens?select=owner&owner=eq.${enc(me)}&kind=eq.kakao&limit=1`).then(r => r.json());
         if (!kk[0] || String(body.confirm || '').trim() !== '탈퇴') return fail(res, 401, "확인을 위해 '탈퇴'라고 입력해 주세요");
       }
-      for (const t of ['transactions', 'fixed_expenses', 'categories', 'assets', 'app_tokens', 'profiles', 'app_users']) {
-        const r = await db(`${t}?owner=eq.${enc(me)}`, { method: 'DELETE' });
-        if (!r.ok) return fail(res, 500, `일부만 지워졌어요 (${t}). 다시 시도해 주세요`);
-      }
-      await db(`app_invites?created_by=eq.${enc(me)}`, { method: 'DELETE' });
+      try { await deleteOwnerData(me); } catch (e) { return fail(res, 500, e.message); }
       return res.status(200).json({ ok: true });
     }
     if (action === 'leave') {

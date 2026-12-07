@@ -10,10 +10,10 @@ import java.util.regex.Pattern;
 final class Filter {
     private Filter() {}
 
-    // 금액: 12,000원 / 5000원 / 1,234,567 원
-    static final Pattern AMOUNT = Pattern.compile("[0-9]{1,3}(,[0-9]{3})+\\s*원|[0-9]{3,}\\s*원");
-    // 돈이 오갔다는 단어
-    static final Pattern MONEY_WORD = Pattern.compile("입금|출금|승인|결제|이체|취소|잔액|사용|일시불|할부|송금|충전|환불|지급");
+    // 금액: 12,000원 / 5000원 / 1,234,567 원 / 신한 문자처럼 '원' 없이 "출금 20,000"
+    static final Pattern AMOUNT = Pattern.compile("[0-9]{1,3}(,[0-9]{3})+\\s*원|[0-9]{3,}\\s*원|(입금|출금|승인|결제|이체|사용)\\s*[0-9]{1,3}(,[0-9]{3})+");
+    // 돈이 오갔다는 단어 (토스·카카오페이: "보냈어요", "받았어요", "도착했어요")
+    static final Pattern MONEY_WORD = Pattern.compile("입금|출금|승인|결제|이체|취소|잔액|사용|일시불|할부|송금|충전|환불|지급|보냈|받았|도착");
     // 금융 회사 표시 (메신저·문자 앱에서는 이게 있어야 보냄)
     static final Pattern FIN_SENDER = Pattern.compile("은행|뱅크|카드|금고|증권|농협|수협|신협|저축|우체국|Web발신|KB|NH|IBK|SC제일|페이|토스");
     // 메신저·문자 앱 (개인 대화가 섞임)
@@ -34,8 +34,9 @@ final class Filter {
         String text = title.isEmpty() ? body : title + "\n" + body;
         if (!AMOUNT.matcher(text).find() || !MONEY_WORD.matcher(text).find()) return null;
         if (CHAT_APPS.matcher(pkg).matches()) {
-            // 문자: [Web발신] 이 있거나 보낸 사람(제목)이 금융 회사일 때만. 카카오톡: 알림톡 채널 이름(제목)이 금융 회사일 때만
-            String head = title + " " + body.substring(0, Math.min(body.length(), 30));
+            // 문자: [Web발신] 이 있거나 보낸 사람(제목)·첫머리([NH농협] 등)가 금융 회사일 때만. 카카오톡: 알림톡 채널 이름(제목)이 금융 회사일 때만
+            // 첫머리는 짧게 봐요: 개인 문자 "용돈 보냈어~ 결제는 카드로 해"의 '카드'에 걸리지 않게
+            String head = title + " " + body.substring(0, Math.min(body.length(), 12));
             if (!FIN_SENDER.matcher(head).find()) return null;
         }
         return text;
