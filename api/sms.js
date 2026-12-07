@@ -88,13 +88,16 @@ async function syncBalances(base, p, owner, profile) {
 }
 
 // 카카오뱅크는 체크카드 결제도 "출금"으로 보내서, 받는 쪽 이름으로 결제수단을 추정합니다
-function guessPayment(p, ruleCategory, fixedHit) {
+// hasCheck: 이 은행 체크카드를 등록해 뒀는지 (처음 설정 · 카드 설정)
+function guessPayment(p, ruleCategory, fixedHit, hasCheck = false) {
   if (p.type !== '지출' || p.payment !== '계좌이체' || p.kind !== '출금') return p.payment;
   if (fixedHit) return '계좌이체';                                   // 자동이체로 나가는 고정지출
   if (brandOf(p.merchant)) return '계좌이체';                         // 카카오페이 등 페이로 옮긴 돈 (충전)
   const personLike = /^간편이체/.test(p.merchant) || /^[가-힣]{2,4}$/.test(p.merchant);
   if (personLike && ruleCategory === '기타') return '계좌이체';        // 사람에게 보낸 돈
-  return '체크카드';                                                 // 가게 이름 → 카드 결제
+  // 통장 '출금'에 가게 이름만 찍힌 건 체크카드 결제일 수도, 가게·회사로 보낸 이체일 수도 있어요.
+  // 이 은행 체크카드를 등록한 사람만 카드로 보고, 아니면 이체로 둬요 (카드 사용액에 이체가 섞이지 않게)
+  return hasCheck ? '체크카드' : '계좌이체';
 }
 export function matchFixed(merchant, list, amount) {
   const m = norm(merchant);
@@ -209,7 +212,9 @@ export default async function handler(req, res) {
     // 문자 이름에 고정지출 이름이 없으면 앞에 붙여서, 앱이 이름으로 고정지출을 찾을 수 있게 (예: 쿠팡와우 (쿠팡 주식회사))
     const shown = fixedHit && !norm(p.merchant).includes(norm(fixedHit.name)) ? `${fixedHit.name} (${p.merchant})` : p.merchant;
     const memo = p.time ? `${shown} · ${p.time}` : shown;
-    const tx = { date: p.date, type: p.type, category, payment: guessPayment(p, ruleCategory, fixedHit), memo, amount: p.amount, is_fixed: !!fixedHit, owner: me };
+    const instGuess = instOf(text, appName) || p.bank || '';
+    const hasCheck = Object.entries(profile.settings.cards || {}).some(([k, v]) => v && v.kind === 'check' && !v.same && instGuess && (v.issuer === instGuess || k.startsWith(instGuess)));
+    const tx = { date: p.date, type: p.type, category, payment: guessPayment(p, ruleCategory, fixedHit, hasCheck), memo, amount: p.amount, is_fixed: !!fixedHit, owner: me };
     // 어느 은행·카드 알림인지(source), 어느 카드인지(card), 문자/앱 알림(via) — docs/supabase-cards.sql 의 칸
     const via = fromApp && !/Web\s*발신/.test(text) ? 'push' : 'sms';
     const source = instOf(text, appName) || (p.bank || null);
