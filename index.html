@@ -891,16 +891,18 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .ic-n{position:absolute;top:8px;right:8px;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--accent);color:#fff;font-style:normal;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
 /* 카드 등록 */
 .ce-list{display:flex;flex-direction:column;gap:14px}
-.ce-card{position:relative;border-radius:20px;padding:18px;min-height:190px;display:flex;flex-direction:column;gap:14px;color:var(--cf);background:linear-gradient(135deg,var(--cb),color-mix(in srgb,var(--cb) 62%,#000));box-shadow:0 10px 30px rgba(0,0,0,.35)}
-.ce-top{display:flex;align-items:center;justify-content:space-between}
-.ce-top b{font-size:17px}
-.ce-del{border:0;background:rgba(0,0,0,.18);color:inherit;width:30px;height:30px;border-radius:50%;font-size:14px;cursor:pointer}
-.ce-seg{display:flex;background:rgba(0,0,0,.22);border-radius:12px;padding:3px;align-self:flex-start}
-.ce-seg button{border:0;background:none;color:inherit;opacity:.75;padding:8px 18px;border-radius:9px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer}
-.ce-seg button.on{background:rgba(255,255,255,.92);color:#111;opacity:1}
-.ce-f{display:flex;gap:10px;margin-top:auto}
-.ce-f label{flex:1;display:flex;flex-direction:column;gap:6px;font-size:12px;opacity:.9}
-.ce-f select,.ce-f input{width:100%;border:0;border-radius:10px;padding:10px;font-size:16px;background:rgba(255,255,255,.92);color:#111;font-family:inherit}
+.ce-card{border-radius:20px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:14px;background:var(--surface)}
+.ce-top{display:flex;align-items:center;gap:10px}
+.ce-top b{flex:1;font-size:16px}
+.bic.sm{width:30px;height:30px;font-size:13px}
+.ce-del{border:0;background:var(--surface2);color:var(--sub);width:28px;height:28px;border-radius:50%;font-size:12px;cursor:pointer}
+.ce-seg{display:flex;background:var(--surface2);border-radius:12px;padding:3px}
+.ce-seg button{flex:1;border:0;background:none;color:var(--sub);padding:9px 0;border-radius:9px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer}
+.ce-seg button.on{background:var(--surface3);color:var(--text)}
+.ce-f{display:flex;gap:10px}
+.ce-f:empty{display:none}
+.ce-f label{flex:1;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--sub)}
+.ce-f select,.ce-f input{width:100%;border:0;border-radius:12px;padding:11px 12px;font-size:16px;background:var(--surface2);color:var(--text);font-family:inherit;-webkit-appearance:none;appearance:none}
 .ce-more{width:100%;margin-top:14px;padding:16px;border-radius:18px;border:1.5px dashed var(--surface3);background:none;color:var(--sub);font-size:15px;font-family:inherit;cursor:pointer}
 /* 내 은행 목록 (알림) */
 .my-banks{display:flex;flex-direction:column;gap:4px}
@@ -3377,8 +3379,8 @@ function renderSetup() {
       const k = d.cardEdit, list = d.cardList.map((c, j) => [c, j]).filter(([c]) => c.issuer === k);
       b.innerHTML = `<div class="st-title">${esc(k)}<br>어떤 카드인가요?</div>
       <div class="st-desc">${list.length ? '카드가 여러 장이면 아래에서 더 추가해요.' : '카드를 모두 뺐어요. 확인을 누르면 선택이 풀려요.'}</div>
-      <div class="ce-list">${list.map(([c, j], n) => { const [bg, fg] = BRAND[k] || ['#3a3a44']; return `<div class="ce-card" style="--cb:${bg};--cf:${fg || '#fff'}">
-        <div class="ce-top"><b>${esc(k)}${list.length > 1 ? ` ${n + 1}` : ''}</b><button class="ce-del" data-oc-del="${j}" aria-label="이 카드 빼기">✕</button></div>
+      <div class="ce-list">${list.map(([c, j], n) => { return `<div class="ce-card">
+        <div class="ce-top">${brandIc(k, 'sm')}<b>${esc(k)}${list.length > 1 ? ` ${n + 1}` : ''}</b><button class="ce-del" data-oc-del="${j}" aria-label="이 카드 빼기">✕</button></div>
         <div class="ce-seg">${[['credit', '신용'], ['check', '체크']].map(([v, l]) => `<button data-oc-kind="${j}:${v}" class="${c.kind === v ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="ce-f">
           ${c.kind === 'credit' ? `<label>카드값 나가는 날<span><select data-oc-payday="${j}"><option value="">모름</option>${Array.from({ length: 31 }, (_, x) => `<option value="${x + 1}" ${+c.payDay === x + 1 ? 'selected' : ''}>${x + 1}일</option>`).join('')}</select></span></label>` : ''}
