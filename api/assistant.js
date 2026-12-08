@@ -44,6 +44,10 @@ function systemPrompt(me, people, today) {
 - 카테고리를 추가·이름 변경·삭제해 달라고 하면 categories 를 create/update/delete 로 제안해요. 새 카테고리는 type(지출|수입)과 color(#rrggbb, 다른 카테고리와 겹치지 않는 색)를 넣어요. 이름을 바꾸면 그 카테고리를 쓰던 내역의 category 도 함께 바꾸자고 제안해요.
 - 결제를 취소하고 돌려받은 환불 입금은 지우지 말고, 그 입금을 category '정산', subcategory '정산:<원래 결제 id>' 로 바꾸자고 제안해요. 그러면 수입에서 빠지고 원래 결제와 상쇄돼요. 결제·환불 둘 다 지우는 건 사용자가 원할 때만 해요.
 - 금액이나 내역을 물어보기만 하면 찾아서 짧게 답하고 제안은 하지 않아요.
+- 사진이 함께 오면 사용자가 사진과 같이 한 말을 먼저 따라요 (예: "이거 반반 나눈 거야", "이 중에 쿠팡만 넣어줘", "이 영수증 뭐 샀는지 알려줘").
+  말이 "사진 속 내역을 읽어서 넣을 것을 제안해줘" 뿐이면 사진의 거래(은행·카드 앱 캡처, 영수증 등)를 읽어 transactions create 로 제안해요.
+  넣기 전에 find_transactions 로 같은 날짜·금액이 이미 있는지 확인하고, 이미 있는 건 빼고 몇 건이 이미 있었는지 말해 줘요. 사진에서 날짜를 못 읽으면 물어봐요.
+  사진이 가계부와 상관없으면 무엇이 보이는지 짧게 말하고 제안은 하지 않아요.
 5. 답은 한국어로 짧게, 존댓말로 해요. 앱 화면은 마크다운을 보여 주지 못하니 표·**굵게**·# 제목을 쓰지 말고, 목록은 줄마다 '- ' 로 시작하는 일반 문장으로 써요.`;
 }
 
@@ -65,6 +69,13 @@ export default async function handler(req, res) {
       .map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
     if (!messages.length || messages[messages.length - 1].role !== 'user') return res.status(400).json({ message: '보낼 말을 적어 주세요' });
     while (messages[0].role !== 'user') messages.shift();
+    // 사진(최대 6조각)은 마지막 사용자 말에 붙여요
+    const imgs = (Array.isArray((req.body || {}).images) ? req.body.images : [])
+      .filter(x => x && typeof x.data === 'string' && x.data.length < 2_000_000 && /^image\/(jpeg|png|webp)$/.test(x.mediaType || 'image/jpeg')).slice(0, 6);
+    if (imgs.length) {
+      const last = messages[messages.length - 1];
+      last.content = [...imgs.map(x => ({ type: 'image', source: { type: 'base64', media_type: x.mediaType || 'image/jpeg', data: x.data } })), { type: 'text', text: last.content }];
+    }
 
     const profs = await db(`profiles?select=owner,display_name&owner=in.(${req.members.map(m => `"${m.replace(/"/g, '')}"`).map(enc).join(',')})`).then(r => r.json()).catch(() => []);
     const people = (Array.isArray(profs) ? profs : []).map(p => `${p.owner} = ${p.display_name || p.owner}`).join(', ') || me;

@@ -857,6 +857,13 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 /* 내 카드: 그래프·안내는 금액 아래까지 넓게 */
 .cd-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:14px;align-items:start}
 .cd-row .cd-more{grid-column:2 / 4;min-width:0}
+/* 채팅 사진: 보내기 전 미리보기, 보낸 사진 */
+.ch-pend{display:flex;gap:10px;max-width:560px;margin:0 auto;padding:8px 20px 10px;overflow-x:auto}
+.ch-pend .pd{position:relative;flex:none}
+.ch-pend img{width:64px;height:64px;object-fit:cover;border-radius:12px;display:block}
+.ch-pend button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:2px solid var(--bg);background:var(--surface3);color:var(--text);font-size:13px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.chat-imgs{display:flex;gap:6px;justify-content:flex-end;margin:6px 0 4px;flex-wrap:wrap}
+.chat-imgs img{width:120px;max-height:210px;object-fit:cover;object-position:top;border-radius:14px;display:block}
 /* 사람별 색깔 */
 #pf-av{position:relative;border:0;cursor:pointer;font-family:inherit}
 .pf-paint{position:absolute;right:-4px;bottom:-4px;font-style:normal;font-size:12px;width:22px;height:22px;border-radius:50%;background:var(--surface2);border:2px solid var(--surface);display:flex;align-items:center;justify-content:center}
@@ -1136,6 +1143,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
         <button data-act="add">✏️ 직접 추가</button><button data-act="scan">📷 사진</button><button data-act="cats">🏷️ 카테고리</button><button data-act="tx">📋 내역</button><button data-act="fixed">📅 고정지출</button><button data-act="new">🔄 새 대화</button>
       </div>
       <div class="chat-bar">
+        <div class="ch-pend hidden" id="ch-pend"></div>
         <div class="chat-in">
           <button class="ch-attach" id="ch-attach" aria-label="사진 첨부">＋</button>
           <input type="file" id="ch-file" accept="image/*" multiple class="hidden">
@@ -4197,10 +4205,10 @@ $('#rp-send').addEventListener('click', async () => {
 });
 $('#c-del').addEventListener('click', deleteCat);
 // ─── 말로 고치기 ─────────────────────────────────────────────
-const CH = { msgs: [], busy: false, proposal: null, shown: 0 };
+const CH = { msgs: [], busy: false, proposal: null, shown: 0, pend: [] };
 function renderChat() {
   const log = $('#ch-log');
-  log.innerHTML = CH.msgs.map((m, k) => `<div class="chat-msg ${m.role === 'user' ? 'user' : 'bot'}${k >= CH.shown ? ' pop' : ''}">${esc(m.content)}</div>`).join('')
+  log.innerHTML = CH.msgs.map((m, k) => `${m.imgs && m.imgs.length ? `<div class="chat-imgs${k >= CH.shown ? ' pop' : ''}">${m.imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>` : ''}${m.text === '' ? '' : `<div class="chat-msg ${m.role === 'user' ? 'user' : 'bot'}${k >= CH.shown ? ' pop' : ''}">${esc(m.text != null ? m.text : m.content)}</div>`}`).join('')
     + (CH.proposal ? `<div class="chat-prop"><div style="font-size:13px;font-weight:600;margin-bottom:4px">바꿀 내용</div>
         ${CH.proposal.changes.map((c, k) => `<label><input type="checkbox" data-ch-pick="${k}" ${c.on !== false ? 'checked' : ''}><span>${esc(c.label || `${c.action} ${c.table}`)}</span></label>`).join('')}
         <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost small" id="ch-skip" style="flex:1">안 할래요</button><button class="btn primary small" id="ch-apply" style="flex:1">적용</button></div></div>` : '')
@@ -4297,21 +4305,51 @@ const imagesOf = dt => [...((dt && dt.files) || [])].filter(f => f.type.startsWi
 // 채팅 입력칸에 바로 붙여넣기
 $('#ch-text').addEventListener('paste', e => { const f = imagesOf(e.clipboardData); if (!f.length) return; e.preventDefault(); if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`); chatImages(f); });
 $('#ch-file').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; chatImages(files); });
+// 사진은 바로 보내지 않고 입력칸 위에 붙여 둬요. 말과 같이 보내면 도우미가 말대로 처리해요
 function chatImages(files) {
   if (!files.length) return;
-  if (CH.proposal) { CH.msgs.push({ role: 'assistant', content: '(제안은 적용하지 않았어요)' }); CH.proposal = null; }
-  CH.msgs.push({ role: 'user', content: `📷 사진 ${files.length}장` });
-  CH.msgs.push({ role: 'assistant', content: '사진에서 내역을 읽고 바로 저장할게요. 애매한 건 확인 탭에 모아 둘게요.' });
-  renderChat();
-  openScan('tx'); runScan(files);
+  CH.pend = [...CH.pend, ...files].slice(0, 4);
+  if (files.length + CH.pend.length > 4) toast('사진은 한 번에 4장까지 보낼 수 있어요');
+  renderPend();
+  $('#ch-text').focus();
+}
+function renderPend() {
+  const box = $('#ch-pend');
+  box.classList.toggle('hidden', !CH.pend.length);
+  box.innerHTML = CH.pend.map((f, i) => `<span class="pd"><img src="${URL.createObjectURL(f)}" alt=""><button data-pend-x="${i}" aria-label="빼기">×</button></span>`).join('');
+  $('#ch-text').placeholder = CH.pend.length ? '사진과 같이 보낼 말 (비우면 내역으로 읽어요)' : '무엇이든 말해 주세요';
+}
+document.addEventListener('click', e => { const x = e.target.closest('[data-pend-x]'); if (!x) return; CH.pend.splice(+x.dataset.pendX, 1); renderPend(); });
+// 채팅에 보여 줄 작은 미리보기
+async function thumbOf(file) {
+  const dec = await decodeImage(file), bmp = dec.img || dec;
+  const w = 240, h = Math.min(Math.round(dec.height * w / dec.width), 420);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(bmp, 0, 0, dec.width, h * dec.width / w, 0, 0, w, h);
+  return c.toDataURL('image/jpeg', 0.7);
 }
 $('#ch-text').addEventListener('input', e => { const t = e.target; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; });
 async function sendChat(text) {
-  text = (text || '').trim(); if (!text || CH.busy) return;
+  text = (text || '').trim();
+  const files = CH.pend;
+  if ((!text && !files.length) || CH.busy) return;
+  if (files.length && readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
   if (CH.proposal) { CH.msgs.push({ role: 'assistant', content: '(제안은 적용하지 않았어요)' }); CH.proposal = null; }
-  CH.msgs.push({ role: 'user', content: text }); CH.busy = true; $('#ch-text').value = ''; $('#ch-text').style.height = ''; renderChat();
+  CH.pend = []; renderPend();
+  let images = [], imgs = [];
+  if (files.length) {
+    try {
+      imgs = await Promise.all(files.map(thumbOf));
+      for (const f of files) (await imageSlices(f)).forEach(d => images.push({ data: d, mediaType: 'image/jpeg' }));
+      if (images.length > 6) { toast('긴 캡처는 위쪽부터 일부만 읽어요'); images = images.slice(0, 6); }
+    } catch (e) { toast('사진을 열 수 없어요. 스크린샷(PNG·JPG)으로 다시 골라 주세요'); return; }
+  }
+  // 대화 기록(서버로 가는 content)에는 사진 장수만 남기고, 화면에는 미리보기를 보여 줘요
+  const q = text || '사진 속 내역을 읽어서 넣을 것을 제안해줘';
+  CH.msgs.push({ role: 'user', content: files.length ? `[사진 ${files.length}장] ${q}` : text, text: files.length ? text : undefined, imgs });
+  CH.busy = true; $('#ch-text').value = ''; $('#ch-text').style.height = ''; renderChat();
   try {
-    const r = await api('assistant', { method: 'POST', body: { messages: CH.msgs.slice(-12) } });
+    const r = await api('assistant', { method: 'POST', body: { messages: CH.msgs.slice(-12).map(m => ({ role: m.role, content: m.content })), images: images.length ? images : undefined } });
     CH.msgs.push({ role: 'assistant', content: r.reply || '...' });
     CH.proposal = r.proposal && r.proposal.changes && r.proposal.changes.length ? r.proposal : null;
   } catch (e) { CH.msgs.push({ role: 'assistant', content: '⚠️ ' + e.message }); }
