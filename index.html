@@ -864,6 +864,15 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .ch-pend button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:2px solid var(--bg);background:var(--surface3);color:var(--text);font-size:13px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .chat-imgs{display:flex;gap:6px;justify-content:flex-end;margin:6px 0 4px;flex-wrap:wrap}
 .chat-imgs img{width:120px;max-height:210px;object-fit:cover;object-position:top;border-radius:14px;display:block}
+/* 자동 기록 카드 */
+.bk-sum{display:flex;align-items:center;gap:14px;padding:2px 0 14px}
+.bk-sum .bk-ic{font-size:26px;width:44px;height:44px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;flex:none}
+.bk-sum b{display:block;font-size:16px}
+.bk-sum .grow > span{display:block;font-size:13px;color:var(--sub);margin-top:3px;word-break:keep-all}
+.bk-chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 12px}
+.bk-chips span{font-size:12px;padding:6px 10px;border-radius:999px;background:var(--surface2);color:var(--sub);cursor:pointer}
+.bk-chips span.on::before{content:'✓ ';color:var(--accent)}
+#bk-card .bk-row:first-of-type{border-top:1px solid var(--border);padding-top:12px}
 /* 사람별 색깔 */
 #pf-av{position:relative;border:0;cursor:pointer;font-family:inherit}
 .pf-paint{position:absolute;right:-4px;bottom:-4px;font-style:normal;font-size:12px;width:22px;height:22px;border-radius:50%;background:var(--surface2);border:2px solid var(--surface);display:flex;align-items:center;justify-content:center}
@@ -1183,8 +1192,9 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
         <div id="cd-list"></div>
       </div>
       <div class="card" id="bk-card">
-        <h2 style="display:flex;justify-content:space-between;align-items:center">알림 받는 은행·카드 <button class="btn small ghost" id="bk-edit">고르기</button></h2>
+        <h2>자동 기록</h2>
         <div id="bk-list"></div>
+        <button class="link-row" id="bk-edit" style="width:100%"><span class="lr-t">쓰는 은행·카드 바꾸기</span> <span>›</span></button>
       </div>
     </section>
 
@@ -2503,20 +2513,31 @@ const BANK_QUIET_DAYS = 14;
 function renderBankStatus() {
   $('#bk-card').classList.toggle('hidden', cardOwner() !== S.me);
   const st = mySettings(), banks = st.banks || [];
-  $('#bk-edit').textContent = banks.length ? '관리' : '고르기';
-  if (!banks.length) { $('#bk-list').innerHTML = `<div class="cd-empty">쓰는 은행·카드를 고르면, 알림이 안 오는 곳을 알려 드려요.</div>`; return; }
+  if (!banks.length) {
+    $('#bk-list').innerHTML = `<div class="bk-sum"><span class="bk-ic">📩</span><span class="grow"><b>쓰는 은행·카드를 골라 주세요</b><span>알림이 잘 오는지 대신 확인해 드려요</span></span></div>`;
+    return;
+  }
   const last = {};
-  myTx().forEach(t => { if (t.source && (!last[t.source] || t.date > last[t.source])) last[t.source] = t.date; });
+  myTx().forEach(t => { if (t.source && (!last[t.source] || t.date + memoTime(t) > last[t.source].date + memoTime(last[t.source]))) last[t.source] = t; });
   const tracked = myTx().some(t => t.source);   // 새 기록 방식이 시작된 뒤에만 '안 와요'를 판단
   const since = st.banksAt || '';
-  const ago = d => { const n = Math.round((Date.parse(today()) - Date.parse(d)) / 864e5); return n <= 0 ? '오늘' : n === 1 ? '어제' : `${n}일 전`; };
-  $('#bk-list').innerHTML = banks.map(k => {
-    const d = last[k], fresh = d && (Date.parse(today()) - Date.parse(d)) / 864e5 <= BANK_QUIET_DAYS;
-    const young = !since || (Date.parse(today()) - Date.parse(since)) / 864e5 < 3;
-    const state = fresh ? `<span class="bk-ok">✓ ${ago(d)} 알림</span>` : (!tracked || young) ? `<span class="muted">알림을 기다리는 중</span>` : `<span class="bk-warn">알림이 안 와요</span>`;
-    return `<button class="bk-row" data-bank-how="${esc(k)}"><span class="grow">${esc(k)}</span>${state}<span class="chev">›</span></button>`;
-  }).join('');
+  const young = !since || (Date.parse(today()) - Date.parse(since)) / 864e5 < 3;
+  const days = d => Math.round((Date.parse(today()) - Date.parse(d)) / 864e5);
+  const ago = d => { const n = days(d); return n <= 0 ? '오늘' : n === 1 ? '어제' : `${n}일 전`; };
+  const ok = [], wait = [], bad = [];
+  banks.forEach(k => { const t = last[k]; (t && days(t.date) <= BANK_QUIET_DAYS ? ok : !tracked || young ? wait : bad).push(k); });
+  const newest = Object.values(last).filter(t => banks.includes(t.source)).sort((x, y) => (y.date + memoTime(y)).localeCompare(x.date + memoTime(x)))[0];
+  const head = bad.length
+    ? `<div class="bk-sum"><span class="bk-ic">⚠️</span><span class="grow"><b>알림이 안 오는 곳이 ${bad.length}곳 있어요</b><span>눌러서 알림 켜는 법을 확인해 주세요</span></span></div>`
+    : ok.length
+      ? `<div class="bk-sum"><span class="bk-ic">✅</span><span class="grow"><b>잘 기록되고 있어요</b><span>${newest ? `마지막 알림 ${ago(newest.date)}${memoTime(newest) ? ' ' + memoTime(newest) : ''} · ${esc(newest.source)}` : ''}</span></span></div>`
+      : `<div class="bk-sum"><span class="bk-ic">⏳</span><span class="grow"><b>첫 알림을 기다리고 있어요</b><span>결제하거나 돈이 들어오면 자동으로 기록돼요</span></span></div>`;
+  const row = (k, txt, cls) => `<button class="bk-row" data-bank-how="${esc(k)}"><span class="grow">${esc(k)}</span><span class="${cls}">${txt}</span><span class="chev">›</span></button>`;
+  $('#bk-list').innerHTML = head
+    + bad.map(k => row(k, last[k] ? `${ago(last[k].date)}이 마지막` : '알림이 없어요', 'bk-warn')).join('')
+    + (ok.length || wait.length ? `<div class="bk-chips">${ok.map(k => `<span class="on">${esc(k)}</span>`).join('')}${wait.map(k => `<span>${esc(k)} · 기다리는 중</span>`).join('')}</div>` : '');
 }
+document.addEventListener('click', e => { const c = e.target.closest('.bk-chips span'); if (!c) return; const k = c.textContent.split(' · ')[0]; const x = ST_BANKS.find(v => v.k === k) || { k, kind: 'bank' }; ask({ title: `${x.k} 알림 켜기`, body: bankHow(x), ok: '확인', cancel: '닫기' }); });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-bank-how]'); if (!b) return;
   const x = ST_BANKS.find(v => v.k === b.dataset.bankHow) || { k: b.dataset.bankHow, kind: 'bank' };
@@ -3959,7 +3980,7 @@ function renderPair() {
   const mine = S.profiles.find(p => p.owner === S.me) || {};
   const myName = mine.display_name || S.me;
   $('#pf-name').textContent = myName;
-  $('#pf-av').innerHTML = `${esc([...myName][0] || '?')}<i class="pf-paint">🎨</i>`;
+  $('#pf-av').textContent = [...myName][0] || '?';
   $('#pf-av').setAttribute('style', avStyle(S.me));
   const others = S.profiles.filter(p => p.owner !== S.me);
   $('#pair-body').innerHTML = others.length
