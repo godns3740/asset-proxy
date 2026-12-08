@@ -861,6 +861,8 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .pc-grid button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0;border-radius:16px;background:var(--surface2);border:2px solid transparent;color:var(--sub);font-size:12px;cursor:pointer;font-family:inherit}
 .pc-grid button i{width:34px;height:34px;border-radius:50%}
 .pc-grid button.on{border-color:var(--text);color:var(--text)}
+.pc-grid button.taken{opacity:.35;cursor:not-allowed}
+.pc-grid button.taken i{position:relative;box-shadow:inset 0 0 0 3px rgba(0,0,0,.25)}
 /* 달력 무지출데이 */
 .cal .d .ns{font-size:15px;line-height:1.1;margin-top:1px}
 .cal .d .ns-t{font-size:9px;color:#4ade80;font-weight:600;letter-spacing:-.03em}
@@ -1681,6 +1683,7 @@ const cycleTitle = key => key === cycleOf(today()) ? '이번 달' : monthName(cy
 function setProfiles(prof) {
   S.me = (prof && prof.me) || S.me || '규원';
   S.profiles = prof && Array.isArray(prof.profiles) && prof.profiles.length ? prof.profiles : [{ owner: S.me, display_name: S.me, payday: 25, payday_rule: 'before', setup_done: true }];
+  S.profiles.forEach((p, i) => { p._ord = i; });   // 가입 순서 (기본 색깔을 누가 봐도 같게)
   S.profiles = [...S.profiles].sort((a, b) => (b.owner === S.me) - (a.owner === S.me));   // 나를 먼저
   if (!S.view || !S.profiles.some(p => p.owner === S.view)) S.view = S.me;   // 처음 켤 땐 항상 내 화면
 }
@@ -1779,8 +1782,12 @@ function renderWho() {
 // 사람별 색깔
 const PCOLORS = [['#3182f6', '블루'], ['#f472b6', '핑크'], ['#22c55e', '그린'], ['#a78bfa', '퍼플'], ['#fb923c', '오렌지'], ['#2dd4bf', '민트'], ['#f87171', '코랄'], ['#38bdf8', '하늘']];
 function colorOf(owner) {
-  const c = (((S.profiles.find(x => x.owner === owner) || {}).settings) || {}).color;
-  return PCOLORS.some(([k]) => k === c) ? c : (owner === S.me ? PCOLORS[0][0] : PCOLORS[1][0]);
+  const p = S.profiles.find(x => x.owner === owner) || {}, c = (p.settings || {}).color;
+  if (PCOLORS.some(([k]) => k === c)) return c;
+  // 안 고른 사람: 가입 순서대로 블루·핑크…, 짝꿍이 이미 고른 색이면 다음 색
+  const taken = new Set(S.profiles.filter(x => x.owner !== owner).map(x => (x.settings || {}).color).filter(Boolean));
+  const free = PCOLORS.map(([k]) => k).filter(k => !taken.has(k));
+  return free[(p._ord || 0) % free.length] || PCOLORS[0][0];
 }
 // 보고 있는 사람의 색으로 앱 강조색을 바꿔요
 function applyAccent() {
@@ -1791,12 +1798,18 @@ function applyAccent() {
 }
 function openColor() {
   const cur = colorOf(S.me);
-  $('#pc-grid').innerHTML = PCOLORS.map(([c, n]) => `<button data-pc="${c}" class="${c === cur ? 'on' : ''}" aria-label="${n}"><i style="background:${c}"></i><span>${n}</span></button>`).join('');
+  // 짝꿍 색은 못 골라요 (함께 보기에서 구분이 안 돼서)
+  const used = new Map(S.profiles.filter(x => x.owner !== S.me).map(x => [colorOf(x.owner), x.display_name || x.owner]));
+  $('#pc-grid').innerHTML = PCOLORS.map(([c, n]) => used.has(c)
+    ? `<button class="taken" data-pc-taken="${esc(used.get(c))}" aria-label="${n} · ${esc(used.get(c))}님 색"><i style="background:${c}"></i><span>${esc(used.get(c))}님</span></button>`
+    : `<button data-pc="${c}" class="${c === cur ? 'on' : ''}" aria-label="${n}"><i style="background:${c}"></i><span>${n}</span></button>`).join('');
   openSheet('#sh-color');
 }
 document.addEventListener('click', async e => {
   if (e.target.closest('#pf-av')) return openColor();
+  const tk = e.target.closest('[data-pc-taken]'); if (tk) return toast(`${tk.dataset.pcTaken}님이 쓰는 색이에요`);
   const b = e.target.closest('[data-pc]'); if (!b) return;
+  if (S.profiles.some(x => x.owner !== S.me && colorOf(x.owner) === b.dataset.pc)) return toast('짝꿍이 쓰는 색이에요');
   haptic();
   const me = myProf(), settings = { ...(me.settings || {}), color: b.dataset.pc };
   closeSheets();
