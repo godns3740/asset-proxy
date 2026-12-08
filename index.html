@@ -854,6 +854,9 @@ body.readonly .who-lb b{color:var(--who)}
 .tx .t1 .badge{white-space:nowrap}
 /* 상단 상태바 자리: 내용이 비쳐 흐릿하게(블러) 보이지 않게 막아요 */
 body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t);background:var(--bg);z-index:70;pointer-events:none}
+/* 내 카드: 그래프·안내는 금액 아래까지 넓게 */
+.cd-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:14px;align-items:start}
+.cd-row .cd-more{grid-column:2 / 4;min-width:0}
 /* 사람별 색깔 */
 #pf-av{position:relative;border:0;cursor:pointer;font-family:inherit}
 .pf-paint{position:absolute;right:-4px;bottom:-4px;font-style:normal;font-size:12px;width:22px;height:22px;border-radius:50%;background:var(--surface2);border:2px solid var(--surface);display:flex;align-items:center;justify-content:center}
@@ -2354,8 +2357,8 @@ function renderCards() {
     const hint = !notes ? `<div class="cd-note muted">${GENERIC_CARD[c.key] && !c.name && !c.issuer ? '예전 내역이에요 · 눌러서 카드사를 골라 주세요' : credit ? (mine ? '눌러서 결제일·실적 목표·한도를 정해 보세요' : '') : '통장에서 바로 나가는 카드예요'}</div>` : '';
     return `<button class="cd-row" data-card="${esc(c.key)}">
       <span class="cd-ic ${credit ? 'credit' : ''}">${GENERIC_CARD[c.key] && !c.name && !c.issuer ? '💳' : cardIc(cardInfo(c.key, owner).issuer || c.name || c.key)}</span>
-      <span class="grow"><span class="cd-t">${esc(c.title)} <span class="badge">${credit ? '신용' : '체크'}</span></span>${(() => { const sub = cardSub(c.key, owner); return sub && sub !== c.title ? `<span class="cd-sub">${esc(sub)}</span>` : ''; })()}${notes}${hint}</span>
-      <span class="cd-amt num">${W(c.spent)}</span></button>`;
+      <span class="grow"><span class="cd-t">${esc(c.title)} <span class="badge">${credit ? '신용' : '체크'}</span></span>${(() => { const sub = cardSub(c.key, owner); return sub && sub !== c.title ? `<span class="cd-sub">${esc(sub)}</span>` : ''; })()}</span>
+      <span class="cd-amt num">${W(c.spent)}</span>${notes || hint ? `<span class="cd-more">${notes}${hint}</span>` : ''}</button>`;
   }).join('') : `<div class="cd-empty">카드로 결제하면 여기에 카드별로 모여요.</div>`;
 }
 let cardEdit = null;
