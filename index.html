@@ -3384,7 +3384,6 @@ function renderSetup() {
         <div class="ce-seg">${[['credit', '신용'], ['check', '체크']].map(([v, l]) => `<button data-oc-kind="${j}:${v}" class="${c.kind === v ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="ce-f">
           ${c.kind === 'credit' ? `<label>카드값 나가는 날<span><select data-oc-payday="${j}"><option value="">모름</option>${Array.from({ length: 31 }, (_, x) => `<option value="${x + 1}" ${+c.payDay === x + 1 ? 'selected' : ''}>${x + 1}일</option>`).join('')}</select></span></label>` : ''}
-          ${list.length > 1 ? `<label>끝 4자리<span><input class="num" data-oc-last4="${j}" inputmode="numeric" maxlength="4" placeholder="선택" value="${esc(c.last4)}"></span></label>` : ''}
         </div></div>`; }).join('')}</div>
       <button class="ce-more" data-oc-add="${esc(k)}">＋ 더 있어요</button>`;
     }
@@ -3517,8 +3516,12 @@ async function saveSetup() {
       settings.salaryBank = d.salaryBank || undefined;
       // 카드: settings.cards[카드 이름] 에 카드사·신용/체크·끝 4자리·결제일을 합쳐 저장 (이름·실적 목표 등 원래 값은 그대로)
       const cards = { ...(settings.cards || {}) };
+      const used = new Set();
       d.cardList.filter(c => c.kind).forEach(c => {
-        const key = stCardKey(c);
+        // 같은 카드사 카드가 여러 장이면 (끝 4자리 없이) '신한카드 신용', '신한카드 체크 2' 처럼 이름을 나눠요
+        let key = stCardKey(c);
+        if (used.has(key)) { const base = `${c.issuer} ${c.kind === 'credit' ? '신용' : '체크'}`; key = base; for (let n = 2; used.has(key); n++) key = `${base} ${n}`; }
+        used.add(key);
         cards[key] = { ...(cards[key] || {}), issuer: c.issuer, kind: c.kind, last4: c.last4 || undefined, payDay: c.kind === 'credit' && +c.payDay ? +c.payDay : (cards[key] || {}).payDay };
       });
       settings.cards = cards;
