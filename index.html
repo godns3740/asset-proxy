@@ -63,6 +63,18 @@ input,select{font:inherit;color:var(--text)}
 .as-p{font-size:12px;color:var(--muted);width:34px;text-align:right}
 .as-v{font-weight:650;white-space:nowrap;min-width:0}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.earn{display:block;width:100%;text-align:left}
+.earn-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.earn-mode{font-size:12px;color:var(--sub);background:var(--surface2);border-radius:999px;padding:4px 9px;white-space:nowrap}
+.earn-big{font-size:30px;font-weight:800;letter-spacing:-.5px;margin:6px 0 2px;color:var(--accent);font-variant-numeric:tabular-nums}
+.earn-sub{font-size:13px;color:var(--sub)}
+.earn-sub .live{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px;animation:earnPulse 1.4s ease-in-out infinite}
+@keyframes earnPulse{0%,100%{opacity:1}50%{opacity:.25}}
+.earn-vs{margin-top:12px;font-size:13px;color:var(--sub)}
+.earn-vs .bar{margin:6px 0 0}
+.earn-vs b{color:var(--text)}
+.earn-times{display:flex;gap:8px;align-items:center}
+.earn-times input{flex:1}
 .stat{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px}
 .stat .k{font-size:12px;color:var(--sub)} .stat .v{font-size:15px;font-weight:650;margin-top:2px}
 
@@ -1069,6 +1081,13 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
         </div>
       </div>
 
+      <button class="card earn hidden" id="h-earn" type="button" aria-label="지금까지 번 돈 설정">
+        <div class="earn-head"><span class="label">💸 이번 달 지금까지 번 돈</span><span class="earn-mode" id="e-mode"></span></div>
+        <div class="earn-big num" id="e-now">0원</div>
+        <div class="earn-sub num" id="e-sub"></div>
+        <div class="earn-vs num" id="e-vs"></div>
+      </button>
+
       <div class="stats">
         <div class="stat"><div class="k">수입</div><div class="v num up" id="h-income">—</div></div>
         <div class="stat"><div class="k">고정지출</div><div class="v num" id="h-fixed">—</div></div>
@@ -1250,6 +1269,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
         <button class="link-row" data-go="cats" style="width:100%">카테고리 수정 <span>›</span></button>
         <button class="link-row hidden" id="app-status" style="width:100%">자동 기록 상태 (알림 읽기) <span>›</span></button>
         <button class="link-row" data-go="setup" style="width:100%">월급날 · 통장 · 문자 연결 <span>›</span></button>
+        <button class="link-row" id="set-earn" style="width:100%">지금까지 번 돈 (출퇴근 시간) <span>›</span></button>
         <button class="link-row" data-scan="tx" style="width:100%">빠진 내역 캡처로 넣기 <span>›</span></button>
         <button class="link-row" data-scan="assets" style="width:100%">자산 캡처로 맞추기 <span>›</span></button>
       </div>
@@ -1475,6 +1495,20 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   <div class="sheet-actions">
     <button class="btn ghost" data-close>취소</button>
     <button class="btn primary" id="g-save">저장</button>
+  </div>
+</div>
+
+<div class="sheet" id="sh-earn" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h3>번 돈은 언제 쌓이나요?</h3>
+  <div class="sub" style="font-size:13px;line-height:1.6;margin:-4px 0 14px">월급을 이번 달 기간에 나눠서, 지금 이 순간까지 번 돈을 1초마다 보여 줘요.</div>
+  <div class="field"><div class="seg" id="e-modes" style="display:flex"><button data-m="work">일하는 시간만</button><button data-m="all">하루 종일</button></div></div>
+  <div class="field" id="e-work"><label>출근 · 퇴근 (주말·공휴일은 쉬어요)</label>
+    <div class="earn-times"><input class="input num" type="time" id="e-from"><span class="sub">~</span><input class="input num" type="time" id="e-to"></div></div>
+  <div class="field"><label class="chk-row" style="display:flex;align-items:center;gap:8px;font-size:14px"><input type="checkbox" id="e-off"> 홈에서 숨기기</label></div>
+  <div class="sheet-actions">
+    <button class="btn ghost" data-close>취소</button>
+    <button class="btn primary" id="e-save">저장</button>
   </div>
 </div>
 
@@ -2021,7 +2055,96 @@ function renderHome() {
 
   const recent = [...s.txs].sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id)).slice(0, 5);
   $('#h-recent').innerHTML = recent.length ? recent.map(txRow).join('') : '<div class="empty">내역이 없어요</div>';
+  renderEarn(s, key === cur);
 }
+
+// ─── 지금까지 번 돈 (실시간) ─────────────────────────────────
+// 월급을 이번 달 기간(월급날~다음 월급 전날)의 일하는 시간에 고르게 나눠, 지금까지 쌓인 만큼 1초마다 올려 보여 줘요.
+let EARN = null, earnTimer = null;
+function earnConf(prof = S.profile) {
+  const e = ((prof || {}).settings || {}).earn || {};
+  return { mode: e.mode === 'all' ? 'all' : 'work', from: e.from || '09:00', to: e.to || '18:00', off: !!e.off };
+}
+const hm = t => { const [h, m] = String(t).split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+// 이번 달 기간의 일하는 구간 [시작ms, 끝ms] 목록
+function earnSlots(start, end, c) {
+  const out = [];
+  for (let ds = start; ds <= end; ds = addDays(ds, 1)) {
+    const d0 = parseD(ds).getTime();
+    if (c.mode === 'all') { out.push([d0, parseD(addDays(ds, 1)).getTime()]); continue; }
+    if (isOffDay(ds)) continue;
+    const f = hm(c.from); let t = hm(c.to); if (t <= f) t += 1440;   // 밤샘 근무는 다음 날까지
+    out.push([d0 + f * 6e4, d0 + t * 6e4]);
+  }
+  return out;
+}
+function earnSalary(s, key) {
+  if (s.salary) return s.salary;
+  for (let i = 1; i <= 3; i++) { const p = cycleSummary(ymShift(key, -i)); if (p.salary) return p.salary; }
+  return 0;
+}
+function renderEarn(s, isCurrent) {
+  const box = $('#h-earn'), c = earnConf(), salary = isCurrent ? earnSalary(s, S.cycle) : 0;
+  clearInterval(earnTimer); earnTimer = null;
+  if (!salary || c.off) { box.classList.add('hidden'); EARN = null; return; }
+  const slots = earnSlots(s.start, s.end, c), total = slots.reduce((a, [f, t]) => a + (t - f), 0);
+  if (!total) { box.classList.add('hidden'); EARN = null; return; }
+  box.classList.remove('hidden');
+  box.disabled = false;
+  EARN = { slots, total, salary, spent: s.variable, c };
+  $('#e-mode').textContent = c.mode === 'all' ? '하루 종일' : `${c.from}~${c.to}`;
+  tickEarn();
+  earnTimer = setInterval(() => { if (S.tab !== 'home' || document.hidden || !EARN) return; tickEarn(); }, 200);
+}
+function tickEarn() {
+  const e = EARN; if (!e) return;
+  const now = Date.now(), td = parseD(today()).getTime(), tomorrow = td + 864e5;
+  let done = 0, todayDone = 0, working = null, todaySlot = null;
+  e.slots.forEach(([f, t]) => {
+    const got = Math.max(0, Math.min(now, t) - f);
+    done += got;
+    if (f < tomorrow && t > td) { todayDone += got; todaySlot = [f, t]; }
+    if (now >= f && now < t) working = [f, t];
+  });
+  const perMs = e.salary / e.total, earned = Math.min(e.salary, done * perMs);
+  $('#e-now').textContent = W(Math.floor(earned));
+  const today$ = W(Math.floor(todayDone * perMs));
+  let sub;
+  if (working) sub = `<span class="live"></span>오늘 ${today$} · 1초에 ${(perMs * 1000).toFixed(perMs * 1000 < 10 ? 1 : 0)}원씩`;
+  else if (e.c.mode === 'work' && todaySlot && now < todaySlot[0]) sub = `출근 전이에요 · 오늘 ${W(Math.floor((todaySlot[1] - todaySlot[0]) * perMs))} 벌 예정`;
+  else if (e.c.mode === 'work' && todaySlot) sub = `퇴근했어요 · 오늘 ${today$} 벌었어요`;
+  else if (e.c.mode === 'work') sub = '오늘은 쉬는 날이에요';
+  else sub = `오늘 ${today$}`;
+  $('#e-sub').innerHTML = sub;
+  const left = earned - e.spent, pct = earned > 0 ? Math.min(100, e.spent / earned * 100) : (e.spent > 0 ? 100 : 0);
+  $('#e-vs').innerHTML = `${left >= 0 ? `번 만큼에서 <b>${W(Math.floor(left))}</b> 아직 안 썼어요` : `번 것보다 <b>${W(Math.ceil(-left))}</b> 더 썼어요`}
+    <div class="bar${left < 0 ? ' over' : ''}"><i style="width:${pct.toFixed(1)}%"></i></div>`;
+}
+function openEarn() {
+  if (readOnly()) return toast(`${nameOf(S.view)}님 설정은 보기만 할 수 있어요`);
+  const c = earnConf();
+  $('#e-from').value = c.from; $('#e-to').value = c.to; $('#e-off').checked = c.off;
+  paintEarnMode(c.mode); openSheet('#sh-earn');
+}
+function paintEarnMode(m) {
+  $$('#e-modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  $('#e-work').classList.toggle('hidden', m !== 'work');
+}
+async function saveEarn() {
+  const m = ($('#e-modes .on') || {}).dataset?.m || 'work';
+  const earn = { mode: m, from: $('#e-from').value || '09:00', to: $('#e-to').value || '18:00', off: $('#e-off').checked || undefined };
+  const settings = { ...((S.profile || {}).settings || {}), earn };
+  const btn = $('#e-save'); btn.disabled = true;
+  try {
+    await api('profiles', { method: 'PATCH', body: { settings } });
+    S.profile.settings = settings;
+    closeSheets(); render(); toast(earn.off ? '번 돈 카드를 숨겼어요 · 설정에서 다시 켤 수 있어요' : '저장했어요');
+  } catch (e) { toast('저장 실패: ' + e.message); } finally { btn.disabled = false; }
+}
+$('#h-earn').addEventListener('click', openEarn);
+$('#set-earn').addEventListener('click', openEarn);
+$('#e-modes').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) paintEarnMode(b.dataset.m); });
+$('#e-save').addEventListener('click', saveEarn);
 
 function tips(s, prev, isCurrent) {
   const out = [];
