@@ -9,14 +9,14 @@ if (ksFile.exists()) ksFile.withInputStream { ks.load(it) }
 
 android {
     namespace 'app.gagyebu.link'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId 'app.gagyebu'
         minSdk 26
-        targetSdk 34
-        versionCode 4
-        versionName '0.2.2'
+        targetSdk 36
+        versionCode 5
+        versionName '0.3.0'
     }
 
     signingConfigs {
