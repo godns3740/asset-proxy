@@ -84,9 +84,6 @@ input,select{font:inherit;color:var(--text)}
 .nx-col{width:92px;border-radius:5px 5px 0 0;background:repeating-linear-gradient(to bottom,var(--accent) 0 11px,color-mix(in srgb,var(--accent) 80%,#000) 11px 13px);-webkit-mask-image:linear-gradient(#000 65%,transparent);mask-image:linear-gradient(#000 65%,transparent);transition:height 1s}
 .nx-day{margin:12px 0 6px}
 .nx-times{display:flex;justify-content:space-between;font-size:12px;color:var(--sub)}
-.nx-vs{font-size:14px;color:var(--sub);line-height:1.6}
-.nx-vs b{color:var(--text)}
-.nx-vs .bar{margin-top:8px}
 .earn-sub{font-size:13px;color:var(--sub)}
 .earn-sub .live{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px;animation:earnPulse 1.4s ease-in-out infinite}
 @keyframes earnPulse{0%,100%{opacity:1}50%{opacity:.25}}
@@ -1098,7 +1095,6 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
           <div class="bar nx-day"><i id="nx-dayfill" style="width:0"></i></div>
           <div class="nx-times num"><span id="nx-t1"></span><span id="nx-t2"></span></div>
         </div>
-        <div class="card nx-vs num" id="nx-vs"></div>
       </div>
       <div id="h-start"></div>
       <div class="card hero">
@@ -2094,11 +2090,10 @@ function renderNext(cur, key) {
     EARN = null;
     $('#nx-now').textContent = '—'; $('#nx-of').textContent = ''; $('#nx-col').style.height = '0'; $('#nx-dayfill').style.width = '0';
     $('#nx-bubble').textContent = "월급이 '월급' 카테고리로 한 번 기록되면 쌓이기 시작해요";
-    $('#nx-vs').classList.add('hidden'); return;
+    return;
   }
-  $('#nx-vs').classList.remove('hidden');
   const from = parseD(s.start).getTime(), to = pd.getTime();
-  EARN = { from, to, salary, spent: s.variable, coin: 0 };
+  EARN = { from, to, salary, coin: 0 };
   tickNext(true);
   earnTimer = setInterval(() => { if (S.tab !== 'home' || document.hidden || !EARN || S.cycle <= cycleOf(today())) return; tickNext(); }, 200);
 }
@@ -2115,9 +2110,6 @@ function tickNext(first) {
   $('#nx-bubble').textContent = `1초에 ${sec.toFixed(sec < 10 ? 1 : 0)}원씩 쌓이고 있어요`;
   // 2초마다 동전이 탑 위로 떨어져요
   if (frac < 1 && (first || ++e.coin % 10 === 0)) { const k = $('#nx-top'); k.classList.remove('drop'); void k.offsetWidth; k.classList.add('drop'); }
-  const left = earned - e.spent, pct = earned > 0 ? Math.min(100, e.spent / earned * 100) : (e.spent > 0 ? 100 : 0);
-  $('#nx-vs').innerHTML = `이번 달 쓴 돈 <b>${W(e.spent)}</b><br>${left >= 0 ? `쌓인 월급에서 <b>${W(Math.floor(left))}</b> 아직 안 썼어요` : `쌓인 월급보다 <b>${W(Math.ceil(-left))}</b> 더 썼어요`}
-    <div class="bar${left < 0 ? ' over' : ''}"><i style="width:${pct.toFixed(1)}%"></i></div>`;
 }
 
 function tips(s, prev, isCurrent) {
