@@ -1023,6 +1023,12 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 @keyframes swPop{0%{transform:scale(.94);opacity:.6}100%{transform:none;opacity:1}}
 #app.sw-pop>.wrap{animation:swPop .32s cubic-bezier(.2,.8,.3,1);transform-origin:50% 30%}
 @media (prefers-reduced-motion:reduce){.sw-toast{transition:opacity .2s}#app.sw-pop>.wrap{animation:none}}
+.stat{text-align:left;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.stat:active{transform:scale(.97)}
+.stat:disabled{cursor:default}.stat:disabled:active{transform:none}
+.stat .st-chev{font-style:normal;opacity:.5;margin-left:2px}
+.stat:disabled .st-chev,.stat.empty .st-chev{display:none}
+.stat .st-btn{display:inline-block;margin-top:2px;padding:5px 10px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-size:13px;font-weight:700;letter-spacing:0}
 </style>
 </head>
 <body>
@@ -1119,9 +1125,9 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
       </div>
 
       <div class="stats">
-        <div class="stat"><div class="k">수입</div><div class="v num up" id="h-income">—</div></div>
-        <div class="stat"><div class="k">고정지출</div><div class="v num" id="h-fixed">—</div></div>
-        <div class="stat"><div class="k">남길 돈</div><div class="v num" id="h-var">—</div></div>
+        <button class="stat" id="h-st-income" aria-label="이번 달 수입 내역 보기"><div class="k">수입 <i class="st-chev">›</i></div><div class="v num up" id="h-income">—</div></button>
+        <button class="stat" id="h-st-fixed" aria-label="고정지출 보기"><div class="k">고정지출 <i class="st-chev">›</i></div><div class="v num" id="h-fixed">—</div></button>
+        <button class="stat" id="h-st-goal" aria-label="남길 돈 정하기"><div class="k">남길 돈 <i class="st-chev">›</i></div><div class="v num" id="h-var">—</div></button>
       </div>
 
       <div class="card">
@@ -1162,7 +1168,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
     <!-- TRANSACTIONS -->
     <section id="v-tx" data-view class="hidden">
       <div class="top">
-        <button class="back-btn" data-go="home" aria-label="홈으로">‹</button><h1 id="tx-title" style="margin-right:auto">내역</h1>
+        <h1 id="tx-title" style="margin-right:auto">내역</h1>
         <div class="cycle-nav">
           <button data-cycle="-1" aria-label="이전 달">‹</button>
           <button data-cycle="1" aria-label="다음 달">›</button>
@@ -1190,7 +1196,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
     <!-- FIXED -->
     <section id="v-fixed" data-view class="hidden">
       <div class="top">
-        <h1 id="fx-title">고정지출</h1>
+        <button class="back-btn" data-go="home" aria-label="홈으로">‹</button><h1 id="fx-title" style="margin-right:auto">고정지출</h1>
         <div class="cycle-nav">
           <button data-cycle="-1" aria-label="이전 달">‹</button>
           <button data-cycle="1" aria-label="다음 달">›</button>
@@ -1336,7 +1342,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 
   <div class="tabs"><nav>
     <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>홈</button>
-    <button data-tab="fixed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>고정지출</button>
+    <button data-tab="tx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".9" fill="currentColor"/><circle cx="4" cy="12" r=".9" fill="currentColor"/><circle cx="4" cy="18" r=".9" fill="currentColor"/></svg>내역</button>
     <button data-tab="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 12l2 2 4-4"/></svg>확인<span class="tab-badge hidden" id="rv-badge"></span></button>
     <button data-tab="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg>채팅</button>
     <button data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>더보기</button>
@@ -2061,8 +2067,12 @@ function renderHome() {
   gb.disabled = readOnly();
   gb.classList.toggle('hidden', readOnly() && !goalNow);
   $('#h-income').textContent = short(s.income);
-  $('#h-fixed').textContent = short(s.fixed);
-  $('#h-var').textContent = goalNow ? short(goalNow) : '—';
+  const noFx = !S.fixed.length, ro = readOnly();
+  $('#h-fixed').innerHTML = noFx ? (ro ? '—' : '<span class="st-btn">등록하기</span>') : esc(short(s.fixed));
+  $('#h-var').innerHTML = goalNow ? esc(short(goalNow)) : (ro ? '—' : '<span class="st-btn">설정하기</span>');
+  $('#h-st-fixed').classList.toggle('empty', noFx && !ro);
+  $('#h-st-goal').classList.toggle('empty', !goalNow && !ro);
+  $('#h-st-goal').disabled = ro;
 
   // 카테고리
   const prev = cycleSummary(ymShift(key, -1));
@@ -2203,6 +2213,7 @@ function filteredTx(s) {
   const q = $('#tx-search').value.trim().toLowerCase();
   return s.txs.filter(t => (!S.txType || t.type === S.txType)
     && (!S.txCats.size || S.txCats.has(t.category))
+    && !(S.txNoSettle && isSettle(t))
     && (!q || [t.memo, t.category, t.payment].some(v => String(v || '').toLowerCase().includes(q))));
 }
 function renderTx() {
@@ -3695,7 +3706,8 @@ function render() {
 function go(tab) {
   S.tab = tab;
   $$('[data-view]').forEach(v => v.classList.toggle('hidden', v.id !== 'v-' + tab));
-  $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === (tab === 'settings' || tab === 'together' ? 'more' : tab)));
+  const TAB_OF = { settings: 'more', together: 'more', fixed: 'home', fxsetup: 'home', assets: 'home' };
+  $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === (TAB_OF[tab] || tab)));
   $('#fab').classList.toggle('hidden', ['more', 'settings', 'fixed', 'review', 'assets', 'together', 'setup', 'chat', 'cats', 'fxsetup'].includes(tab));
   document.body.classList.toggle('on-fs', tab === 'fxsetup');
   document.body.classList.toggle('onb', tab === 'setup' && !(S.profile && S.profile.setup_done));
@@ -4321,7 +4333,7 @@ document.addEventListener('click', async e => {
   try { setupDraft().smsKey = await makeSmsKey(); renderSetup(); }
   catch (er) { toast(er.message); }
 });
-$$('.tabs button').forEach(b => b.addEventListener('click', () => go(b.dataset.tab)));
+$$('.tabs button').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab === 'tx' && S.tab !== 'tx') { S.txType = ''; S.txCats.clear(); S.txNoSettle = false; $('#tx-search').value = ''; } go(b.dataset.tab); }));
 document.addEventListener('click', e => {
   const vp = e.target.closest('[data-view-person]');
   if (vp) return switchTo(vp.dataset.viewPerson);
@@ -4345,8 +4357,8 @@ document.addEventListener('click', e => {
 $('#scrim').addEventListener('click', closeSheets);
 $('#fab').addEventListener('click', () => openTx(null));
 $('#tx-search').addEventListener('input', renderTx);
-$('#tx-type').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; S.txType = b.dataset.t; S.txCats.clear(); renderTx(); });
-$('#tx-cats').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = b.dataset.c; S.txCats.has(c) ? S.txCats.delete(c) : S.txCats.add(c); renderTx(); });
+$('#tx-type').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; S.txType = b.dataset.t; S.txCats.clear(); S.txNoSettle = false; renderTx(); });
+$('#tx-cats').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = b.dataset.c; if (c === '정산') S.txNoSettle = false; S.txCats.has(c) ? S.txCats.delete(c) : S.txCats.add(c); renderTx(); });
 $('#tx-view').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; S.txView = b.dataset.v; S.calSel = null; renderTx(); });
 $('#t-type').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; if (txDraft.type !== b.dataset.t) { txDraft.type = b.dataset.t; txDraft.category = ''; } renderTxPickers(); });
 $('#t-cats').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; txDraft.category = b.dataset.c; renderTxPickers(); });
@@ -4915,6 +4927,16 @@ async function saveGoal() {
   } catch (e) { toast('저장 실패: ' + e.message); } finally { btn.disabled = false; }
 }
 $('#h-goal').addEventListener('click', openGoal);
+$('#h-st-goal').addEventListener('click', () => { if (!readOnly()) openGoal(); });
+$('#h-st-fixed').addEventListener('click', () => go(!S.fixed.length && !readOnly() ? 'fxsetup' : 'fixed'));
+// 수입 칸 → 내역 탭: 수입만, 정산은 빼고 (홈의 수입 합계와 같은 내역)
+$('#h-st-income').addEventListener('click', () => {
+  const s = cycleSummary(S.cycle);
+  S.txType = '수입'; S.txView = 'list'; $('#tx-search').value = '';
+  S.txCats = new Set(s.txs.filter(t => t.type === '수입' && !isSettle(t)).map(t => t.category));
+  S.txNoSettle = true;
+  go('tx');
+});
 $('#g-amount').addEventListener('input', goalHint);
 $('#g-save').addEventListener('click', saveGoal);
 amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amount')); amountInput($('#a-amount')); amountInput($('#f-actual'));
