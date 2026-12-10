@@ -82,14 +82,7 @@ input,select{font:inherit;color:var(--text)}
 .nx-pile>i.s1{width:98px;background:var(--accent);transform:translateX(4px)}
 .nx-pile>i.s2{width:104px;background:color-mix(in srgb,var(--accent) 75%,#000);transform:translateX(-6px)}
 .nx-col{width:92px;border-radius:5px 5px 0 0;background:repeating-linear-gradient(to bottom,var(--accent) 0 11px,color-mix(in srgb,var(--accent) 80%,#000) 11px 13px);-webkit-mask-image:linear-gradient(#000 65%,transparent);mask-image:linear-gradient(#000 65%,transparent);transition:height 1s}
-.nx-foot{display:flex;align-items:flex-end;justify-content:space-between;text-align:left;margin-top:4px}
-.nx-chip{display:inline-block;font-size:11px;font-weight:600;color:var(--accent);border:1px solid var(--accent);border-radius:7px;padding:3px 7px}
-.nx-chip.idle{color:var(--sub);border-color:var(--border)}
-.nx-timer{font-size:26px;font-weight:800;letter-spacing:.5px;margin-top:6px;font-variant-numeric:tabular-nums}
-.nx-timer small{font-size:12px;font-weight:500;color:var(--sub);margin-left:6px;letter-spacing:0}
-.nx-adj{font-size:13px;font-weight:700;color:#111;background:#fff;border-radius:999px;padding:8px 14px}
-.nx-adj:disabled{opacity:.4}
-.nx-day{margin:14px 0 6px}
+.nx-day{margin:12px 0 6px}
 .nx-times{display:flex;justify-content:space-between;font-size:12px;color:var(--sub)}
 .nx-vs{font-size:14px;color:var(--sub);line-height:1.6}
 .nx-vs b{color:var(--text)}
@@ -1102,10 +1095,6 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
           <div class="nx-big num" id="nx-now">0원</div>
           <div class="nx-of num" id="nx-of"></div>
           <div class="nx-tower"><div class="nx-pile"><span class="nx-top" id="nx-top">₩</span><i class="s1"></i><i class="s2"></i><div class="nx-col" id="nx-col"></div></div></div>
-          <div class="nx-foot">
-            <div><span class="nx-chip" id="nx-chip">근무 중</span><div class="nx-timer num" id="nx-timer"></div></div>
-            <button class="nx-adj" id="nx-mode" type="button">시간 조정</button>
-          </div>
           <div class="bar nx-day"><i id="nx-dayfill" style="width:0"></i></div>
           <div class="nx-times num"><span id="nx-t1"></span><span id="nx-t2"></span></div>
         </div>
@@ -1305,7 +1294,6 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
         <button class="link-row" data-go="cats" style="width:100%">카테고리 수정 <span>›</span></button>
         <button class="link-row hidden" id="app-status" style="width:100%">자동 기록 상태 (알림 읽기) <span>›</span></button>
         <button class="link-row" data-go="setup" style="width:100%">월급날 · 통장 · 문자 연결 <span>›</span></button>
-        <button class="link-row" id="set-earn" style="width:100%">월급 쌓이는 시간 (출퇴근) <span>›</span></button>
         <button class="link-row" data-scan="tx" style="width:100%">빠진 내역 캡처로 넣기 <span>›</span></button>
         <button class="link-row" data-scan="assets" style="width:100%">자산 캡처로 맞추기 <span>›</span></button>
       </div>
@@ -1531,19 +1519,6 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   <div class="sheet-actions">
     <button class="btn ghost" data-close>취소</button>
     <button class="btn primary" id="g-save">저장</button>
-  </div>
-</div>
-
-<div class="sheet" id="sh-earn" role="dialog" aria-modal="true">
-  <div class="grab"></div>
-  <h3>월급은 언제 쌓이나요?</h3>
-  <div class="sub" style="font-size:13px;line-height:1.6;margin:-4px 0 14px">다음 달 화면에서 이번 달에 일한 만큼 월급이 1초마다 쌓이는 걸 보여 줘요.</div>
-  <div class="field"><div class="seg" id="e-modes" style="display:flex"><button data-m="work">일하는 시간만</button><button data-m="all">하루 종일</button></div></div>
-  <div class="field" id="e-work"><label>출근 · 퇴근 (주말·공휴일은 쉬어요)</label>
-    <div class="earn-times"><input class="input num" type="time" id="e-from"><span class="sub">~</span><input class="input num" type="time" id="e-to"></div></div>
-  <div class="sheet-actions">
-    <button class="btn ghost" data-close>취소</button>
-    <button class="btn primary" id="e-save">저장</button>
   </div>
 </div>
 
@@ -2098,119 +2073,52 @@ function renderHome() {
   $('#h-recent').innerHTML = recent.length ? recent.map(txRow).join('') : '<div class="empty">내역이 없어요</div>';
 }
 
-// ─── 지금까지 번 돈 (실시간) ─────────────────────────────────
-// 월급을 이번 달 기간(월급날~다음 월급 전날)의 일하는 시간에 고르게 나눠, 지금까지 쌓인 만큼 1초마다 올려 보여 줘요.
+// ─── 다음 월급 (실시간) ───────────────────────────────────────
+// 월급을 이번 달 기간(월급날~다음 월급 전날)에 시간으로 고르게 나눠, 지금까지 쌓인 만큼 1초마다 올려 보여 줘요.
 let EARN = null, earnTimer = null;
-function earnConf(prof = S.profile) {
-  const e = ((prof || {}).settings || {}).earn || {};
-  return { mode: e.mode === 'all' ? 'all' : 'work', from: e.from || '09:00', to: e.to || '18:00' };
-}
-const hm = t => { const [h, m] = String(t).split(':').map(Number); return (h || 0) * 60 + (m || 0); };
-// 이번 달 기간의 일하는 구간 [시작ms, 끝ms] 목록
-function earnSlots(start, end, c) {
-  const out = [];
-  for (let ds = start; ds <= end; ds = addDays(ds, 1)) {
-    const d0 = parseD(ds).getTime();
-    if (c.mode === 'all') { out.push([d0, parseD(addDays(ds, 1)).getTime()]); continue; }
-    if (isOffDay(ds)) continue;
-    const f = hm(c.from); let t = hm(c.to); if (t <= f) t += 1440;   // 밤샘 근무는 다음 날까지
-    out.push([d0 + f * 6e4, d0 + t * 6e4]);
-  }
-  return out;
-}
 function earnSalary(s, key) {
   if (s.salary) return s.salary;
   for (let i = 1; i <= 3; i++) { const p = cycleSummary(ymShift(key, -i)); if (p.salary) return p.salary; }
   return 0;
 }
 const WDN = ['일', '월', '화', '수', '목', '금', '토'];
-// 다음 달 화면: 다음 월급날 받을 돈(=이번 달에 일한 만큼)이 동전 탑처럼 쌓여요
+// 다음 달 화면: 다음 월급날 받을 돈이 동전 탑처럼 쌓여요
 function renderNext(cur, key) {
-  const s = cycleSummary(cur), c = earnConf(), salary = earnSalary(s, cur);
+  const s = cycleSummary(cur), salary = earnSalary(s, cur);
   const pay = cycleRange(key).start, pd = parseD(pay), dd = Math.round((pd - parseD(today())) / 864e5);
   $('#home-title').textContent = '다음 월급';
   $('#home-period').textContent = `월급날 ${pay.replace(/-/g, '.')} (${WDN[pd.getDay()]}) · ${dd > 0 ? 'D-' + dd : '오늘'}`;
-  $('#nx-mode').disabled = readOnly();
+  const md = ds => `${+ds.slice(5, 7)}.${+ds.slice(8)}`;
+  $('#nx-t1').textContent = md(s.start); $('#nx-t2').textContent = `${md(pay)} 월급날`;
   if (!salary) {
     EARN = null;
-    $('#nx-now').textContent = '—'; $('#nx-of').textContent = ''; $('#nx-col').style.height = '0';
+    $('#nx-now').textContent = '—'; $('#nx-of').textContent = ''; $('#nx-col').style.height = '0'; $('#nx-dayfill').style.width = '0';
     $('#nx-bubble').textContent = "월급이 '월급' 카테고리로 한 번 기록되면 쌓이기 시작해요";
-    ['#nx-timer', '#nx-t1', '#nx-t2'].forEach(k => $(k).textContent = ''); $('#nx-chip').textContent = '대기'; $('#nx-chip').className = 'nx-chip idle';
     $('#nx-vs').classList.add('hidden'); return;
   }
   $('#nx-vs').classList.remove('hidden');
-  const slots = earnSlots(s.start, s.end, c), total = slots.reduce((a, [f, t]) => a + (t - f), 0) || 1;
-  EARN = { slots, total, salary, spent: s.variable, c, coin: 0 };
+  const from = parseD(s.start).getTime(), to = pd.getTime();
+  EARN = { from, to, salary, spent: s.variable, coin: 0 };
   tickNext(true);
   earnTimer = setInterval(() => { if (S.tab !== 'home' || document.hidden || !EARN || S.cycle <= cycleOf(today())) return; tickNext(); }, 200);
 }
 function tickNext(first) {
   const e = EARN; if (!e) return;
-  const now = Date.now(), td = today();
-  let done = 0, working = false;
-  e.slots.forEach(([f, t]) => { done += Math.max(0, Math.min(now, t) - f); if (now >= f && now < t) working = true; });
-  const perMs = e.salary / e.total, earned = Math.min(e.salary, done * perMs);
+  const now = Date.now(), perMs = e.salary / Math.max(1, e.to - e.from);
+  const frac = Math.min(1, Math.max(0, (now - e.from) / (e.to - e.from))), earned = e.salary * frac;
   $('#nx-now').textContent = W(Math.floor(earned));
-  // 오늘 구간: 오늘 시작하는 구간 (하루 종일이면 오늘 0시~24시)
-  const t0 = parseD(td).getTime(), slot = e.slots.find(([f]) => f >= t0 && f < t0 + 864e5);
-  const todayAmt = slot ? Math.max(0, Math.min(now, slot[1]) - slot[0]) * perMs : 0;
+  const todayAmt = Math.max(0, now - parseD(today()).getTime()) * perMs;
   $('#nx-of').textContent = `/ ${W(e.salary)} · 오늘 +${W(Math.floor(todayAmt))}`;
-  // 탑 높이: 이번 달 쌓인 비율
-  $('#nx-col').style.height = Math.round(14 + (earned / e.salary) * 150) + 'px';
-  const hms = ms => { const x = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(x / 3600)}:${pad(Math.floor(x / 60) % 60)}:${pad(x % 60)}`; };
-  const clock = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-  const chip = $('#nx-chip'), timer = $('#nx-timer'), bub = $('#nx-bubble');
-  if (slot) { $('#nx-t1').textContent = clock(slot[0]); $('#nx-t2').textContent = clock(slot[1]); $('#nx-dayfill').style.width = (Math.min(1, Math.max(0, (now - slot[0]) / (slot[1] - slot[0]))) * 100).toFixed(2) + '%'; }
-  else { $('#nx-t1').textContent = $('#nx-t2').textContent = ''; $('#nx-dayfill').style.width = '0'; }
-  if (working && slot) {
-    const left = slot[1] - now, h = Math.floor(left / 36e5), m = Math.ceil(left / 6e4);
-    chip.textContent = e.c.mode === 'all' ? '쌓이는 중' : '근무 중'; chip.className = 'nx-chip';
-    timer.innerHTML = `${hms(now - slot[0])}<small>${e.c.mode === 'all' ? '오늘' : '일한 시간'}</small>`;
-    bub.textContent = e.c.mode === 'all' ? `1초에 ${(perMs * 1000).toFixed(1)}원씩 쌓여요` : h >= 1 ? `화이팅! ${h}시간 후 퇴근이에요` : `${m}분만 버티면 퇴근이에요!`;
-  } else if (slot && now < slot[0]) {
-    chip.textContent = '출근 전'; chip.className = 'nx-chip idle';
-    timer.innerHTML = `${hms(slot[0] - now)}<small>출근까지</small>`;
-    bub.textContent = `오늘 ${W(Math.floor((slot[1] - slot[0]) * perMs))} 쌓일 예정이에요`;
-  } else if (slot) {
-    chip.textContent = '퇴근'; chip.className = 'nx-chip idle';
-    timer.innerHTML = `${hms(slot[1] - slot[0])}<small>오늘 일한 시간</small>`;
-    bub.textContent = '오늘도 수고했어요 🙌';
-  } else {
-    chip.textContent = '쉬는 날'; chip.className = 'nx-chip idle';
-    timer.innerHTML = '';
-    bub.textContent = '오늘은 쉬는 날 · 푹 쉬어요';
-  }
-  // 일하는 중이면 2초마다 동전이 탑 위로 떨어져요
-  if (working && (first || ++e.coin % 10 === 0)) { const k = $('#nx-top'); k.classList.remove('drop'); void k.offsetWidth; k.classList.add('drop'); }
+  $('#nx-col').style.height = Math.round(14 + frac * 150) + 'px';   // 탑 높이: 쌓인 비율
+  $('#nx-dayfill').style.width = (frac * 100).toFixed(2) + '%';
+  const sec = perMs * 1000;
+  $('#nx-bubble').textContent = `1초에 ${sec.toFixed(sec < 10 ? 1 : 0)}원씩 쌓이고 있어요`;
+  // 2초마다 동전이 탑 위로 떨어져요
+  if (frac < 1 && (first || ++e.coin % 10 === 0)) { const k = $('#nx-top'); k.classList.remove('drop'); void k.offsetWidth; k.classList.add('drop'); }
   const left = earned - e.spent, pct = earned > 0 ? Math.min(100, e.spent / earned * 100) : (e.spent > 0 ? 100 : 0);
   $('#nx-vs').innerHTML = `이번 달 쓴 돈 <b>${W(e.spent)}</b><br>${left >= 0 ? `쌓인 월급에서 <b>${W(Math.floor(left))}</b> 아직 안 썼어요` : `쌓인 월급보다 <b>${W(Math.ceil(-left))}</b> 더 썼어요`}
     <div class="bar${left < 0 ? ' over' : ''}"><i style="width:${pct.toFixed(1)}%"></i></div>`;
 }
-function openEarn() {
-  if (readOnly()) return toast(`${nameOf(S.view)}님 설정은 보기만 할 수 있어요`);
-  const c = earnConf();
-  $('#e-from').value = c.from; $('#e-to').value = c.to;
-  paintEarnMode(c.mode); openSheet('#sh-earn');
-}
-function paintEarnMode(m) {
-  $$('#e-modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-  $('#e-work').classList.toggle('hidden', m !== 'work');
-}
-async function saveEarn() {
-  const m = ($('#e-modes .on') || {}).dataset?.m || 'work';
-  const earn = { mode: m, from: $('#e-from').value || '09:00', to: $('#e-to').value || '18:00' };
-  const settings = { ...((S.profile || {}).settings || {}), earn };
-  const btn = $('#e-save'); btn.disabled = true;
-  try {
-    await api('profiles', { method: 'PATCH', body: { settings } });
-    S.profile.settings = settings;
-    closeSheets(); render(); toast('저장했어요');
-  } catch (e) { toast('저장 실패: ' + e.message); } finally { btn.disabled = false; }
-}
-$('#nx-mode').addEventListener('click', openEarn);
-$('#set-earn').addEventListener('click', openEarn);
-$('#e-modes').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) paintEarnMode(b.dataset.m); });
-$('#e-save').addEventListener('click', saveEarn);
 
 function tips(s, prev, isCurrent) {
   const out = [];
