@@ -35,8 +35,10 @@ public class StatusActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        if (android.os.Build.VERSION.SDK_INT < 35) {
+            getWindow().setStatusBarColor(BG);
+            getWindow().setNavigationBarColor(BG);
+        }
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(BG);
         root = new LinearLayout(this);
@@ -44,6 +46,7 @@ public class StatusActivity extends Activity {
         root.setPadding(dp(20), dp(28), dp(20), dp(40));
         sv.addView(root);
         setContentView(sv);
+        Edge.fit(this, sv);
     }
     @Override protected void onResume() { super.onResume(); render(); }
 

@@ -31,8 +31,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().setStatusBarColor(0xFF101014);
-        getWindow().setNavigationBarColor(0xFF101014);
+        if (android.os.Build.VERSION.SDK_INT < 35) {
+            getWindow().setStatusBarColor(0xFF101014);
+            getWindow().setNavigationBarColor(0xFF101014);
+        }
         web = new WebView(this);
         web.setBackgroundColor(0xFF101014);
         WebSettings s = web.getSettings();
@@ -62,7 +64,11 @@ public class MainActivity extends Activity {
             }
         });
         web.setDownloadListener((url, ua, cd, mime, len) -> openOutside(Uri.parse(url)));
-        setContentView(web);
+        android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+        box.setBackgroundColor(0xFF101014);
+        box.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(box);
+        Edge.fit(this, box);
         open(getIntent(), true);
     }
 
