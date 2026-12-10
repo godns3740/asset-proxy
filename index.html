@@ -1015,6 +1015,14 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .hb-card span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
 .hb-price{font-size:20px;font-weight:700}
 .pair-tg .pr-ic{font-size:22px}
+/* 사람 전환: 위에서 내려오는 알림 + 화면이 살짝 줄었다 커짐 */
+.sw-toast{position:fixed;left:50%;top:calc(var(--safe-t) + 10px);transform:translate(-50%,-140%);display:flex;align-items:center;gap:8px;max-width:calc(100% - 32px);padding:6px 16px 6px 6px;border-radius:999px;background:color-mix(in srgb,#2b2f37 82%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:#fff;font-size:14px;font-weight:600;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;z-index:120;pointer-events:none;transition:transform .35s cubic-bezier(.2,.9,.3,1.2),opacity .25s}
+.sw-toast.show{transform:translate(-50%,0);opacity:1}
+.sw-toast .sw-av{width:28px;height:28px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+.sw-toast span:last-child{overflow:hidden;text-overflow:ellipsis}
+@keyframes swPop{0%{transform:scale(.94);opacity:.6}100%{transform:none;opacity:1}}
+#app.sw-pop>.wrap{animation:swPop .32s cubic-bezier(.2,.8,.3,1);transform-origin:50% 30%}
+@media (prefers-reduced-motion:reduce){.sw-toast{transition:opacity .2s}#app.sw-pop>.wrap{animation:none}}
 </style>
 </head>
 <body>
@@ -1048,6 +1056,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   <div class="alt"><button type="button" id="lock-legacy">예전 비밀번호로 들어가기</button></div>
 </div>
 
+<div class="sw-toast" id="sw-toast" role="status" aria-live="polite"></div>
 <div id="app" class="hidden">
   <div class="wrap">
     <div class="who hidden" id="who"></div>
@@ -1863,6 +1872,14 @@ function applyView(owner) {
 }
 function commitView() { if (S.dataOwner && S.people[S.dataOwner]) Object.assign(S.people[S.dataOwner], { tx: S.tx, fixed: S.fixed, cats: S.cats, assets: S.assets }); }
 function withPerson(owner, fn) { commitView(); const prev = S.dataOwner; applyView(owner); try { return fn(); } finally { applyView(prev); } }
+function switchTo(v) {
+  setView(v);
+  const app = $('#app'); app.classList.remove('sw-pop'); void app.offsetWidth; app.classList.add('sw-pop');
+  const t = $('#sw-toast'), me = v === S.me;
+  t.innerHTML = `<span class="sw-av" style="${avStyle(v)}">${esc([...(nameOf(v) || '?')][0])}</span><span>${me ? '내 화면이에요' : `${esc(nameOf(v))}님 화면이에요`}</span>`;
+  t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
+  clearTimeout(switchTo._t); switchTo._t = setTimeout(() => t.classList.remove('show'), 2000);
+}
 function setView(v) {
   commitView();
   S.view = v;
@@ -1947,7 +1964,7 @@ document.addEventListener('click', e => {
     whoTap = 0; clearTimeout(whoHint);
     haptic();
     const sw = $('#who-sw'); if (sw) sw.classList.add('flip');
-    setTimeout(() => setView(nextPerson()), 120);
+    setTimeout(() => switchTo(nextPerson()), 120);
   } else {
     whoTap = now; clearTimeout(whoHint);
     whoHint = setTimeout(() => { if (whoTap === now) toast(`두 번 누르면 ${nameOf(nextPerson())}님 화면으로 바뀌어요`); }, 450);
@@ -4307,7 +4324,7 @@ document.addEventListener('click', async e => {
 $$('.tabs button').forEach(b => b.addEventListener('click', () => go(b.dataset.tab)));
 document.addEventListener('click', e => {
   const vp = e.target.closest('[data-view-person]');
-  if (vp) return setView(vp.dataset.viewPerson);
+  if (vp) return switchTo(vp.dataset.viewPerson);
   const t = e.target.closest('[data-cycle],[data-go],[data-tx],[data-fx],[data-cat],[data-catgo],[data-day],[data-close],[data-search],[data-asset]');
   if (!t) return;
   if (t.dataset.cycle && !t.disabled) {
