@@ -68,21 +68,29 @@ input,select{font:inherit;color:var(--text)}
 #v-home.future>:not(.top):not(.cycle-label):not(#h-next){display:none!important}
 .nx-big{font-size:34px;font-weight:800;letter-spacing:-.6px;margin:8px 0 0;color:var(--accent);font-variant-numeric:tabular-nums}
 .nx-of{font-size:13px;color:var(--sub);margin:2px 0 6px}
-.nx-stack{display:flex;flex-direction:column;gap:6px;margin:18px 0 10px}
-.nx-row{display:grid;gap:6px}
-.nx-c{position:relative;height:34px;border-radius:9px;background:var(--surface2);overflow:visible}
-.nx-c>i{position:absolute;left:0;right:0;bottom:0;border-radius:9px;background:var(--accent);transition:height .4s}
-.nx-c>b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--sub);z-index:1}
-.nx-c.f>b{color:#fff}
-.nx-c.t{box-shadow:0 0 0 2px var(--accent) inset}
-.nx-c.t>i{opacity:.75}
-.nx-c.off{background:transparent;border:1px dashed var(--border)}
-.nx-c.pad{visibility:hidden}
-.nx-coin{position:absolute;left:50%;top:-6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#fbbf24;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18);z-index:2;animation:nxDrop .9s cubic-bezier(.5,0,.75,0) forwards;pointer-events:none}
-@keyframes nxDrop{0%{transform:translateY(-34px);opacity:0}25%{opacity:1}100%{transform:translateY(16px);opacity:0}}
-.nx-legend{display:flex;gap:14px;font-size:12px;color:var(--sub)}
-.nx-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--surface2);margin-right:5px;vertical-align:-1px}
-.nx-legend i.f{background:var(--accent)}.nx-legend i.t{box-shadow:0 0 0 2px var(--accent) inset}
+.nx{text-align:center;padding-top:22px}
+.nx-bubble{position:relative;display:inline-block;font-size:12px;color:var(--text);background:var(--surface2);border-radius:10px;padding:7px 12px;margin-bottom:14px}
+.nx-bubble:after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:var(--surface2)}
+.nx-lbl{font-size:13px;color:var(--sub)}
+.nx .nx-big{margin-top:4px}
+.nx-tower{position:relative;height:250px;display:flex;align-items:flex-end;justify-content:center;margin:6px 0 4px;overflow:hidden}
+.nx-pile{display:flex;flex-direction:column;align-items:center}
+.nx-top{width:62px;height:62px;border-radius:50%;background:var(--accent);box-shadow:inset 0 0 0 5px color-mix(in srgb,var(--accent) 78%,#000);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:color-mix(in srgb,var(--accent) 62%,#000);margin-bottom:3px}
+.nx-top.drop{animation:nxDrop .55s cubic-bezier(.3,0,.6,1)}
+@keyframes nxDrop{0%{transform:translateY(-120px);opacity:0}60%{transform:translateY(4px);opacity:1}80%{transform:translateY(-3px)}100%{transform:none}}
+.nx-pile>i{display:block;height:18px;border-radius:5px;margin-bottom:3px}
+.nx-pile>i.s1{width:98px;background:var(--accent);transform:translateX(4px)}
+.nx-pile>i.s2{width:104px;background:color-mix(in srgb,var(--accent) 75%,#000);transform:translateX(-6px)}
+.nx-col{width:92px;border-radius:5px 5px 0 0;background:repeating-linear-gradient(to bottom,var(--accent) 0 11px,color-mix(in srgb,var(--accent) 80%,#000) 11px 13px);-webkit-mask-image:linear-gradient(#000 65%,transparent);mask-image:linear-gradient(#000 65%,transparent);transition:height 1s}
+.nx-foot{display:flex;align-items:flex-end;justify-content:space-between;text-align:left;margin-top:4px}
+.nx-chip{display:inline-block;font-size:11px;font-weight:600;color:var(--accent);border:1px solid var(--accent);border-radius:7px;padding:3px 7px}
+.nx-chip.idle{color:var(--sub);border-color:var(--border)}
+.nx-timer{font-size:26px;font-weight:800;letter-spacing:.5px;margin-top:6px;font-variant-numeric:tabular-nums}
+.nx-timer small{font-size:12px;font-weight:500;color:var(--sub);margin-left:6px;letter-spacing:0}
+.nx-adj{font-size:13px;font-weight:700;color:#111;background:#fff;border-radius:999px;padding:8px 14px}
+.nx-adj:disabled{opacity:.4}
+.nx-day{margin:14px 0 6px}
+.nx-times{display:flex;justify-content:space-between;font-size:12px;color:var(--sub)}
 .nx-vs{font-size:14px;color:var(--sub);line-height:1.6}
 .nx-vs b{color:var(--text)}
 .nx-vs .bar{margin-top:8px}
@@ -1089,12 +1097,17 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 
       <div id="h-next" class="hidden">
         <div class="card nx">
-          <div class="earn-head"><span class="label" id="nx-label">이번 달 일한 만큼 쌓이는 중</span><button class="earn-mode" id="nx-mode" type="button"></button></div>
+          <div class="nx-bubble" id="nx-bubble"></div>
+          <div class="nx-lbl">이번 달 쌓인 월급</div>
           <div class="nx-big num" id="nx-now">0원</div>
           <div class="nx-of num" id="nx-of"></div>
-          <div class="earn-sub num" id="nx-sub"></div>
-          <div class="nx-stack" id="nx-stack"></div>
-          <div class="nx-legend"><span><i class="f"></i>쌓인 날</span><span><i class="t"></i>오늘</span><span><i></i>남은 날</span></div>
+          <div class="nx-tower"><div class="nx-pile"><span class="nx-top" id="nx-top">₩</span><i class="s1"></i><i class="s2"></i><div class="nx-col" id="nx-col"></div></div></div>
+          <div class="nx-foot">
+            <div><span class="nx-chip" id="nx-chip">근무 중</span><div class="nx-timer num" id="nx-timer"></div></div>
+            <button class="nx-adj" id="nx-mode" type="button">시간 조정</button>
+          </div>
+          <div class="bar nx-day"><i id="nx-dayfill" style="width:0"></i></div>
+          <div class="nx-times num"><span id="nx-t1"></span><span id="nx-t2"></span></div>
         </div>
         <div class="card nx-vs num" id="nx-vs"></div>
       </div>
@@ -2111,41 +2124,23 @@ function earnSalary(s, key) {
   return 0;
 }
 const WDN = ['일', '월', '화', '수', '목', '금', '토'];
-// 다음 달 화면: 다음 월급날 받을 돈(=이번 달에 일한 만큼)이 하루 한 칸씩 쌓여요
+// 다음 달 화면: 다음 월급날 받을 돈(=이번 달에 일한 만큼)이 동전 탑처럼 쌓여요
 function renderNext(cur, key) {
   const s = cycleSummary(cur), c = earnConf(), salary = earnSalary(s, cur);
   const pay = cycleRange(key).start, pd = parseD(pay), dd = Math.round((pd - parseD(today())) / 864e5);
   $('#home-title').textContent = '다음 월급';
   $('#home-period').textContent = `월급날 ${pay.replace(/-/g, '.')} (${WDN[pd.getDay()]}) · ${dd > 0 ? 'D-' + dd : '오늘'}`;
-  $('#nx-mode').textContent = c.mode === 'all' ? '하루 종일' : `${c.from}~${c.to}`;
   $('#nx-mode').disabled = readOnly();
   if (!salary) {
     EARN = null;
-    $('#nx-now').textContent = '—'; $('#nx-of').textContent = ''; $('#nx-stack').innerHTML = '';
-    $('#nx-sub').textContent = "월급이 '월급' 카테고리로 한 번 기록되면 쌓이는 걸 보여 드려요";
+    $('#nx-now').textContent = '—'; $('#nx-of').textContent = ''; $('#nx-col').style.height = '0';
+    $('#nx-bubble').textContent = "월급이 '월급' 카테고리로 한 번 기록되면 쌓이기 시작해요";
+    ['#nx-timer', '#nx-t1', '#nx-t2'].forEach(k => $(k).textContent = ''); $('#nx-chip').textContent = '대기'; $('#nx-chip').className = 'nx-chip idle';
     $('#nx-vs').classList.add('hidden'); return;
   }
   $('#nx-vs').classList.remove('hidden');
   const slots = earnSlots(s.start, s.end, c), total = slots.reduce((a, [f, t]) => a + (t - f), 0) || 1;
-  // 칸: 일하는 날 하나씩 (주 단위 줄, 위로 쌓임)
-  const cols = c.mode === 'all' ? 7 : 5, days = [];
-  for (let ds = s.start; ds <= s.end; ds = addDays(ds, 1)) {
-    const wd = parseD(ds).getDay();
-    if (c.mode !== 'all' && (wd === 0 || wd === 6)) continue;
-    days.push({ ds, wd, off: c.mode !== 'all' && isOffDay(ds) });
-  }
-  const rows = []; let row = null, lastWeek = null;
-  days.forEach(d => {
-    const col = c.mode === 'all' ? d.wd : d.wd - 1, wk = addDays(d.ds, -col);   // 그 주 첫 칸 날짜로 묶기
-    if (wk !== lastWeek) { row = Array(cols).fill(null); rows.push(row); lastWeek = wk; }
-    row[col] = d;
-  });
-  let si = 0;
-  days.forEach(d => { if (!d.off) d.slot = slots[si++]; });
-  $('#nx-stack').innerHTML = rows.slice().reverse().map(r => `<div class="nx-row" style="grid-template-columns:repeat(${cols},1fr)">${r.map(d => !d ? '<div class="nx-c pad"></div>'
-    : d.off ? `<div class="nx-c off"><b>휴</b></div>` : `<div class="nx-c" data-nx="${d.ds}"><i style="height:0"></i><b>${+d.ds.slice(8)}</b></div>`).join('')}</div>`).join('');
-  EARN = { slots, total, salary, spent: s.variable, c, days: days.filter(d => !d.off), coin: 0 };
-  $('#nx-of').textContent = `/ ${W(salary)}`;
+  EARN = { slots, total, salary, spent: s.variable, c, coin: 0 };
   tickNext(true);
   earnTimer = setInterval(() => { if (S.tab !== 'home' || document.hidden || !EARN || S.cycle <= cycleOf(today())) return; tickNext(); }, 200);
 }
@@ -2156,26 +2151,37 @@ function tickNext(first) {
   e.slots.forEach(([f, t]) => { done += Math.max(0, Math.min(now, t) - f); if (now >= f && now < t) working = true; });
   const perMs = e.salary / e.total, earned = Math.min(e.salary, done * perMs);
   $('#nx-now').textContent = W(Math.floor(earned));
-  let todayAmt = 0, todaySlot = null;
-  e.days.forEach(d => {
-    const [f, t] = d.slot, got = Math.max(0, Math.min(now, t) - f), frac = got / (t - f);
-    if (d.ds === td) { todayAmt = got * perMs; todaySlot = d.slot; }
-    const el = document.querySelector(`[data-nx="${d.ds}"]`); if (!el) return;
-    el.classList.toggle('f', frac >= 1); el.classList.toggle('t', d.ds === td);
-    el.firstElementChild.style.height = (frac * 100).toFixed(1) + '%';
-  });
-  const today$ = W(Math.floor(todayAmt));
-  let sub;
-  if (working) sub = `<span class="live"></span>오늘 +${today$} · 1초에 ${(perMs * 1000).toFixed(perMs * 1000 < 10 ? 1 : 0)}원씩 쌓여요`;
-  else if (e.c.mode === 'work' && todaySlot && now < todaySlot[0]) sub = `출근하면 다시 쌓여요 · 오늘 ${W(Math.floor((todaySlot[1] - todaySlot[0]) * perMs))} 쌓일 예정`;
-  else if (todaySlot) sub = `오늘 ${today$} 쌓았어요 · 수고했어요`;
-  else sub = '오늘은 쉬는 날 · 내일 다시 쌓여요';
-  $('#nx-sub').innerHTML = sub;
-  // 일하는 중이면 2초마다 동전이 오늘 칸에 떨어져요
-  if (working && (first || ++e.coin % 10 === 0)) {
-    const cell = document.querySelector(`[data-nx="${td}"]`);
-    if (cell) { const k = document.createElement('span'); k.className = 'nx-coin'; cell.appendChild(k); setTimeout(() => k.remove(), 950); }
+  // 오늘 구간: 오늘 시작하는 구간 (하루 종일이면 오늘 0시~24시)
+  const t0 = parseD(td).getTime(), slot = e.slots.find(([f]) => f >= t0 && f < t0 + 864e5);
+  const todayAmt = slot ? Math.max(0, Math.min(now, slot[1]) - slot[0]) * perMs : 0;
+  $('#nx-of').textContent = `/ ${W(e.salary)} · 오늘 +${W(Math.floor(todayAmt))}`;
+  // 탑 높이: 이번 달 쌓인 비율
+  $('#nx-col').style.height = Math.round(14 + (earned / e.salary) * 150) + 'px';
+  const hms = ms => { const x = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(x / 3600)}:${pad(Math.floor(x / 60) % 60)}:${pad(x % 60)}`; };
+  const clock = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const chip = $('#nx-chip'), timer = $('#nx-timer'), bub = $('#nx-bubble');
+  if (slot) { $('#nx-t1').textContent = clock(slot[0]); $('#nx-t2').textContent = clock(slot[1]); $('#nx-dayfill').style.width = (Math.min(1, Math.max(0, (now - slot[0]) / (slot[1] - slot[0]))) * 100).toFixed(2) + '%'; }
+  else { $('#nx-t1').textContent = $('#nx-t2').textContent = ''; $('#nx-dayfill').style.width = '0'; }
+  if (working && slot) {
+    const left = slot[1] - now, h = Math.floor(left / 36e5), m = Math.ceil(left / 6e4);
+    chip.textContent = e.c.mode === 'all' ? '쌓이는 중' : '근무 중'; chip.className = 'nx-chip';
+    timer.innerHTML = `${hms(now - slot[0])}<small>${e.c.mode === 'all' ? '오늘' : '일한 시간'}</small>`;
+    bub.textContent = e.c.mode === 'all' ? `1초에 ${(perMs * 1000).toFixed(1)}원씩 쌓여요` : h >= 1 ? `화이팅! ${h}시간 후 퇴근이에요` : `${m}분만 버티면 퇴근이에요!`;
+  } else if (slot && now < slot[0]) {
+    chip.textContent = '출근 전'; chip.className = 'nx-chip idle';
+    timer.innerHTML = `${hms(slot[0] - now)}<small>출근까지</small>`;
+    bub.textContent = `오늘 ${W(Math.floor((slot[1] - slot[0]) * perMs))} 쌓일 예정이에요`;
+  } else if (slot) {
+    chip.textContent = '퇴근'; chip.className = 'nx-chip idle';
+    timer.innerHTML = `${hms(slot[1] - slot[0])}<small>오늘 일한 시간</small>`;
+    bub.textContent = '오늘도 수고했어요 🙌';
+  } else {
+    chip.textContent = '쉬는 날'; chip.className = 'nx-chip idle';
+    timer.innerHTML = '';
+    bub.textContent = '오늘은 쉬는 날 · 푹 쉬어요';
   }
+  // 일하는 중이면 2초마다 동전이 탑 위로 떨어져요
+  if (working && (first || ++e.coin % 10 === 0)) { const k = $('#nx-top'); k.classList.remove('drop'); void k.offsetWidth; k.classList.add('drop'); }
   const left = earned - e.spent, pct = earned > 0 ? Math.min(100, e.spent / earned * 100) : (e.spent > 0 ? 100 : 0);
   $('#nx-vs').innerHTML = `이번 달 쓴 돈 <b>${W(e.spent)}</b><br>${left >= 0 ? `쌓인 월급에서 <b>${W(Math.floor(left))}</b> 아직 안 썼어요` : `쌓인 월급보다 <b>${W(Math.ceil(-left))}</b> 더 썼어요`}
     <div class="bar${left < 0 ? ' over' : ''}"><i style="width:${pct.toFixed(1)}%"></i></div>`;
