@@ -282,7 +282,9 @@ body.together .tabs,body.together .fab{display:none!important}
 .st-nav{display:flex;gap:8px;margin-top:18px}
 .st-nav .btn{flex:1}
 /* 설정 화면: 아래 탭 숨기고 버튼은 화면 아래에 붙여요 (위에 살짝 그라데이션 = 더 내릴 수 있어요) */
-body.on-setup .tabs{display:none}
+body.no-nav .tabs{display:none}
+body.no-nav{padding-bottom:calc(var(--safe-b) + 40px)}
+body.no-nav .toast{bottom:calc(var(--safe-b) + 96px)}
 body.on-setup{padding-bottom:calc(var(--safe-b) + 120px)}
 body.on-setup .st-nav.st-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;margin:0;padding:36px 20px calc(var(--safe-b) + 14px);background:linear-gradient(to bottom,transparent,var(--bg) 34px);z-index:45;pointer-events:none}
 body.on-setup .st-nav .btn{pointer-events:auto}
@@ -699,6 +701,8 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 .fs-sum{font-size:13px;color:var(--sub);text-align:center;min-height:16px}
 .fs-bar .btn{width:100%;padding:17px;font-size:17px}
 body.on-fs{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 120px)}
+body.on-fs.no-nav{padding-bottom:calc(var(--safe-b) + 120px)}
+body.no-nav .fs-bar{bottom:0;padding-bottom:calc(12px + var(--safe-b))}
 body.kb .fs-bar{bottom:0}
 
 /* ═══ 바텀시트 · 입력 다시 다듬기 (토스) ═══ */
@@ -3916,6 +3920,8 @@ function go(tab) {
   $('#fab').classList.toggle('hidden', ['more', 'settings', 'fixed', 'review', 'assets', 'together', 'setup', 'chat', 'cats', 'fxsetup'].includes(tab));
   document.body.classList.toggle('on-fs', tab === 'fxsetup');
   document.body.classList.toggle('on-setup', tab === 'setup');
+  // 상세(뒤로 가기) 화면에서는 아래 탭을 숨겨요
+  document.body.classList.toggle('no-nav', ['setup', 'fixed', 'fxsetup', 'assets', 'together', 'settings', 'cats'].includes(tab));
   document.body.classList.toggle('onb', tab === 'setup' && !(S.profile && S.profile.setup_done));
   if (tab === 'fxsetup') FS.rows = null;
   document.body.classList.toggle('on-chat', tab === 'chat');
