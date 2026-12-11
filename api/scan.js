@@ -1,11 +1,13 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { requireAuth } from './_auth.js';
 import { getQuota, charge, unitsOf, noTokens, AI_WEEKLY } from './_ai.js';
-import { pickCategory } from './_sms-parse.js';
+import { pickCategory, parseSms } from './_sms-parse.js';
+import { recordMissed } from './_support.js';
 import { matchFixed } from './sms.js';
 
 // 캡처(스크린샷) 한 장을 읽어 거래내역 또는 자산 목록으로 돌려줍니다. 저장은 하지 않아요 (앱에서 확인 후 저장).
-// POST /api/scan  { kind: 'tx' | 'assets', image: base64(JPEG/PNG), mediaType, hint? }
+// POST /api/scan  { kind: 'tx' | 'assets' | 'sms', image: base64(JPEG/PNG), mediaType, hint? }
+// kind 'sms': 결제 문자·알림 캡처 → 문자마다 우리 해석기로 읽히는지 확인. 못 읽으면 (번호를 가려) 운영자에게 공유
 // 이미지는 Claude API 로만 보내고 서버에 남기지 않습니다.
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -31,6 +33,21 @@ const TX_SCHEMA = {
           amount: { type: 'integer', description: '원 단위 양수' },
           balance: { anyOf: [{ type: 'integer' }, { type: 'null' }], description: '거래 후 잔액. 없으면 null' },
           method: { type: 'string', description: '화면에 보이는 거래 방식 (카드, 스마트뱅킹, 오픈, CMS, 지로, 타행, 일시불, 할부 등). 없으면 빈 문자열' },
+        },
+      },
+    },
+  },
+};
+const SMS_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['messages'],
+  properties: {
+    messages: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false, required: ['app', 'text'],
+        properties: {
+          app: { type: 'string', description: '보낸 곳 (은행·카드사·앱 이름 또는 발신 번호). 모르면 빈 문자열' },
+          text: { type: 'string', description: '말풍선(알림) 하나의 본문 글자 그대로, 줄바꿈 포함' },
         },
       },
     },
@@ -74,6 +91,10 @@ const ASSET_SCHEMA = {
 };
 
 function prompt(kind, hint, today) {
+  if (kind === 'sms') return `이 휴대폰 캡처는 은행·카드 결제 문자(또는 앱 알림) 화면이에요. 돈이 오간 문자·알림을 하나씩 빠짐없이 적어 주세요.
+- text 에는 말풍선(알림) 하나의 본문을 화면 글자 그대로, 줄바꿈도 그대로 적어요. 고치거나 요약하지 말아요.
+- 광고, 인증번호, 대화 문자처럼 돈이 오간 내용이 아니면 빼요.
+- 화면 끝에 잘려서 본문이 다 보이지 않는 말풍선은 빼요.`;
   if (kind === 'assets') return `이 휴대폰 캡처는 금융 앱의 계좌·자산 목록이에요. 보이는 계좌를 빠짐없이 순서대로 적어 주세요.
 - 합계 줄(예: "입출금 1,619,022원")은 계좌가 아니니 빼요. 0원 계좌도 적어요.
 - 계좌번호 전체나 개인 이름은 name 에 넣지 말아요.
@@ -115,7 +136,7 @@ export default async function handler(req, res) {
       max_tokens: 16000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',   // 드물게 거절되면 다른 모델이 이어서 처리
-      output_config: { format: { type: 'json_schema', schema: kind === 'assets' ? ASSET_SCHEMA : TX_SCHEMA } },
+      output_config: { format: { type: 'json_schema', schema: kind === 'assets' ? ASSET_SCHEMA : kind === 'sms' ? SMS_SCHEMA : TX_SCHEMA } },
       messages: [{
         role: 'user',
         content: [
@@ -131,6 +152,23 @@ export default async function handler(req, res) {
     const data = JSON.parse(textBlock ? textBlock.text : '{}');
     const usage = { input: response.usage.input_tokens, output: response.usage.output_tokens };
     if (kind === 'assets') return res.status(200).json({ ok: true, accounts: data.accounts || [], stocks: data.stocks || [], usage });
+    if (kind === 'sms') {
+      const pr = await fetch(`${SUPABASE_URL}/rest/v1/profiles?select=owner_name&owner=eq.${enc(req.owner)}&limit=1`, { headers: headers() }).then(r => r.json()).catch(() => []);
+      const ownerName = String(((Array.isArray(pr) && pr[0]) || {}).owner_name || '').trim();
+      const items = [];
+      for (const m of (data.messages || []).slice(0, 40)) {
+        const text = String(m.text || '').trim(); if (!text) continue;
+        const app = String(m.app || '').slice(0, 30);
+        const key = text.replace(/\s+/g, '').slice(0, 120);
+        const p = parseSms(text, undefined, { ownerName });
+        if (p.ok) items.push({ key, ok: true, app, type: p.type, amount: p.amount, merchant: p.merchant && p.merchant !== '알 수 없음' ? p.merchant : '' });
+        else {
+          await recordMissed(req.owner, text, { source: 'sample', app: app || '캡처', reason: String(p.reason || '').slice(0, 80) }, ownerName, { shared: true });
+          items.push({ key, ok: false, app });
+        }
+      }
+      return res.status(200).json({ ok: true, items, usage });
+    }
 
     // 거래내역: 카테고리·내 계좌 이체·카드값·고정지출 표시를 붙여서 돌려줌
     const me = req.owner, mine = `&owner=eq.${enc(me)}`;
