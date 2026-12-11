@@ -1057,7 +1057,20 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .hi-steps{list-style:none;margin:4px 0 14px;padding:0;display:grid;gap:10px}
 .hi-steps li{display:flex;gap:12px;align-items:center;font-size:15px}
 .hi-steps i{flex:0 0 26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700;background:var(--surface2)}
-.hi-stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.hi-stat{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+.hi-stat button{font:inherit;color:inherit;border:0;cursor:pointer;padding:14px 8px;border-radius:16px;background:var(--surface2);text-align:center}
+.hi-stat button:disabled{cursor:default}
+.hi-stat button.open .hi-chev{transform:rotate(90deg)}
+.hi-chev{display:inline-block;margin-left:3px;font-style:normal;transition:transform .2s}
+.hi-stat button:disabled .hi-chev{display:none}
+.hi-list{border-radius:16px;background:var(--surface2);padding:2px 14px;margin-bottom:10px}
+.hi-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 0;border:0;border-top:1px solid var(--border);background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.hi-row:first-child{border-top:0}
+.hi-row .ic{flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700}
+.hi-row .grow{flex:1;min-width:0}
+.hi-row .grow b{display:block;font-size:15px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hi-row .grow span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.hi-row .amt{font-weight:700;white-space:nowrap}
 .hi-stat div{padding:14px 8px;border-radius:16px;background:var(--surface2);text-align:center}
 .hi-stat b{display:block;font-size:20px}
 .hi-stat span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
@@ -1508,11 +1521,11 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
     <li><i>3</i><span id="hi-step3">짝꿍 화면에서 사라져요</span></li>
   </ol>
   <div class="hi-stat">
-    <div><b class="num" id="hi-free">1</b><span>이번 달 무료</span></div>
-    <div><b class="num" id="hi-cr">0</b><span>산 횟수</span></div>
-    <div><b class="num" id="hi-now">0</b><span>숨긴 내역</span></div>
+    <div><b class="num" id="hi-left">1</b><span>이번 달 남은 횟수</span></div>
+    <button type="button" id="hi-now-btn"><b class="num" id="hi-now">0</b><span>이번 달 숨긴 내역 <i class="hi-chev">›</i></span></button>
   </div>
-  <p class="hi-note">🔒 남은 횟수와 숨긴 내역은 나만 볼 수 있어요. 무료 1건은 매달 새로 생겨요.</p>
+  <div class="hi-list hidden" id="hi-list"></div>
+  <p class="hi-note">무료 1건은 매달 새로 생겨요</p>
   <div class="sheet-actions">
     <button class="btn ghost" data-close>닫기</button>
     <button class="btn primary" id="hi-buy">더 채우기</button>
@@ -4437,19 +4450,39 @@ function renderPair() {
 function hideStat() {
   const st = myProf().settings || {}, month = today().slice(0, 7);
   const free = myHidden().some(h => h.month === month && !h.paid) ? 0 : 1;
-  return { free, credits: Math.max(0, Number(st.hideCredits) || 0), now: myHidden().length };
+  const credits = Math.max(0, Number(st.hideCredits) || 0);
+  return { free, credits, left: free + credits, now: myHidden().filter(h => h.month === month) };
+}
+function hideList(hs) {
+  const pool = [...myTx(), ...(S.dataOwner === S.me ? S.tx : [])];
+  return hs.map(h => pool.find(x => x.id === Number(h.id))).filter(Boolean).filter((t, i, a) => a.indexOf(t) === i).sort((a, b) => b.date.localeCompare(a.date))
+    .map(t => { const c = catColor(t.category), d = parseD(t.date);
+      return `<button class="hi-row" data-hi-tx="${t.id}"><span class="ic" style="background:${esc(c)}22;color:${esc(c)}">${esc((t.category || '?').slice(0, 1))}</span><span class="grow"><b>${esc(memoName(t) || t.category || '')}</b><span>${d.getMonth() + 1}월 ${d.getDate()}일 · ${esc(t.category || '')}</span></span><span class="amt num">${t.type === '수입' ? '+' : '-'}${W(t.amount)}</span></button>`; }).join('')
+    || '<div class="hi-row" style="cursor:default;color:var(--muted)">이번 달 숨긴 내역이 없어요</div>';
 }
 function hideRow() {
   const h = hideStat();
-  return `<button class="pair-add pair-hide" data-hide-info><span class="pr-ic">🙈</span><span class="grow"><b>짝꿍 몰래 숨기기<em class="pr-only">나만 보여요</em></b><span>이번 달 무료 ${h.free}회${h.credits ? ` · 산 횟수 ${h.credits}회` : ''} 남음</span></span><span class="chev">›</span></button>`;
+  return `<button class="pair-add pair-hide" data-hide-info><span class="pr-ic">🙈</span><span class="grow"><b>짝꿍 몰래 숨기기<em class="pr-only">나만 보여요</em></b><span>이번 달 남은 횟수 ${h.left}회 · 숨긴 내역 ${h.now.length}건</span></span><span class="chev">›</span></button>`;
 }
 function openHideInfo() {
   const h = hideStat(), partner = nameOf(nextPerson()) || '짝꿍';
   $('#hi-sub').textContent = `깜짝 선물처럼 ${partner}님이 몰랐으면 하는 내역을 숨길 수 있어요.`;
   $('#hi-step3').textContent = `${partner}님 화면에서 사라져요`;
-  $('#hi-free').textContent = h.free; $('#hi-cr').textContent = h.credits; $('#hi-now').textContent = h.now;
+  $('#hi-left').textContent = h.left; $('#hi-now').textContent = h.now.length;
+  $('#hi-now-btn').disabled = !h.now.length; $('#hi-now-btn').classList.remove('open');
+  $('#hi-list').classList.add('hidden'); $('#hi-list').innerHTML = hideList(h.now);
   openSheet('#sh-hideinfo');
 }
+$('#hi-now-btn').addEventListener('click', e => {
+  const open = $('#hi-list').classList.toggle('hidden') === false;
+  e.currentTarget.classList.toggle('open', open);
+});
+$('#hi-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-hi-tx]'); if (!b) return;
+  const id = Number(b.dataset.hiTx);
+  if (S.view !== S.me) applyView(S.me);
+  closeSheets(); setTimeout(() => openTx(id), 200);
+});
 $('#hi-buy').addEventListener('click', () => openHideBuy());
 document.addEventListener('click', e => { if (e.target.closest('[data-hide-info]')) openHideInfo(); });
 const myNowMonth = () => withPerson(S.me, () => cycleMonth(cycleOf(today())));
