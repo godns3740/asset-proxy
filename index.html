@@ -396,7 +396,7 @@ body.no-nav .tabs{display:none}
 body.no-nav{padding-bottom:calc(var(--safe-b) + 40px)}
 body.no-nav .toast{bottom:calc(var(--safe-b) + 96px)}
 body.on-setup{padding-bottom:calc(var(--safe-b) + 120px)}
-body.on-setup .st-nav.st-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;margin:0;padding:36px 20px calc(var(--safe-b) + 14px);background:linear-gradient(to bottom,transparent,var(--bg) 34px);z-index:45;pointer-events:none}
+body.on-setup .st-nav.st-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;margin:0;padding:36px 20px max(28px, calc(var(--safe-b) + 12px));background:linear-gradient(to bottom,transparent,var(--bg) 34px);z-index:45;pointer-events:none}
 body.on-setup .st-nav .btn{pointer-events:auto}
 .copy-row{display:flex;gap:8px;align-items:center;background:var(--surface2);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
 .copy-row code{flex:1;word-break:break-all;color:var(--text)}
@@ -681,6 +681,7 @@ body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
 .pr-dots{display:flex;justify-content:center;gap:6px;margin-top:12px}
 .pr-dots i{width:6px;height:6px;border-radius:3px;background:var(--surface3);transition:all .2s}
 .pr-dots i.on{width:18px;background:var(--accent)}
+#onb-dots i{cursor:pointer}
 .pr-code{background:var(--surface2);border-radius:18px;padding:22px;text-align:center;font-size:32px;font-weight:700;letter-spacing:.14em;user-select:all;-webkit-user-select:all}
 
 /* 토스식 모달 */
@@ -922,7 +923,7 @@ input[type=checkbox]:checked::after{border-color:#fff}
 .onb-hero img{border-radius:20px;box-shadow:0 12px 36px rgba(49,130,246,.28)}
 .onb-title{font-size:26px;font-weight:700;letter-spacing:-.04em;margin-top:22px}
 .onb-sub{font-size:15px;color:var(--sub);line-height:1.6;margin-top:10px}
-.onb-slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;gap:12px;margin:0 -20px;padding:0 20px;scroll-padding:0 20px}
+.onb-slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;gap:12px;border-radius:22px;cursor:grab;user-select:none;-webkit-user-select:none}
 .onb-slides::-webkit-scrollbar{display:none}
 .onb-slide{flex:0 0 100%;scroll-snap-align:start;background:var(--surface);border-radius:22px;padding:26px 22px;display:flex;flex-direction:column;gap:10px;min-height:190px}
 .onb-ic{font-size:34px}
@@ -959,7 +960,7 @@ input[type=checkbox]:checked::after{border-color:#fff}
 .start-row .grow{flex:1;min-width:0}
 body.onb .tabs,body.onb .fab{display:none!important}
 body.onb{padding-bottom:calc(var(--safe-b) + 40px)}
-body.onb .st-nav{position:sticky;bottom:0;z-index:5;margin:24px -20px 0;padding:16px 20px calc(14px + var(--safe-b));background:linear-gradient(to bottom,rgba(16,16,20,0),var(--bg) 18px)}
+body.onb .st-nav{position:sticky;bottom:0;z-index:5;margin:24px -20px 0;padding:16px 20px max(28px, calc(var(--safe-b) + 12px));background:linear-gradient(to bottom,rgba(16,16,20,0),var(--bg) 18px)}
 body.onb .st-nav .btn{padding:17px;font-size:17px}
 
 /* 확인: 고정지출로 정리 */
@@ -3962,7 +3963,20 @@ function renderSetup() {
           .map(([ic, t, d2]) => `<div class="onb-slide"><div class="onb-ic">${ic}</div><b>${t}</b><span>${d2}</span></div>`).join('')}
       </div>
       <div class="pr-dots" id="onb-dots"><i class="on"></i><i></i><i></i></div>`;
-    $('#onb-slides').addEventListener('scroll', e => { const el = e.target, k = Math.round(el.scrollLeft / el.clientWidth); $$('#onb-dots i').forEach((x, j) => x.classList.toggle('on', j === k)); });
+    const sl = $('#onb-slides'), n = sl.children.length;
+    const cur = () => Math.round(sl.scrollLeft / (sl.clientWidth + 12));
+    const go = k => sl.scrollTo({ left: ((k + n) % n) * (sl.clientWidth + 12), behavior: 'smooth' });
+    sl.addEventListener('scroll', () => { const k = cur(); $$('#onb-dots i').forEach((x, j) => x.classList.toggle('on', j === k)); });
+    // 자동으로 넘기고, 손대면 멈춰요. PC에서는 마우스로 끌거나 점을 눌러 넘겨요
+    clearInterval(window._onbT);
+    window._onbT = setInterval(() => { if (!sl.isConnected) return clearInterval(window._onbT); go(cur() + 1); }, 3500);
+    const stop = () => clearInterval(window._onbT);
+    let x0 = null;
+    sl.addEventListener('pointerdown', e => { stop(); if (e.pointerType === 'mouse') { x0 = e.clientX; e.preventDefault(); } });
+    sl.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 30) go(cur() + (dx < 0 ? 1 : -1)); });
+    sl.addEventListener('pointerleave', () => { x0 = null; });
+    sl.addEventListener('touchstart', stop, { passive: true });
+    $('#onb-dots').addEventListener('click', e => { const k = [...$$('#onb-dots i')].indexOf(e.target); if (k >= 0) { stop(); go(k); } });
   }
   if (i === 'pay') {
     const sal = d.scanTx.length ? scanSalary(d.scanTx) : null;
