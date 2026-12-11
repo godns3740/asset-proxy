@@ -785,8 +785,8 @@ body.onb .st-nav{position:sticky;bottom:0;z-index:5;margin:24px -20px 0;padding:
 body.onb .st-nav .btn{padding:17px;font-size:17px}
 
 /* 확인: 고정지출로 정리 */
-.rv-kind{display:flex;width:100%}
-.rv-kind button{flex:1;padding:11px 0;font-weight:600}
+.rv-kind,.rv-pay{display:flex;width:100%}
+.rv-kind button,.rv-pay button{flex:1;padding:11px 0;font-weight:600}
 .rv-hint-fx{background:var(--accent-dim)!important;border-color:color-mix(in srgb,var(--accent) 35%,transparent)!important;color:color-mix(in srgb,var(--accent) 55%,#fff)!important}
 .rv-hint-fx b{color:#fff}
 .rv-fx-form{background:var(--surface2);border-radius:16px;padding:16px 16px 2px;margin:-4px 0 16px}
@@ -1014,6 +1014,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .hb-card b{display:block;font-size:16px}
 .hb-card span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
 .hb-price{font-size:20px;font-weight:700}
+.rv-paynote{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5;word-break:keep-all}
 .ai-chip{display:flex;align-items:center;gap:6px;padding:6px 10px 6px 7px;border-radius:999px;background:var(--surface2);font-size:12px;color:var(--sub);flex-shrink:0}
 .ai-chip b{font-weight:600}
 #v-chat .top h1{white-space:nowrap;font-size:clamp(20px,6.4vw,26px)}
@@ -1442,7 +1443,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   <div class="ai-h">이번 주 날마다 쓴 양</div>
   <div class="ai-days" id="ai-days"></div>
   <div class="sub ai-note">AI 대화와 사진으로 내역 읽기에 토큰을 써요. 문자·알림 자동 기록은 토큰을 쓰지 않아요.<br>이번 주 무료분을 다 쓰면 산 토큰에서 빠져요.</div>
-  <div class="hb-card" id="ai-pack"><div><b id="ai-pack-n">AI 토큰 추가</b><span>다 쓸 때까지 기간 제한 없이 써요</span></div><div class="num hb-price" id="ai-pack-p"></div></div>
+  <div class="hb-card" id="ai-pack"><div><b id="ai-pack-n">AI 토큰 추가</b><span>산 날부터 1년 동안 써요</span></div><div class="num hb-price" id="ai-pack-p"></div></div>
   <div class="sheet-actions">
     <button class="btn ghost" data-close>닫기</button>
     <button class="btn primary hidden" id="ai-buy">결제하기</button>
@@ -2223,7 +2224,7 @@ const memoName = t => String(t.memo || '').split(' · ')[0];
 const memoTime = t => { const m = String(t.memo || '').match(/ · (\d{2}:\d{2})$/); return m ? m[1] : ''; };
 // 쿠팡·네이버페이는 여러 가지를 파는 곳이라 무엇을 샀는지 자동으로 알 수 없음 (쿠팡이츠·쿠팡와우 제외)
 const isPlatformPay = t => t.type === '지출' && /쿠팡(?!이츠|와우)|네이버페이/.test(memoName(t)) && !/^(쿠팡이츠|쿠팡와우)/.test(memoName(t));
-const needsReview = t => t.type === '지출' && !t.is_fixed && t.subcategory !== REVIEWED && t.subcategory !== '결제수단 확인' && !isExcluded(t)
+const needsReview = t => t.type === '지출' && !t.is_fixed && t.subcategory !== REVIEWED && !isExcluded(t)
   && (isTossUnknown(t) || isPlatformPay(t) || ((!t.category || t.category === '기타') && isAutoRecorded(t)));
 const reviewAll = () => S.tx.filter(needsReview).sort((a, b) => (b.date + memoTime(b)).localeCompare(a.date + memoTime(a)));
 // opts.card: 카드 화면용 (카드 앱처럼 결제 금액 그대로, 내 몫은 빼고, 결제수단 대신 날짜)
@@ -2836,7 +2837,19 @@ function learnedCategory(name) {   // 이전에 같은 이름을 어떤 카테�
 }
 // 카드인지 이체인지 문자만으로 모르는 출금 (서버가 subcategory 로 표시). 답하면 그 가게는 기억해요 (settings.payRules)
 const PAY_ASK = '결제수단 확인';
-function payQueue() { return readOnly() ? [] : S.tx.filter(t => t.subcategory === PAY_ASK && !S.rvSkip.has('p' + t.id)); }
+// 카테고리도 정리해야 하는 건 정리 카드에서 결제수단을 같이 물어요. 여기엔 결제수단만 모르는 것
+function payQueue() { return readOnly() ? [] : S.tx.filter(t => t.subcategory === PAY_ASK && !needsReview(t) && !S.rvSkip.has('p' + t.id)); }
+// 결제수단 답을 같은 곳의 다른 '결제수단 확인' 내역에도 넣고, 그 가게는 기억해요 (settings.payRules)
+async function rememberPay(t, to, skipIds) {
+  const key = normName(memoName(t));
+  const list = S.tx.filter(x => x.subcategory === PAY_ASK && !skipIds.has(x.id) && key && normName(memoName(x)) === key);
+  await Promise.all(list.map(x => api('transactions', { method: 'PATCH', body: { id: x.id, payment: to, subcategory: null } }).then(() => { x.payment = to; x.subcategory = null; })));
+  if (key) {
+    const settings = { ...mySettings(), payRules: { ...(mySettings().payRules || {}), [key]: to } };
+    await api('profiles', { method: 'PATCH', body: { settings } });
+    S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
+  }
+}
 function payCard(t, done, total) {
   const name = memoName(t), same = payQueue().filter(x => x.id !== t.id && normName(memoName(x)) === normName(name)).length;
   const dd = parseD(t.date);
@@ -2867,11 +2880,7 @@ document.addEventListener('click', async e => {
   $$('[data-pq]').forEach(x => { x.disabled = true; });
   try {
     await Promise.all(list.map(x => api('transactions', { method: 'PATCH', body: { id: x.id, payment: to, subcategory: null } }).then(() => { x.payment = to; x.subcategory = null; })));
-    if (key) {
-      const settings = { ...mySettings(), payRules: { ...(mySettings().payRules || {}), [key]: to } };
-      await api('profiles', { method: 'PATCH', body: { settings } });
-      S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
-    }
+    await rememberPay(t, to, new Set(list.map(x => x.id)));
     S.rvDoneCount = (S.rvDoneCount || 0) + list.length;
     toast(`${to === '체크카드' ? '카드 결제' : '이체'}로 기억할게요${list.length > 1 ? ` · ${list.length}건 정리` : ''}`);
     render();
@@ -2981,10 +2990,11 @@ function renderReview() {
   body.innerHTML = `
     <div class="rv-progress"><i style="width:${total ? done / total * 100 : 0}%"></i></div>
     <div class="rv-card" id="rv-card">
-      <div class="rv-when num">${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]}${memoTime(t) ? ' · ' + memoTime(t) : ''} · ${esc(t.payment || '')}</div>
+      <div class="rv-when num">${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]}${memoTime(t) ? ' · ' + memoTime(t) : ''}${t.subcategory === PAY_ASK ? '' : ' · ' + esc(t.payment || '')}</div>
       <div class="rv-amt num">-${W(t.amount)}</div>
       <div class="rv-orig">${esc(name || '(이름 없음)')}</div>
       ${prev ? `<div class="rv-hint rv-hint-fx"><span>💡</span><span>${fmtMD(prev.date)}에도 <b>${esc(name)}</b>에 ${W(prev.amount)}을 보냈어요. 매달 나가는 돈인가요?</span></div>` : `<div class="rv-hint"><span>${hi}</span><span>${ht}</span></div>`}
+      ${t.subcategory === PAY_ASK ? `<div class="field"><label>카드로 결제했어요, 이체했어요?</label><div class="seg rv-pay"><button data-rvpay="체크카드" class="${d.pay === '체크카드' ? 'on' : ''}">💳 카드</button><button data-rvpay="계좌이체" class="${d.pay === '계좌이체' ? 'on' : ''}">🏦 이체</button></div><div class="rv-paynote">통장 알림에 '출금'으로만 와서 구분이 안 됐어요. 한 번 알려 주시면 다음부터 묻지 않아요.</div></div>` : ''}
       <div class="field"><label>어디서 / 무엇</label><input class="input" id="rv-name" value="${esc(d.name)}" placeholder="${toss ? '예: 스타벅스 역삼점' : '예: 더치페이, 생일선물'}" autocomplete="off"></div>
       ${toss || isPlatformPay(t) ? '' : `<div class="field"><label>어떤 돈인가요?</label><div class="seg rv-kind"><button data-kind="var" class="${d.kind === 'var' ? 'on' : ''}">그때그때 쓴 돈</button><button data-kind="fixed" class="${d.kind === 'fixed' ? 'on' : ''}">매달 나가는 돈</button></div></div>`}
       ${d.kind === 'fixed' ? rvFixedHtml(t, d) : `
@@ -3028,7 +3038,8 @@ function rvFixedHtml(t, d) {
 }
 async function saveReviewFixed() {
   const t = S.tx.find(x => x.id === S.rvDraft.id); if (!t) return;
-  const d = S.rvDraft, orig = memoName(t);
+  const d = S.rvDraft, orig = memoName(t), askPay = t.subcategory === PAY_ASK;
+  if (askPay && !d.pay) return toast('카드인지 이체인지 골라 주세요');
   $$('#rv-card button').forEach(b => b.disabled = true);
   try {
     let f;
@@ -3043,7 +3054,9 @@ async function saveReviewFixed() {
     if (!f) { renderReview(); return; }
     const label = normName(orig).includes(normName(f.name)) ? orig : `${f.name} (${orig})`;
     const body = { id: t.id, memo: label + (memoTime(t) ? ' · ' + memoTime(t) : ''), category: f.category || t.category, is_fixed: true, subcategory: REVIEWED };
+    if (askPay) body.payment = d.pay;
     await api('transactions', { method: 'PATCH', body }); Object.assign(t, body);
+    if (askPay) await rememberPay(t, d.pay, new Set([t.id]));
     // 앞으로 같은 이름은 자동으로 이 고정지출 (문자 기록 규칙: 설정 fixedAliases)
     if (d.alias && orig && !normName(orig).includes(normName(f.name))) {
       const settings = { ...(S.profile.settings || {}) }, al = { ...(settings.fixedAliases || {}) };
@@ -3061,6 +3074,8 @@ async function saveReview(keepEtc) {
   if (!t) return;
   const d = S.rvDraft, name = ($('#rv-name')?.value || '').trim() || memoName(t);
   const category = keepEtc ? (t.category || '기타') : d.category;
+  const askPay = t.subcategory === PAY_ASK;
+  if (askPay && !d.pay) return toast('카드인지 이체인지 골라 주세요');
   if (!category) return toast('카테고리를 골라 주세요');
   const targets = [t];
   if (!isTossUnknown(t) && $('#rv-same')?.checked) reviewAll().forEach(x => { if (x.id !== t.id && memoName(x) === memoName(t)) targets.push(x); });
@@ -3072,8 +3087,10 @@ async function saveReview(keepEtc) {
       const label = isTossUnknown(x) || name === orig || name.includes(orig) ? name : `${name} (${orig})`;
       const memo = label + (memoTime(x) ? ' · ' + memoTime(x) : '');
       const body = { id: x.id, memo, category, subcategory: REVIEWED };
+      if (askPay && x.subcategory === PAY_ASK) body.payment = d.pay;
       return api('transactions', { method: 'PATCH', body }).then(() => Object.assign(x, body));
     }));
+    if (askPay) await rememberPay(t, d.pay, new Set(targets.map(x => x.id)));
     S.rvDoneCount += targets.length;
     S.rvDraft = null;
     const left = reviewAll().length;
@@ -4624,13 +4641,14 @@ function aiQuota() {
   if (S.ai && S.ai.week === w) return S.ai;
   const st = myProf().settings || {}, u = st.aiUsage || {};
   const used = (u.week || (u.day ? weekOf(u.day) : '')) === w ? Math.max(0, +u.used || 0) : 0;
-  const credits = Math.max(0, +st.aiCredits || 0);
-  return { day: d, week: w, used, limit: AI_WEEKLY, credits, left: Math.max(0, AI_WEEKLY - used) + credits, hist: { ...(st.aiHist || {}) }, pack: AI_PACK };
+  const lots = (Array.isArray(st.aiLots) ? st.aiLots : []).filter(l => l && l.left > 0 && l.exp >= d).sort((a, b) => a.exp.localeCompare(b.exp));
+  const credits = lots.reduce((n, l) => n + l.left, 0) + Math.max(0, +st.aiCredits || 0);
+  return { day: d, week: w, used, nextExp: lots.length ? lots[0].exp : null, limit: AI_WEEKLY, credits, left: Math.max(0, AI_WEEKLY - used) + credits, hist: { ...(st.aiHist || {}) }, pack: AI_PACK };
 }
 function setAi(q) {
   if (!q) return;
   S.ai = q;
-  const me = myProf(); if (me.owner) me.settings = { ...(me.settings || {}), aiUsage: { week: q.week, used: q.used }, aiCredits: q.credits, aiHist: q.hist };
+  const me = myProf(); if (me.owner) me.settings = { ...(me.settings || {}), aiUsage: { week: q.week, used: q.used }, aiHist: q.hist }; S.ai = q;
   renderAiChip();
   if ($('#sh-ai').classList.contains('open')) renderAiSheet();
 }
@@ -4647,7 +4665,7 @@ function renderAiSheet() {
   $('#ai-used').textContent = `${q.used.toLocaleString()} / ${q.limit.toLocaleString()}`;
   $('#ai-bar').style.width = Math.min(100, q.used / q.limit * 100) + '%';
   $('#ai-bar').parentElement.classList.toggle('over', over);
-  $('#ai-credits').textContent = q.credits ? `산 토큰 ${q.credits.toLocaleString()} 남음` : '';
+  $('#ai-credits').textContent = q.credits ? `산 토큰 ${q.credits.toLocaleString()} 남음${q.nextExp && q.nextExp < '9999' ? ` · ${q.nextExp.slice(2).replace(/-/g, '.')}까지` : ''}` : '';
   const days = [...Array(7)].map((_, i) => addDays(q.week, i)), vals = days.map(d => +((q.hist || {})[d] || 0)), t = today();
   const max = Math.max(1, ...vals);
   $('#ai-days').innerHTML = days.map((d, i) => `<div class="${d === t ? 'on' : ''}${d > t ? ' fut' : ''}" title="${d} ${vals[i].toLocaleString()} 토큰"><span>${vals[i] ? kTok(vals[i]) : ''}</span><i style="height:${Math.max(2, Math.round(vals[i] / max * 64))}px"></i>${d === t ? '오늘' : '월화수목금토일'[i]}</div>`).join('');
@@ -5068,9 +5086,10 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(
 document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && getToken() && !$('#app').classList.contains('hidden')) { try { await loadAll(); render(); } catch (e) {} } });
 
 $('#rv-body').addEventListener('click', e => {
-  const kd = e.target.closest('[data-kind]'), fp = e.target.closest('[data-fxpick]'), fc = e.target.closest('[data-fxcat]');
-  if (kd || fp || fc) {
+  const kd = e.target.closest('[data-kind]'), fp = e.target.closest('[data-fxpick]'), fc = e.target.closest('[data-fxcat]'), rp = e.target.closest('[data-rvpay]');
+  if (kd || fp || fc || rp) {
     const d = S.rvDraft; const nm = $('#rv-name'); if (nm) d.name = nm.value;
+    if (rp) d.pay = rp.dataset.rvpay;
     if (kd) d.kind = kd.dataset.kind;
     if (fp) d.fx = fp.dataset.fxpick === 'new' ? 'new' : +fp.dataset.fxpick;
     if (fc) d.fxCat = fc.dataset.fxcat;
