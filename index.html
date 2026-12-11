@@ -1035,6 +1035,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .t-sec.flash{animation:tFlash .9s ease}
 @keyframes tFlash{0%,100%{background:transparent}30%{background:color-mix(in srgb,var(--accent) 16%,transparent)}}
 .t-sec{border-radius:14px;margin-left:-8px;margin-right:-8px;padding:6px 8px}
+.t-del{display:block;width:100%;margin:18px 0 6px;padding:14px 0;background:none;border:0;color:var(--red);font:inherit;font-size:15px;font-weight:500;text-align:center;cursor:pointer}
 .t-opts{border-radius:18px;background:var(--surface2);padding:0 16px;margin-bottom:8px}
 .t-opts .field{margin:0;padding:14px 0;border-top:1px solid var(--border)}
 .t-opts .field:not(.hidden)~.field{border-top:1px solid var(--border)}
@@ -1470,9 +1471,9 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   <div class="field hidden" id="t-hide-box"><label class="check sw"><input type="checkbox" id="t-hide"><span><b>🙈 짝꿍에게 숨기기</b><small class="hide-note" id="t-hide-note"></small></span></label></div>
   <div class="field hidden" id="t-settle-box"><label class="check sw"><input type="checkbox" id="t-settle"><span><b id="t-settle-label">정산 · 내가 낸 결제에서 빼기</b></span></label></div>
   </div>
+  <button class="t-del hidden" id="t-del">이 내역 삭제하기</button>
   <div class="sheet-actions">
-    <button class="btn danger hidden" id="t-del">삭제</button>
-    <button class="btn ghost" data-close>취소</button>
+    <button class="btn ghost" data-close>닫기</button>
     <button class="btn primary" id="t-save">저장</button>
   </div>
 </div>
