@@ -16,6 +16,29 @@ final class Store {
     static String token(Context c) { return prefs(c).getString("token", ""); }
     static void setToken(Context c, String t) { prefs(c).edit().putString("token", t == null ? "" : t.trim()).apply(); }
 
+    // ── 위젯 숫자 (웹 화면이 홈을 그릴 때 넘겨줌): {end, salary, remain, usable, variable, goal, at}
+    static JSONObject widget(Context c) {
+        try { String s = prefs(c).getString("widget", ""); return s.isEmpty() ? null : new JSONObject(s); } catch (Exception e) { return null; }
+    }
+    static void setWidget(Context c, String json) {
+        try { new JSONObject(json); prefs(c).edit().putString("widget", json).apply(); } catch (Exception ignored) { }
+    }
+    /** 알림으로 지출이 기록되면 위젯 숫자에서 바로 빼기 (다음에 앱을 열면 정확한 값으로 바뀜) */
+    static synchronized void widgetSpend(Context c, JSONObject tx) {
+        JSONObject s = widget(c);
+        if (s == null || tx == null) return;
+        if (!"지출".equals(tx.optString("type")) || tx.optBoolean("is_fixed")) return;
+        String d = tx.optString("date");
+        if (d.compareTo(s.optString("start")) < 0 || d.compareTo(s.optString("end")) > 0) return;
+        long a = tx.optLong("amount");
+        if (a <= 0) return;
+        try {
+            s.put("remain", s.optLong("remain") - a);
+            s.put("variable", s.optLong("variable") + a);
+            prefs(c).edit().putString("widget", s.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
     // ── 최근 기록 (화면에 보여 줌, 최대 30개)
     static synchronized void addHistory(Context c, String app, String text, String result, boolean ok) {
         try {

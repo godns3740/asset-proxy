@@ -17,6 +17,13 @@ targets:
     platform: iOS
     sources:
       - path: MoneyMoney
+      - path: Shared
+    dependencies:
+      - target: MoneyMoneyWidget
+    entitlements:
+      path: MoneyMoney/MoneyMoney.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.gagyebu]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.gagyebu
@@ -46,3 +53,31 @@ targets:
           - CFBundleURLName: app.gagyebu
             CFBundleURLSchemes: [gagyebu]
         LSApplicationQueriesSchemes: [shortcuts]
+  # 홈 화면·잠금 화면 위젯: 이번 달 쓸 수 있는 돈
+  MoneyMoneyWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MoneyMoneyWidget
+      - path: Shared
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    entitlements:
+      path: MoneyMoneyWidget/MoneyMoneyWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.gagyebu]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.gagyebu.widget
+        PRODUCT_NAME: MoneyMoneyWidget
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+    info:
+      path: MoneyMoneyWidget/Info.plist
+      properties:
+        CFBundleDisplayName: 머니머니
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

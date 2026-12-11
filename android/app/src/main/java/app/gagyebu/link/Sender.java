@@ -74,6 +74,9 @@ final class Sender {
             String msg;
             try { msg = new JSONObject(res).optString("message", "HTTP " + code); } catch (Exception e) { msg = "HTTP " + code; }
             if (code == 401) msg = "키가 맞지 않아요. 머니머니 앱에서 다시 연결해 주세요";
+            if (code == 201 && !dryRun) {
+                try { Store.widgetSpend(c, new JSONObject(res).optJSONObject("transaction")); Widget.update(c); } catch (Exception ignored) { }
+            }
             return new Result(code < 300, false, msg);
         } catch (IOException e) {
             return new Result(false, true, "인터넷 연결이 없어서 나중에 다시 보낼게요");

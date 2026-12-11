@@ -137,6 +137,8 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return "{}"; }
         }
 
+        @JavascriptInterface public void setWidget(String json) { Store.setWidget(MainActivity.this, json); Widget.update(MainActivity.this); }
+
         @JavascriptInterface public void setKey(String key) { if (key != null && key.length() > 10) Store.setToken(MainActivity.this, key); }
 
         @JavascriptInterface public void openListenerSettings() {

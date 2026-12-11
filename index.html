@@ -2265,6 +2265,15 @@ document.addEventListener('click', e => {
   }
 });
 
+// 앱 홈 화면 위젯에 이번 달 숫자 넘기기 (안드로이드·아이폰 앱 안에서만, 내 화면일 때만, 바뀌었을 때만)
+let widgetLast = '';
+function pushWidget(s) {
+  const A = window.GagyebuApp;
+  if (!A || typeof A.setWidget !== 'function' || readOnly() || S.view === 'together') return;
+  const v = { start: s.start, end: s.end, salary: !!s.salary, remain: Math.round(s.remain || 0), usable: Math.round(s.usable || 0), variable: Math.round(s.variable || 0), goal: Math.round(s.goal || 0) };
+  const k = JSON.stringify(v); if (k === widgetLast) return; widgetLast = k;
+  try { A.setWidget(JSON.stringify({ ...v, at: Date.now() })); } catch (e) {}
+}
 // ─── 렌더: 홈 ────────────────────────────────────────────────
 function startItems() {
   const st = (S.profile && S.profile.settings) || {};
@@ -2349,6 +2358,7 @@ function renderHome() {
     $('#h-usable').textContent = `쓸 수 있는 예산 ${W(Math.max(0, s.usable))}`;
   }
   $('#h-used').textContent = W(s.variable);
+  if (key === cur) pushWidget(s);
   const goalNow = Number(((S.profile || {}).settings || {}).saveGoal) || 0;
   const gb = $('#h-goal');
   gb.textContent = goalNow ? `🎯 ${short(goalNow)} 남기기` : '🎯 남길 돈 정하기';

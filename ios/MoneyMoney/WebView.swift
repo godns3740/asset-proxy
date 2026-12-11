@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import WidgetKit
 
 @MainActor
 final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
@@ -37,6 +38,7 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
             isApp: function(){ return true; },
             platform: function(){ return 'ios'; },
             status: function(){ return JSON.stringify({ linked: linked, platform: 'ios' }); },
+            setWidget: function(j){ post({ cmd: 'widget', json: String(j) }); },
             setKey: function(k){ if (k && String(k).length > 10) { linked = true; post({ cmd: 'setKey', key: String(k) }); } },
             openListenerSettings: function(){ post({ cmd: 'shortcuts' }); },
             openStatus: function(){ post({ cmd: 'shortcuts' }); }
@@ -74,6 +76,8 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         switch cmd {
         case "setKey":
             if let k = m["key"] as? String, k.count > 10 { KeyStore.key = k }
+        case "widget":
+            if let j = m["json"] as? String, Snapshot.save(json: j) { WidgetCenter.shared.reloadAllTimelines() }
         case "shortcuts":
             if let u = URL(string: "shortcuts://") { UIApplication.shared.open(u) }
         default: break

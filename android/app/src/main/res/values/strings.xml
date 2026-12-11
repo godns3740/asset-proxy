@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">머니머니</string>
+    <string name="widget_desc">이번 달 쓸 수 있는 돈과 하루에 쓸 돈</string>
 </resources>
