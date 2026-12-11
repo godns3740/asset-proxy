@@ -3988,8 +3988,8 @@ function renderSetup() {
         <button data-rule="before" class="${d.payday_rule === 'before' ? 'on' : ''}" style="flex:1">앞당겨요</button>
         <button data-rule="same" class="${d.payday_rule === 'same' ? 'on' : ''}" style="flex:1">그날 받아요</button>
         <button data-rule="after" class="${d.payday_rule === 'after' ? 'on' : ''}" style="flex:1">미뤄요</button></div></div>
-      <div class="field"><label>통장 예금주 이름 (선택)</label><input class="input" data-k="owner_name" value="${esc(d.owner_name)}" placeholder="예: 홍길동">
-        <div class="sub" style="font-size:12px;margin-top:6px">내 통장끼리 옮긴 돈을 수입·지출로 세지 않게 할 때 써요.</div></div>`;
+      ${onb ? '' : `<div class="field"><label>내 실명 (선택)</label><input class="input" data-k="owner_name" value="${esc(d.owner_name)}" placeholder="예: 홍길동">
+        <div class="sub" style="font-size:12px;margin-top:6px">내 통장끼리 돈을 옮기면 은행 문자에 내 이름이 찍혀요. 적어 두면 그 돈은 수입·지출로 세지 않아요.</div></div>`}`;
   }
   if (i === 'android' && IN_APP) {
     const ap = appStatus();
@@ -4041,8 +4041,8 @@ function renderSetup() {
       <button data-rule="before" class="${d.payday_rule === 'before' ? 'on' : ''}" style="flex:1">앞당겨요</button>
         <button data-rule="same" class="${d.payday_rule === 'same' ? 'on' : ''}" style="flex:1">그날 받아요</button>
       <button data-rule="after" class="${d.payday_rule === 'after' ? 'on' : ''}" style="flex:1">미뤄요</button></div></div>
-    <div class="field"><label>통장 예금주 이름 (실명)</label><input class="input" data-k="owner_name" value="${esc(d.owner_name)}" placeholder="예: 김철수">
-      <div class="sub" style="font-size:12px;margin-top:6px">내 통장끼리 옮긴 돈을 수입·지출로 잘못 세지 않게 할 때 써요.</div></div>
+    <div class="field"><label>내 실명 (선택)</label><input class="input" data-k="owner_name" value="${esc(d.owner_name)}" placeholder="예: 홍길동">
+      <div class="sub" style="font-size:12px;margin-top:6px">내 통장끼리 돈을 옮기면 은행 문자에 내 이름이 찍혀요. 적어 두면 그 돈은 수입·지출로 세지 않아요.</div></div>
     <div class="field"><label>월급 문자에 찍히는 이름 (선택)</label><input class="input" data-k="salaryNames" value="${esc(d.salaryNames)}" placeholder="예: (주)회사이름">
       <div class="sub" style="font-size:12px;margin-top:6px">"급여·월급"이 들어가면 따로 안 적어도 돼요. 여러 개면 쉼표로.</div></div>`;
 
