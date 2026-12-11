@@ -846,7 +846,7 @@ body.kb .fs-bar{bottom:0}
 .ios-app.no-apple #au-kakao,.ios-app.no-apple #ac-kakao{display:none!important}
 .ios-app.no-apple #au-or:not(:has(~ #au-apple:not(.hidden))){display:none!important}
 /* 결제를 열기 전(또는 이 기기에서 결제를 못 할 때)에는 사는 화면을 모두 숨겨요 */
-.pay-off #ai-pack,.pay-off #ai-buy,.pay-off .ch-topup,.pay-off #sh-hidebuy.pay #hb-card,.pay-off #sh-hidebuy.pay #hb-buy{display:none!important}
+.pay-off .pay-note,#hb-card.hidden+.pay-note,#ai-pack.hidden+.pay-note,.pay-off #ai-pack,.pay-off #ai-buy,.pay-off .ch-topup,.pay-off #sh-hidebuy.pay #hb-card,.pay-off #sh-hidebuy.pay #hb-buy{display:none!important}
 .pay-off #sh-hidebuy.pay .sheet-actions [data-close]{flex:1}
 #sh-hidebuy.hid .hb-lock{display:inline-block}
 .sheet-actions .btn.ghost{background:var(--field)}
@@ -1249,6 +1249,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .ai-days .on i{background:var(--accent)}
 .ai-days .on{color:var(--text,inherit);font-weight:600}
 .ai-days .fut{opacity:.45}
+.pay-note{font-size:12px;color:var(--sub);margin:-2px 0 12px;word-break:keep-all}.pay-note a{color:inherit;text-decoration:underline}
 .ai-note{font-size:12px;line-height:1.6;margin-bottom:14px;word-break:keep-all}
 .ch-topup{align-self:flex-start;margin:-2px 0 0 4px}
 .chat-cost{align-self:flex-start;font-size:11px;color:var(--muted);margin:-4px 0 0 6px}
@@ -1689,6 +1690,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   <h3 class="hb-title" id="hb-title"></h3>
   <div class="sub hb-sub" id="hb-sub"></div>
   <div class="hb-card" id="hb-card"><div><b>숨기기 5회 <em class="hb-each" id="hb-each"></em></b><span id="hb-left"></span></div><div class="num hb-price" id="hb-price"></div></div>
+  <p class="pay-note" id="hb-note">쓴 횟수·토큰은 환불되지 않아요. <a href="/terms.html" target="_blank" rel="noopener">환불 안내</a></p>
   <div class="sheet-actions">
     <button class="btn ghost" data-close>닫기</button>
     <button class="btn primary" id="hb-buy">결제하기</button>
@@ -1707,6 +1709,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   <div class="ai-days" id="ai-days"></div>
   <div class="sub ai-note">AI 대화와 사진으로 내역 읽기에 토큰을 써요. 문자·알림 자동 기록은 토큰을 쓰지 않아요.<br>이번 주 무료분을 다 쓰면 산 토큰에서 빠져요.</div>
   <div id="ai-pack" class="ai-packs"></div>
+  <p class="pay-note" id="ai-note2">쓴 횟수·토큰은 환불되지 않아요. <a href="/terms.html" target="_blank" rel="noopener">환불 안내</a></p>
   <div class="sheet-actions">
     <button class="btn ghost" data-close>닫기</button>
     <button class="btn primary hidden" id="ai-buy">결제하기</button>
