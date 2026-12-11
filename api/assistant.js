@@ -32,7 +32,7 @@ function systemPrompt(me, people, today) {
   '확인함'(사용자가 정리함), '예산 제외'(특별 지출: 쓴 돈 계산에서 빠짐), '고정 실제'(고정지출 실제 금액 직접 입력), '정산:<결제 id>'(대신 낸 결제를 돌려받은 입금. category 는 '정산').
 - memo 는 보통 "가게·상대방 이름 · HH:MM". 고정지출로 연결하려면 memo 앞에 고정지출 이름을 붙여요: "대출이자 (9301249535118) · 05:11".
 - fixed(고정지출): name, amount(예상 금액), category, is_active. 문자 이름이 고정지출 이름과 달라서 자동 연결이 안 되면 설정 fixedAliases 에 { "고정지출 이름": ["문자에 찍히는 이름"] } 를 추가해요.
-- settings(사용자 설정, 바꿀 키만 넣으면 기존 값과 합쳐짐): payday(월급날), payday_rule(before|after), owner_name(예금주 실명), settings 안의 salaryNames(월급 입금 이름), cardBills(카드값 출금 건너뛸 카드), balanceAssets({은행: 자산 이름}), fixedAliases, selfFixed(내 계좌로 보내 내는 고정지출 이름), preTransfer({fromBank,toBank,names}: 미리 옮겨두기), fixedRefunds([{from, fixed}]: 고정지출 환급), saveGoal(매달 남길 돈), fixedYearly({고정지출 id: 월}: 1년에 한 번 그 달에만 나가는 고정지출).
+- settings(사용자 설정, 바꿀 키만 넣으면 기존 값과 합쳐짐): payday(월급날), payday_rule(before 앞당김|after 미룸|same 주말·공휴일이어도 그날), owner_name(예금주 실명), settings 안의 salaryNames(월급 입금 이름), cardBills(카드값 출금 건너뛸 카드), balanceAssets({은행: 자산 이름}), fixedAliases, selfFixed(내 계좌로 보내 내는 고정지출 이름), preTransfer({fromBank,toBank,names}: 미리 옮겨두기), fixedRefunds([{from, fixed}]: 고정지출 환급), saveGoal(매달 남길 돈), fixedYearly({고정지출 id: 월}: 1년에 한 번 그 달에만 나가는 고정지출).
 - 한 달은 월급날부터 다음 월급날 전날까지예요.
 - 앱에는 기본 연결 규칙도 있어요 (SK텔레콤·SKT·KT·LG유플러스 → 휴대폰비/통신비, SK브로드밴드 → 인터넷 등). find_transactions 결과의 fixed_item 이 실제로 연결된 고정지출이에요. fixed_item 이 이미 맞으면 고칠 필요 없다고 알려 주세요.
 
