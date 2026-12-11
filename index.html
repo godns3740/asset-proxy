@@ -308,13 +308,13 @@ body.together .tabs,body.together .fab{display:none!important}
 .wk-sum b{color:var(--text)}
 .wk-last{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 /* 남길 돈: 돼지 저금통 페이지 */
-.pig{position:relative;display:block;margin:0 auto;width:min(72vw,280px);aspect-ratio:1;--sz:1}
-.pig .body{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;mix-blend-mode:screen;transform:scale(var(--sz));transition:transform .5s cubic-bezier(.3,1.6,.5,1),filter 1.4s ease;pointer-events:none}
-.pig .coin{position:absolute;left:44%;top:2%;width:13%;z-index:2;opacity:0;pointer-events:none}
+.pig{position:relative;display:block;margin:0 auto;width:min(60vw,230px);aspect-ratio:1;--sz:1}
+.pig .body{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scale(var(--sz));transform-origin:50% 90%;transition:transform .5s cubic-bezier(.3,1.6,.5,1),filter 1.4s ease;pointer-events:none;z-index:1;filter:drop-shadow(0 16px 18px rgba(0,0,0,.35))}
+.pig .coin{position:absolute;left:50%;top:0;width:13%;z-index:0;opacity:0;pointer-events:none}
 .pig .coin.go{animation:coinDrop .7s cubic-bezier(.55,0,.9,.45) both}
 .pig.dropping .coin{animation:coinDrop 1.3s cubic-bezier(.55,0,.9,.45) infinite}
-.pig.dropping .coin.c2{animation-delay:.45s;left:40%}
-.pig.dropping .coin.c3{animation-delay:.9s;left:48%}
+.pig.dropping .coin.c2{animation-delay:.45s;left:46%}
+.pig.dropping .coin.c3{animation-delay:.9s;left:54%}
 @keyframes coinDrop{0%{opacity:0;transform:translateY(-50px) rotate(-30deg)}12%{opacity:1}78%{opacity:1;transform:translateY(16px) rotate(10deg)}100%{opacity:0;transform:translateY(30px) rotate(10deg) scale(.5)}}
 .pig.boing .body{animation:pigBoing .55s cubic-bezier(.3,1.5,.5,1)}
 @keyframes pigBoing{0%{transform:scale(var(--sz))}30%{transform:scale(calc(var(--sz)*1.08),calc(var(--sz)*.9))}60%{transform:scale(calc(var(--sz)*.96),calc(var(--sz)*1.05))}100%{transform:scale(var(--sz))}}
@@ -353,9 +353,9 @@ body.together .tabs,body.together .fab{display:none!important}
 @keyframes mmRain{to{transform:translateY(115vh) rotate(260deg)}}
 /* 저금통 깨짐 */
 /* 남기기 실패: 저금통이 회색으로 식고 눈물 한 방울 */
-.pig.sad .body{filter:grayscale(1) brightness(.85)}
+.pig.sad .body{filter:grayscale(1) brightness(.8) drop-shadow(0 16px 18px rgba(0,0,0,.35))}
 .pig.sad.droop .body{transform:scale(.96,.94) translateY(6px);transition:transform 1.2s ease,filter 1.4s ease}
-.pig .tear{position:absolute;left:var(--tx,30%);top:var(--ty,40%);width:14px;height:19px;margin-left:-7px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:radial-gradient(circle at 35% 30%,#fff,#bfe3ff 45%,#6fb6ff);opacity:0;z-index:3;box-shadow:0 0 12px 2px rgba(140,200,255,.9)}
+.pig .tear{position:absolute;left:var(--tx,31%);top:var(--ty,46%);width:14px;height:19px;margin-left:-7px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:radial-gradient(circle at 35% 30%,#fff,#bfe3ff 45%,#6fb6ff);opacity:0;z-index:3;box-shadow:0 0 12px 2px rgba(140,200,255,.9)}
 .pig .tear.go{animation:tearFall 2.6s cubic-bezier(.5,0,.8,.6) both}
 @keyframes tearFall{0%{opacity:0;transform:scale(.2)}18%{opacity:1;transform:scale(1)}50%{opacity:1;transform:translateY(6px) scale(1,1.15)}100%{opacity:0;transform:translateY(80px) scale(.85,1.25)}}
 /* 리캡 (스토리처럼 넘겨요) */
@@ -4607,7 +4607,7 @@ function showSalary(amount, recapKey) {
 }
 function showGoalFail(goal) {
   const el = document.createElement('div'); el.className = 'mm';
-  el.innerHTML = `<div id="pb">${pigImg({ still: true })}</div>
+  el.innerHTML = `<div id="pb">${pigImg()}</div>
     <div class="mm-t">${W(goal)} 남기기<br>실패했어요</div><div class="mm-s">괜찮아요<br>다음 달에 다시 도전해봐요</div><button class="btn primary" id="mm-ok">확인</button>`;
   document.body.appendChild(el);
   const pg = el.querySelector('.pig');
@@ -5680,19 +5680,17 @@ $('#sc-list').addEventListener('change', e => {
 $('#sc-save').addEventListener('click', saveScan);
 
 // 남길 돈 (목표)
-// 유리 돼지 저금통 (Higgsfield 영상: 검은 배경을 screen으로 지워서 화면에 녹아들게)
+// 돼지 저금통 (분홍 3D 돼지 이미지 + 동전 이미지)
 function pigImg(opt = {}) {
   const coins = opt.drop ? '<img class="coin" src="/icons/coin.webp" alt=""><img class="coin c2" src="/icons/coin.webp" alt=""><img class="coin c3" src="/icons/coin.webp" alt="">' : '';
-  const body = opt.still
-    ? '<img class="body" src="/icons/pig-glass.webp" alt="">'
-    : '<video class="body" src="/icons/pig-spin.mp4" poster="/icons/pig-glass.webp" autoplay muted loop playsinline disablepictureinpicture></video>';
+  const body = '<img class="body" src="/icons/pig.webp" alt="">';
   return `<div class="pig ${opt.cls || ''}" style="--sz:${opt.sz || 1}">${body}${coins}</div>`;
 }
 // 금액을 넣으면 동전이 쏙 → 저금통이 통통 튀면서 조금씩 커져요
 function pigDrop(el, sz) {
   const pg = el && el.querySelector('.pig'); if (!pg) return;
   const c = document.createElement('img'); c.className = 'coin go'; c.src = '/icons/coin.webp'; c.alt = '';
-  c.style.left = (40 + Math.random() * 8) + '%'; pg.append(c);
+  c.style.left = (48 + Math.random() * 6) + '%'; pg.append(c);
   setTimeout(() => {
     c.remove(); if (sz) pg.style.setProperty('--sz', sz);
     pg.classList.remove('boing'); void pg.offsetWidth; pg.classList.add('boing');
