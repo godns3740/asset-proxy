@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { requireAuth } from './_auth.js';
-import { getQuota, charge, unitsOf, noTokens, AI_DAILY } from './_ai.js';
+import { getQuota, charge, unitsOf, noTokens, AI_WEEKLY } from './_ai.js';
 import { pickCategory } from './_sms-parse.js';
 import { matchFixed } from './sms.js';
 
@@ -104,9 +104,9 @@ export default async function handler(req, res) {
   if (!image || typeof image !== 'string') return res.status(400).json({ message: '이미지가 없어요' });
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(mediaType)) return res.status(400).json({ message: 'JPEG·PNG 이미지만 읽을 수 있어요' });
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-  // 긴 캡처는 여러 조각으로 나눠 읽으니, 시작한 읽기는 끝까지 되게 하루 무료의 2배까지는 허용 (앱이 시작 전에 남은 토큰을 확인해요)
+  // 긴 캡처는 여러 조각으로 나눠 읽으니, 시작한 읽기는 끝까지 되게 한 주 무료보다 20만 토큰까지는 더 허용 (앱이 시작 전에 남은 토큰을 확인해요)
   const q0 = await getQuota(req.owner);
-  if (q0.credits <= 0 && q0.used >= AI_DAILY * 2) return res.status(402).json(noTokens(q0));
+  if (q0.credits <= 0 && q0.used >= AI_WEEKLY + 200_000) return res.status(402).json(noTokens(q0));
 
   try {
     const client = new Anthropic();
