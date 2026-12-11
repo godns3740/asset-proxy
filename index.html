@@ -789,6 +789,9 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 
 /* 확인: 고정지출로 정리 */
 .rv-kind,.rv-pay{display:flex;width:100%}
+.btn.loading{position:relative;color:transparent !important;pointer-events:none}
+.btn.loading::after{content:'';position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:btnSpin .7s linear infinite}
+@keyframes btnSpin{to{transform:rotate(360deg)}}
 .rv-kind button,.rv-pay button{flex:1;padding:11px 0;font-weight:600}
 .rv-hint-fx{background:var(--accent-dim)!important;border-color:color-mix(in srgb,var(--accent) 35%,transparent)!important;color:color-mix(in srgb,var(--accent) 55%,#fff)!important}
 .rv-hint-fx b{color:#fff}
@@ -2943,12 +2946,15 @@ function payQueue() { return readOnly() ? [] : S.tx.filter(t => t.subcategory ==
 async function rememberPay(t, to, skipIds) {
   const key = normName(memoName(t));
   const list = S.tx.filter(x => x.subcategory === PAY_ASK && !skipIds.has(x.id) && key && normName(memoName(x)) === key);
-  await Promise.all(list.map(x => api('transactions', { method: 'PATCH', body: { id: x.id, payment: to, subcategory: null } }).then(() => { x.payment = to; x.subcategory = null; })));
+  // 화면은 바로 바꾸고, 저장은 뒤에서
+  list.forEach(x => { x.payment = to; x.subcategory = null; });
+  const jobs = list.map(x => api('transactions', { method: 'PATCH', body: { id: x.id, payment: to, subcategory: null } }));
   if (key) {
     const settings = { ...mySettings(), payRules: { ...(mySettings().payRules || {}), [key]: to } };
-    await api('profiles', { method: 'PATCH', body: { settings } });
     S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
+    jobs.push(api('profiles', { method: 'PATCH', body: { settings } }));
   }
+  await Promise.all(jobs);
 }
 function payCard(t, done, total) {
   const name = memoName(t), same = payQueue().filter(x => x.id !== t.id && normName(memoName(x)) === normName(name)).length;
@@ -3094,9 +3100,9 @@ function renderReview() {
       <div class="rv-amt num">-${W(t.amount)}</div>
       <div class="rv-orig">${esc(name || '(이름 없음)')}</div>
       ${prev ? `<div class="rv-hint rv-hint-fx"><span>💡</span><span>${fmtMD(prev.date)}에도 <b>${esc(name)}</b>에 ${W(prev.amount)}을 보냈어요. 매달 나가는 돈인가요?</span></div>` : `<div class="rv-hint"><span>${hi}</span><span>${ht}</span></div>`}
-      ${t.subcategory === PAY_ASK ? `<div class="field"><label>카드로 결제했어요, 이체했어요?</label><div class="seg rv-pay"><button data-rvpay="체크카드" class="${d.pay === '체크카드' ? 'on' : ''}">💳 카드</button><button data-rvpay="계좌이체" class="${d.pay === '계좌이체' ? 'on' : ''}">🏦 이체</button></div><div class="rv-paynote">통장 알림에 '출금'으로만 와서 구분이 안 됐어요. 한 번 알려 주시면 다음부터 묻지 않아요.</div></div>` : ''}
       <div class="field"><label>어디서 / 무엇</label><input class="input" id="rv-name" value="${esc(d.name)}" placeholder="${toss ? '예: 스타벅스 역삼점' : '예: 더치페이, 생일선물'}" autocomplete="off"></div>
       ${toss || isPlatformPay(t) ? '' : `<div class="field"><label>어떤 돈인가요?</label><div class="seg rv-kind"><button data-kind="var" class="${d.kind === 'var' ? 'on' : ''}">그때그때 쓴 돈</button><button data-kind="fixed" class="${d.kind === 'fixed' ? 'on' : ''}">매달 나가는 돈</button></div></div>`}
+      ${t.subcategory === PAY_ASK ? `<div class="field"><label>카드로 결제했어요, 이체했어요?</label><div class="seg rv-pay"><button data-rvpay="체크카드" class="${d.pay === '체크카드' ? 'on' : ''}">카드로 결제</button><button data-rvpay="계좌이체" class="${d.pay === '계좌이체' ? 'on' : ''}">계좌 이체</button></div><div class="rv-paynote">통장 알림에 '출금'으로만 와서 구분이 안 됐어요. 한 번 알려 주시면 다음부터 묻지 않아요.</div></div>` : ''}
       ${d.kind === 'fixed' ? rvFixedHtml(t, d) : `
       <div class="field"><label>카테고리</label>
         ${learned ? `<div class="rv-sugg">↺ 지난번에 '${esc(learned)}'(으)로 정리했어요</div>` : ''}
@@ -3141,6 +3147,7 @@ async function saveReviewFixed() {
   const d = S.rvDraft, orig = memoName(t), askPay = t.subcategory === PAY_ASK;
   if (askPay && !d.pay) return toast('카드인지 이체인지 골라 주세요');
   $$('#rv-card button').forEach(b => b.disabled = true);
+  $('#rv-fx-save')?.classList.add('loading');
   try {
     let f;
     if (d.fx === 'new') {
@@ -3179,25 +3186,33 @@ async function saveReview(keepEtc) {
   if (!category) return toast('카테고리를 골라 주세요');
   const targets = [t];
   if (!isTossUnknown(t) && $('#rv-same')?.checked) reviewAll().forEach(x => { if (x.id !== t.id && memoName(x) === memoName(t)) targets.push(x); });
-  $$('#rv-card button').forEach(b => b.disabled = true);
+  const bodies = targets.map(x => {
+    const orig = memoName(x);
+    // 원래 이름(사람·가게)은 괄호로 남깁니다: "더치페이 (김유림)"
+    const label = isTossUnknown(x) || name === orig || name.includes(orig) ? name : `${name} (${orig})`;
+    const memo = label + (memoTime(x) ? ' · ' + memoTime(x) : '');
+    const body = { id: x.id, memo, category, subcategory: REVIEWED };
+    if (askPay && x.subcategory === PAY_ASK) body.payment = d.pay;
+    return body;
+  });
+  // 기다리지 않고 바로 다음 카드로: 화면 먼저 바꾸고 저장은 뒤에서 (실패하면 되돌려요)
+  const snaps = targets.map(x => ({ x, s: { memo: x.memo, category: x.category, subcategory: x.subcategory, payment: x.payment } }));
+  targets.forEach((x, i) => Object.assign(x, bodies[i]));
+  const payJob = askPay ? rememberPay(t, d.pay, new Set(targets.map(x => x.id))) : null;
+  S.rvDoneCount += targets.length;
+  S.rvDraft = null;
+  const left = reviewAll().length;
+  toast(targets.length > 1 ? `${targets.length}건 정리했어요 · 남은 ${left}건` : `저장했어요 · 남은 ${left}건`);
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
   try {
-    await Promise.all(targets.map(x => {
-      const orig = memoName(x);
-      // 원래 이름(사람·가게)은 괄호로 남깁니다: "더치페이 (김유림)"
-      const label = isTossUnknown(x) || name === orig || name.includes(orig) ? name : `${name} (${orig})`;
-      const memo = label + (memoTime(x) ? ' · ' + memoTime(x) : '');
-      const body = { id: x.id, memo, category, subcategory: REVIEWED };
-      if (askPay && x.subcategory === PAY_ASK) body.payment = d.pay;
-      return api('transactions', { method: 'PATCH', body }).then(() => Object.assign(x, body));
-    }));
-    if (askPay) await rememberPay(t, d.pay, new Set(targets.map(x => x.id)));
-    S.rvDoneCount += targets.length;
-    S.rvDraft = null;
-    const left = reviewAll().length;
-    toast(targets.length > 1 ? `${targets.length}건 정리했어요 · 남은 ${left}건` : `저장했어요 · 남은 ${left}건`);
+    await Promise.all([...bodies.map(body => api('transactions', { method: 'PATCH', body })), payJob]);
+  } catch (e) {
+    snaps.forEach(({ x, s }) => Object.assign(x, s));
+    S.rvDoneCount -= targets.length;
+    toast('저장 실패: ' + e.message + ' · 다시 해 주세요');
     render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  } catch (e) { toast('저장 실패: ' + e.message); renderReview(); }
+  }
 }
 
 // ─── 렌더: 통장별 잔액 ───────────────────────────────────────
