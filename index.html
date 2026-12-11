@@ -788,6 +788,8 @@ body.onb .st-nav{position:sticky;bottom:0;z-index:5;margin:24px -20px 0;padding:
 body.onb .st-nav .btn{padding:17px;font-size:17px}
 
 /* 확인: 고정지출로 정리 */
+#h-goal{background:var(--field);color:var(--text)}
+#h-goal:disabled{color:var(--sub)}
 .rv-kind,.rv-pay{display:flex;width:100%}
 .btn.loading{position:relative;color:transparent !important;pointer-events:none}
 .btn.loading::after{content:'';position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:btnSpin .7s linear infinite}
@@ -2938,6 +2940,17 @@ function learnedCategory(name) {   // 이전에 같은 이름을 어떤 카테�
   const hit = S.tx.filter(x => x.type === '지출' && x.category && x.category !== '기타' && (memoName(x) === name || memoName(x).endsWith(`(${name})`))).sort((a, b) => b.date.localeCompare(a.date))[0];
   return hit ? hit.category : '';
 }
+// 카드인지 이체인지 미리 골라 두기: 예전에 같은 곳을 어떻게 냈는지 → 사람 이름·이체성 이름이면 이체 → 아니면 카드
+function guessPay(t) {
+  const key = normName(memoName(t));
+  const prev = key && S.tx.filter(x => x.id !== t.id && x.subcategory !== PAY_ASK && x.payment && normName(memoName(x)) === key).sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (prev) return /카드|페이|토스|현금/.test(prev.payment) && prev.payment !== '계좌이체' ? '체크카드' : '계좌이체';
+  const name = memoName(t);
+  if (isPlatformPay(t) || /쿠팡|배민|배달의민족|요기요|스타벅스|이디야|투썸|메가커피|빽다방|컴포즈|올리브영|다이소|이마트|홈플러스|롯데마트|코스트코|편의점|세븐일레븐|씨유|지에스|무신사|마켓컬리|컬리|당근|택시|카카오T|버스|지하철|주유|약국|병원|의원|치과|마트|식당|카페|상회|상사|마켓|스토어|몰$/.test(name)) return '체크카드';
+  if (/^[가-힣]{2,4}$/.test(name)) return '계좌이체';
+  if (/이체|송금|모임|적금|저축|청약|보험|관리비|월세|공과금|카드대금|대출|이자|은행|증권|곗돈|회비/.test(name)) return '계좌이체';
+  return '체크카드';
+}
 // 카드인지 이체인지 문자만으로 모르는 출금 (서버가 subcategory 로 표시). 답하면 그 가게는 기억해요 (settings.payRules)
 const PAY_ASK = '결제수단 확인';
 // 카테고리도 정리해야 하는 건 정리 카드에서 결제수단을 같이 물어요. 여기엔 결제수단만 모르는 것
@@ -3086,7 +3099,7 @@ function renderReview() {
   const name = memoName(t), toss = isTossUnknown(t);
   const learned = toss ? '' : learnedCategory(name);
   const prev = toss || isPlatformPay(t) ? null : prevSimilar(t);
-  if (!S.rvDraft || S.rvDraft.id !== t.id) S.rvDraft = { id: t.id, name: toss ? '' : name, category: learned, same: false,
+  if (!S.rvDraft || S.rvDraft.id !== t.id) S.rvDraft = { id: t.id, name: toss ? '' : name, category: learned, same: false, pay: t.subcategory === PAY_ASK ? guessPay(t) : '',
     kind: prev ? 'fixed' : 'var', fx: null, fxName: '', fxAmt: t.amount, fxCycle: 0, fxCat: '', alias: true };
   const d = S.rvDraft, dd = parseD(t.date);
   const sameCount = toss ? 0 : all.filter(x => x.id !== t.id && memoName(x) === name).length;
