@@ -310,6 +310,8 @@ body.together .tabs,body.together .fab{display:none!important}
 /* 남길 돈: 돼지 저금통 페이지 */
 .pig{position:relative;display:block;margin:0 auto;width:min(40vw,156px);aspect-ratio:1;--sz:1}
 .pig .body{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scale(var(--sz));transform-origin:50% 92%;transition:transform .45s cubic-bezier(.3,1.5,.5,1);pointer-events:none;z-index:1;filter:drop-shadow(0 12px 14px rgba(0,0,0,.35))}
+.pig.dropin .body{animation:pigIn .65s cubic-bezier(.3,1.25,.5,1) both}
+@keyframes pigIn{0%{opacity:0;transform:translateY(-70px) scale(var(--sz))}60%{opacity:1}100%{opacity:1;transform:translateY(0) scale(var(--sz))}}
 .pig.boing .body{animation:pigBoing .5s cubic-bezier(.3,1.4,.5,1)}
 .pig.boing2 .body{animation:pigBoing .5s cubic-bezier(.3,1.4,.5,1) 2}
 @keyframes pigBoing{0%{transform:scale(var(--sz))}25%{transform:translateY(0) scale(calc(var(--sz)*1.07),calc(var(--sz)*.9))}55%{transform:translateY(-14px) scale(calc(var(--sz)*.96),calc(var(--sz)*1.05))}80%{transform:translateY(0) scale(calc(var(--sz)*1.03),calc(var(--sz)*.97))}100%{transform:scale(var(--sz))}}
@@ -325,7 +327,8 @@ body.together .tabs,body.together .fab{display:none!important}
 .goal-hint{font-size:13px;color:var(--muted);line-height:1.7;background:var(--surface);border-radius:16px;padding:14px 16px;text-align:left}
 .goal-hint b{color:var(--text)}
 .goal-del{display:block;margin:16px auto 0;color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px}
-.goal-done{padding:30px 0 140px;text-align:center}
+.goal-done{min-height:calc(100dvh - 150px);display:flex;flex-direction:column;justify-content:center;padding:0 0 40px;text-align:center}
+.goal-done.hidden{display:none}
 .goal-done .goal-q{font-size:26px}
 .goal-done .goal-q b{display:block;font-size:34px;color:var(--accent);margin-top:4px}
 .goal-cta{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;padding:36px 20px calc(var(--safe-b) + 14px);background:linear-gradient(to bottom,transparent,var(--bg) 34px);z-index:45;pointer-events:none}
@@ -336,6 +339,7 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm-out{animation:mmOut .25s ease both}
 @keyframes mmOut{to{opacity:0}}
 .mm-t{font-size:26px;font-weight:700;letter-spacing:-.04em;line-height:1.4;margin-top:22px}
+#pb{margin-bottom:26px}
 .mm-s{font-size:15px;color:var(--sub);line-height:1.6;margin-top:8px}
 .mm-amt{font-size:44px;font-weight:800;letter-spacing:-.05em;margin-top:8px}
 .mm .btn{margin-top:34px;min-width:200px;padding:17px;font-size:17px}
@@ -4599,12 +4603,12 @@ function showSalary(amount, recapKey) {
 }
 function showGoalFail(goal) {
   const el = document.createElement('div'); el.className = 'mm';
-  el.innerHTML = `<div id="pb">${pigImg({ broken: true })}</div>
+  el.innerHTML = `<div id="pb">${pigImg({ broken: true, cls: 'dropin' })}</div>
     <div class="mm-t">${W(goal)} 남기기<br>실패했어요</div><div class="mm-s">괜찮아요<br>다음 달에 다시 도전해봐요</div><button class="btn primary" id="mm-ok">확인</button>`;
   document.body.appendChild(el);
   const pg = el.querySelector('.pig');
-  setTimeout(() => pg.classList.add('shake'), 350);
-  setTimeout(() => { pg.classList.remove('shake'); pg.classList.add('broke'); if (navigator.vibrate) try { navigator.vibrate(50); } catch (e) {} }, 1300);
+  setTimeout(() => { pg.classList.remove('dropin'); pg.classList.add('shake'); }, 950);
+  setTimeout(() => { pg.classList.remove('shake'); pg.classList.add('broke'); if (navigator.vibrate) try { navigator.vibrate(50); } catch (e) {} }, 1900);
   el.querySelector('#mm-ok').addEventListener('click', () => mmClose(el));
 }
 // 앱을 열었을 때 한 번: 월급(들어온 지 10일 안) → 아니면 남기기 실패
@@ -5715,7 +5719,7 @@ async function saveGoal(clear) {
     if (!g) { toast('남길 돈 목표를 지웠어요'); go('home'); return; }
     // 저장하면: 가득 찬 저금통 + "이번 달 아껴서 00원 남겨봐요"
     $('#g-done-amt').textContent = W(g);
-    $('#goal-pig2').innerHTML = pigImg(); setTimeout(() => pigBounce($('#goal-pig2'), 0, 2), 250);
+    $('#goal-pig2').innerHTML = pigImg({ cls: 'dropin' }); setTimeout(() => pigBounce($('#goal-pig2'), 0, 2), 750);
     $('#goal-edit').classList.add('hidden'); $('#goal-done').classList.remove('hidden');
     window.scrollTo(0, 0);
   } catch (e) { toast('저장 실패: ' + e.message); } finally { btn.classList.remove('loading'); }
