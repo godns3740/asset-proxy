@@ -23,6 +23,9 @@ import { payConfig, payAccount, payUuid, confirmApple, confirmGoogle, appleNotif
 // GET  /auth/kakao?code&state  (= ?action=kakao-callback)  카카오가 돌려보내는 곳. 결과를 기록하고 안내 화면
 // POST /api/account?action=kakao-poll  { state }         → { pending } | { token, isNew } | { linked }
 // POST /api/account?action=kakao-unlink                   카카오 연결 끊기 (다른 로그인 방법이 있을 때만)
+// 구글 로그인 (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET. 구글에 등록할 리디렉션 URI: https://<주소>/auth/google)
+// POST /api/account?action=google-start { mode } → { url, state }, GET /auth/google (= google-callback), 결과는 kakao-poll, google-unlink
+// 이메일 가입은 닫혀 있어요 (EMAIL_SIGNUP=1 이면 다시 열림)
 // Apple 로그인 (api/_apple.js 의 환경변수. 애플에 등록할 Return URL: https://<주소>/auth/apple)
 // POST /api/account?action=apple-start  { mode }        → { url, state }   웹: 애플 화면으로 (결과는 kakao-poll 로 받아요)
 // POST /auth/apple  (= ?action=apple-callback)          애플이 form_post 로 돌려보내는 곳
@@ -108,46 +111,71 @@ var a=document.getElementById('act');if(/Android/i.test(navigator.userAgent))a.i
 else if(/iPhone|iPad/.test(navigator.userAgent))a.innerHTML='<a href="gagyebu://open">머니머니 앱으로 돌아가기</a><a href="/" style="background:#2b2b33">웹에서 열기</a>';
 else a.innerHTML='<a href="/">머니머니 열기</a>';})();</script></body></html>`);
 }
-async function kakaoCallback(req, res) {
+// 카카오·구글 공통: 돌아온 code 로 회원을 찾거나 만들고 결과를 진행 기록에 남김
+async function socialCallback(req, res, P) {
   const q = req.query || {};
   const page = (title, msg, state) => authPage(res, title, msg, state);
   const state = String(q.state || '');
   const st = state ? await kakaoState(state) : null;
-  if (!st || !/^(login|link)$/.test(st.label || '')) return page('다시 시도해 주세요', '로그인 시간이 지났어요.\n머니머니에서 카카오 로그인을 다시 눌러 주세요.', '');
+  const N = P.name;
+  if (!st || !/^(login|link)$/.test(st.label || '')) return page('다시 시도해 주세요', `로그인 시간이 지났어요.\n머니머니에서 ${N} 로그인을 다시 눌러 주세요.`, '');
   const finish = async (label, owner) => { await db(`app_tokens?token_hash=eq.${st.h}`, { method: 'PATCH', body: JSON.stringify(owner ? { label, owner } : { label }) }); };
-  if (q.error || !q.code) { await finish('err:카카오 로그인을 취소했어요'); return page('취소했어요', '머니머니로 돌아가 주세요.', state); }
+  if (q.error || !q.code) { await finish(`err:${N} 로그인을 취소했어요`); return page('취소했어요', '머니머니로 돌아가 주세요.', state); }
   try {
-    const k = await kakaoUser(req, String(q.code));
-    const idh = kakaoIdHash(k.id);
-    const found = await db(`app_tokens?select=owner,token_hash&token_hash=eq.${enc(idh)}&kind=eq.kakao&limit=1`).then(r => r.json());
+    const k = await P.user(req, String(q.code));
+    const idh = P.idHash(k.id);
+    const found = await db(`app_tokens?select=owner,token_hash&token_hash=eq.${enc(idh)}&kind=eq.${P.kind}&limit=1`).then(r => r.json());
     const linkedOwner = Array.isArray(found) && found[0] && found[0].token_hash === idh ? found[0].owner : null;
     if (st.label === 'link') {
-      if (linkedOwner && linkedOwner !== st.owner) { await finish('err:이미 다른 머니머니 계정에 연결된 카카오예요'); return page('연결하지 못했어요', '이 카카오 계정은 이미\n다른 머니머니 계정에 연결돼 있어요.', state); }
+      if (linkedOwner && linkedOwner !== st.owner) { await finish(`err:이미 다른 머니머니 계정에 연결된 ${N} 계정이에요`); return page('연결하지 못했어요', `이 ${N} 계정은 이미\n다른 머니머니 계정에 연결돼 있어요.`, state); }
       if (!linkedOwner) {
-        await db(`app_tokens?owner=eq.${enc(st.owner)}&kind=eq.kakao`, { method: 'DELETE' });   // 한 계정에 카카오 하나
-        const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: idh, owner: st.owner, kind: 'kakao', label: k.nick || '카카오' }) });
+        await db(`app_tokens?owner=eq.${enc(st.owner)}&kind=eq.${P.kind}`, { method: 'DELETE' });   // 한 계정에 하나씩
+        const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: idh, owner: st.owner, kind: P.kind, label: k.label || k.nick || N }) });
         if (!r.ok) throw new Error('연결을 저장하지 못했어요');
       }
       await finish('done:link');
-      return page('카카오를 연결했어요', '이제 카카오로도 로그인할 수 있어요.\n머니머니로 돌아가 주세요.', state);
+      return page(`${N}${N === '카카오' ? '를' : '을'} 연결했어요`, `이제 ${N}로도 로그인할 수 있어요.\n머니머니로 돌아가 주세요.`, state);
     }
     let owner = linkedOwner, isNew = false;
     if (!owner) {
-      // 처음이면 가입: 이름은 카카오 닉네임
+      // 처음이면 가입: 이름은 닉네임
       owner = 'u_' + randomBytes(6).toString('hex'); isNew = true;
       const pr = await db('profiles', { method: 'POST', body: JSON.stringify({ owner, display_name: k.nick || '나', payday: 25, payday_rule: 'before', settings: {}, setup_done: false, household: 'h-' + owner }) });
       if (!pr.ok) throw new Error('가입하지 못했어요');
-      const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: idh, owner, kind: 'kakao', label: k.nick || '카카오' }) });
+      const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: idh, owner, kind: P.kind, label: k.label || k.nick || N }) });
       if (!r.ok) throw new Error('가입하지 못했어요');
     }
     await finish(isNew ? 'done:login:new' : 'done:login', owner);
     return page(isNew ? '가입했어요' : '로그인했어요', '머니머니로 돌아가 주세요.', state);
   } catch (e) {
-    console.error('kakao', e.message);
+    console.error(P.kind, e.message);
     await finish('err:' + e.message).catch(() => {});
     return page('로그인하지 못했어요', e.message + '\n다시 시도해 주세요.', state);
   }
 }
+
+const KAKAO = { kind: 'kakao', name: '카카오', idHash: kakaoIdHash, user: kakaoUser };
+const kakaoCallback = (req, res) => socialCallback(req, res, KAKAO);
+
+// ── 구글 로그인 ──
+// 환경변수 GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (구글 클라우드 콘솔 → OAuth 클라이언트 ID, 웹 애플리케이션)
+// 승인된 리디렉션 URI: https://<주소>/auth/google.  연결 기록: kind 'google', token_hash 'google:'+sha256(구글 sub), label 이메일
+// 앱 안 웹뷰에서는 구글이 로그인을 막아서, 앱에서는 카카오처럼 바깥 브라우저로 열어요
+const googleReady = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+const googleIdHash = id => 'google:' + hashToken('google:' + id);
+const googleRedirect = req => `https://${req.headers['x-forwarded-host'] || req.headers.host}/auth/google`;
+async function googleUser(req, code) {
+  const form = new URLSearchParams({ code, client_id: process.env.GOOGLE_CLIENT_ID, client_secret: process.env.GOOGLE_CLIENT_SECRET, redirect_uri: googleRedirect(req), grant_type: 'authorization_code' });
+  const tr = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form });
+  const tk = await tr.json().catch(() => ({}));
+  if (!tr.ok || !tk.id_token) throw new Error('구글 인증에 실패했어요' + (tk.error ? ` (${tk.error})` : ''));
+  // 구글 토큰 주소에서 (비밀키로) 직접 받은 id_token 이라 서명 확인 없이 내용만 읽어도 돼요. 받는 사람·발급처·만료는 확인
+  let c = {};
+  try { c = JSON.parse(Buffer.from(tk.id_token.split('.')[1], 'base64url').toString('utf8')); } catch (e) { throw new Error('구글 정보를 읽지 못했어요'); }
+  if (c.aud !== process.env.GOOGLE_CLIENT_ID || !/^(https:\/\/)?accounts\.google\.com$/.test(c.iss || '') || !c.sub || (c.exp && c.exp * 1000 < Date.now())) throw new Error('구글 정보를 확인하지 못했어요');
+  return { id: String(c.sub), nick: String(c.given_name || c.name || '').trim().slice(0, 20), label: String(c.email || '').slice(0, 80) };
+}
+const GOOGLE = { kind: 'google', name: '구글', idHash: googleIdHash, user: googleUser };
 
 // ── Apple 로그인 ──
 // 연결 기록: kind 'apple', token_hash 'apple:'+sha256(애플 sub), label 이메일(또는 'Apple')
@@ -241,6 +269,7 @@ export default async function handler(req, res) {
   try {
     // ── 로그인 없이 ──
     if (req.method === 'POST' && action === 'signup') {
+      if (process.env.EMAIL_SIGNUP !== '1') return fail(res, 410, '이메일 가입은 받지 않아요. 카카오·애플·구글로 시작해 주세요');
       const name = String(body.name || '').trim().slice(0, 20);
       if (!EMAIL_RE.test(email)) return fail(res, 400, '이메일 형식을 확인해 주세요');
       if (password.length < 8) return fail(res, 400, '비밀번호는 8자 이상으로 해 주세요');
@@ -259,10 +288,11 @@ export default async function handler(req, res) {
     }
 
     if (action === 'kakao-callback') return kakaoCallback(req, res);
+    if (action === 'google-callback') return socialCallback(req, res, GOOGLE);
     if (action === 'apple-callback') return appleCallback(req, res);
     if (req.method === 'GET' && action === 'config') {
       res.setHeader('Cache-Control', 'public, max-age=60');
-      return res.status(200).json({ apple: appleReady(), pay: payConfig() });
+      return res.status(200).json({ apple: appleReady(), google: googleReady(), pay: payConfig() });
     }
     if (req.method === 'POST' && action === 'pay-apple-notify') {
       try { return res.status(200).json(await appleNotify(body.signedPayload)); }
@@ -292,8 +322,9 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, token: await issueToken(r.owner), isNew: r.isNew });
       } catch (e) { return fail(res, 400, e.message); }
     }
-    if (req.method === 'POST' && action === 'kakao-start') {
-      if (!process.env.KAKAO_REST_KEY) return fail(res, 503, '카카오 로그인 준비 중이에요');
+    if (req.method === 'POST' && (action === 'kakao-start' || action === 'google-start')) {
+      const google = action === 'google-start';
+      if (google ? !googleReady() : !process.env.KAKAO_REST_KEY) return fail(res, 503, `${google ? '구글' : '카카오'} 로그인 준비 중이에요`);
       const mode = body.mode === 'link' ? 'link' : 'login';
       let owner = '-';
       if (mode === 'link') { if (!(await requireAuth(req, res))) return; owner = req.owner; }
@@ -302,7 +333,9 @@ export default async function handler(req, res) {
       const state = newToken();
       const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: hashToken(state), owner, kind: 'kstate', label: mode }) });
       if (!r.ok) return fail(res, 500, '잠시 후 다시 시도해 주세요');
-      const url = 'https://kauth.kakao.com/oauth/authorize?' + new URLSearchParams({ client_id: process.env.KAKAO_REST_KEY, redirect_uri: kakaoRedirect(req), response_type: 'code', state });
+      const url = google
+        ? 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: googleRedirect(req), response_type: 'code', scope: 'openid email profile', prompt: 'select_account', state })
+        : 'https://kauth.kakao.com/oauth/authorize?' + new URLSearchParams({ client_id: process.env.KAKAO_REST_KEY, redirect_uri: kakaoRedirect(req), response_type: 'code', state });
       return res.status(200).json({ ok: true, url, state });
     }
     if (req.method === 'POST' && action === 'kakao-poll') {
@@ -350,7 +383,9 @@ export default async function handler(req, res) {
       const k = kr.ok ? (await kr.json())[0] : null;
       const ar = await db(`app_tokens?select=label&owner=eq.${enc(me)}&kind=eq.apple&limit=1`);
       const ap = ar.ok ? (await ar.json())[0] : null;
-      return res.status(200).json({ owner: me, email: u ? u.email : null, kakao: k ? (k.label || '카카오') : null, apple: ap ? (ap.label || 'Apple') : null, payId: payAccount(me), payUuid: payUuid(me), legacy: isLegacyUser(me), admin: isAdmin(me), household: req.household, members: req.members });
+      const gr = await db(`app_tokens?select=label&owner=eq.${enc(me)}&kind=eq.google&limit=1`);
+      const g = gr.ok ? (await gr.json())[0] : null;
+      return res.status(200).json({ owner: me, email: u ? u.email : null, kakao: k ? (k.label || '카카오') : null, apple: ap ? (ap.label || 'Apple') : null, google: g ? (g.label || '구글') : null, payId: payAccount(me), payUuid: payUuid(me), legacy: isLegacyUser(me), admin: isAdmin(me), household: req.household, members: req.members });
     }
     if (action.startsWith('support')) return supportAction(req, res, action, body);
     if (action.startsWith('admin')) return adminAction(req, res, action, body, { sendReset });
@@ -401,13 +436,13 @@ export default async function handler(req, res) {
       await db(`app_invites?code=eq.${enc(code)}`, { method: 'PATCH', body: JSON.stringify({ used_by: me, used_at: new Date().toISOString() }) });
       return res.status(200).json({ ok: true });
     }
-    if (action === 'kakao-unlink' || action === 'apple-unlink') {
-      const kind = action === 'kakao-unlink' ? 'kakao' : 'apple', other = kind === 'kakao' ? 'apple' : 'kakao';
+    if (action === 'kakao-unlink' || action === 'apple-unlink' || action === 'google-unlink') {
+      const kind = action.split('-')[0], others = ['kakao', 'apple', 'google'].filter(k => k !== kind);
       const u = await db(`app_users?select=owner&owner=eq.${enc(me)}&limit=1`).then(r => r.json());
-      const o = await db(`app_tokens?select=owner&owner=eq.${enc(me)}&kind=eq.${other}&limit=1`).then(r => r.json());
-      if (!u[0] && !o[0] && !isLegacyUser(me)) return fail(res, 400, `${kind === 'kakao' ? '카카오' : 'Apple'}로만 로그인하고 있어요. 다른 로그인 방법을 먼저 만들어 주세요`);
+      const o = await db(`app_tokens?select=owner&owner=eq.${enc(me)}&kind=in.(${others.join(',')})&limit=1`).then(r => r.json());
+      if (!u[0] && !o[0] && !isLegacyUser(me)) return fail(res, 400, `${{ kakao: '카카오', apple: 'Apple', google: '구글' }[kind]}로만 로그인하고 있어요. 다른 로그인 방법을 먼저 연결해 주세요`);
       if (kind === 'apple') { await appleRevokeFor(me); await db(`app_tokens?owner=eq.${enc(me)}&kind=in.(apple,aref)`, { method: 'DELETE' }); return res.status(200).json({ ok: true }); }
-      await db(`app_tokens?owner=eq.${enc(me)}&kind=eq.kakao`, { method: 'DELETE' });
+      await db(`app_tokens?owner=eq.${enc(me)}&kind=eq.${kind}`, { method: 'DELETE' });
       return res.status(200).json({ ok: true });
     }
     if (action === 'delete') {
@@ -416,8 +451,8 @@ export default async function handler(req, res) {
       const u = await db(`app_users?select=pw_hash&owner=eq.${enc(me)}&limit=1`).then(r => r.json());
       if (u[0]) { if (!checkPassword(password, u[0].pw_hash)) { await sleep(600); return fail(res, 401, '비밀번호가 맞지 않아요'); } }
       else {
-        // 카카오·애플로만 가입한 사람: 비밀번호 대신 '탈퇴' 입력으로 확인
-        const kk = await db(`app_tokens?select=owner&owner=eq.${enc(me)}&kind=in.(kakao,apple)&limit=1`).then(r => r.json());
+        // 카카오·애플·구글로만 가입한 사람: 비밀번호 대신 '탈퇴' 입력으로 확인
+        const kk = await db(`app_tokens?select=owner&owner=eq.${enc(me)}&kind=in.(kakao,apple,google)&limit=1`).then(r => r.json());
         if (!kk[0] || String(body.confirm || '').trim() !== '탈퇴') return fail(res, 401, "확인을 위해 '탈퇴'라고 입력해 주세요");
       }
       await appleRevokeFor(me);   // 애플 로그인을 썼다면 애플 쪽 연결도 해제 (App Store 심사 5.1.1)

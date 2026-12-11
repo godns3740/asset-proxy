@@ -480,7 +480,14 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
 .or-line::before,.or-line::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.08)}
 .kakao-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:52px;border-radius:14px;background:#FEE500;color:rgba(0,0,0,.85);font-size:16px;font-weight:600;font-family:inherit;border:0;cursor:pointer}
 .kakao-btn:active{transform:scale(.98)}
-.apple-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:52px;border-radius:14px;background:#fff;color:#000;font-size:16px;font-weight:600;font-family:inherit;border:0;cursor:pointer;margin-bottom:10px}
+.apple-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:52px;border-radius:14px;background:#fff;color:#000;font-size:16px;font-weight:600;font-family:inherit;border:0;cursor:pointer;margin-top:10px}
+.google-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:52px;border-radius:14px;background:#fff;color:#1f1f1f;font-size:16px;font-weight:600;font-family:inherit;border:1px solid #dadce0;cursor:pointer;margin-top:10px}
+.google-btn:active{transform:scale(.98)}
+#lock .kakao-btn{margin-top:22px}
+.lock-terms{font-size:12px;color:var(--sub);line-height:1.6;margin-top:16px;word-break:keep-all}
+.lock-wait{display:none;font-size:14px;color:var(--sub);margin-top:22px}
+.ios-app.no-apple .lock-wait{display:block}
+.ios-app.no-apple .lock-terms{display:none}
 .apple-btn:active{transform:scale(.98)}
 .lock .seg{margin:0 auto 16px;width:max-content}
 .lock form .input{text-align:left}
@@ -883,7 +890,7 @@ body.kb .fs-bar{bottom:0}
 /* 결제 버튼 라벨이 길어서 닫기는 좁게 */
 #sh-ai .sheet-actions:has(#ai-buy:not(.hidden)) [data-close],#sh-hidebuy .sheet-actions [data-close]{flex:0 0 30%}
 /* 아이폰 앱: Apple 로그인이 준비되기 전엔 카카오 로그인을 숨겨요 (App Store 심사 4.8) */
-.ios-app.no-apple #au-kakao,.ios-app.no-apple #ac-kakao{display:none!important}
+.ios-app.no-apple #au-kakao,.ios-app.no-apple #ac-kakao,.ios-app.no-apple #au-google,.ios-app.no-apple #ac-google{display:none!important}
 .ios-app.no-apple #au-or:not(:has(~ #au-apple:not(.hidden))){display:none!important}
 /* 결제를 열기 전(또는 이 기기에서 결제를 못 할 때)에는 사는 화면을 모두 숨겨요 */
 .pay-off .pay-note,#hb-card.hidden+.pay-note,#ai-pack.hidden+.pay-note,.pay-off #ai-pack,.pay-off #ai-buy,.pay-off .ch-topup,.pay-off #sh-hidebuy.pay #hb-card,.pay-off #sh-hidebuy.pay #hb-buy{display:none!important}
@@ -1329,8 +1336,8 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   <img src="/icons/icon-192.png" alt="" width="64" height="64" style="border-radius:16px;margin-bottom:10px">
   <h1>머니머니</h1>
   <p id="lock-sub">문자만 오면 저절로 쌓이는 가계부</p>
-  <div class="seg" id="lock-mode"><button data-m="login" class="on">로그인</button><button data-m="signup">처음이에요</button></div>
-  <form id="auth-form">
+  <div class="seg hidden" id="lock-mode"><button data-m="login" class="on">로그인</button><button data-m="signup">처음이에요</button></div>
+  <form id="auth-form" class="hidden">
     <input id="au-name" class="input hidden" autocomplete="nickname" placeholder="이름 또는 별명 (화면에 보여요)">
     <input id="au-email" class="input" type="email" autocomplete="email" inputmode="email" placeholder="이메일">
     <input id="au-pw" class="input" type="password" autocomplete="current-password" placeholder="비밀번호 (8자 이상)">
@@ -1338,15 +1345,18 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
     <p class="sub hidden" id="au-terms" style="font-size:12px;margin-top:10px;line-height:1.6">가입하면 <a href="/terms.html" class="lk">이용약관</a>과 <a href="/privacy.html" class="lk">개인정보처리방침</a>에 동의하는 거예요. 내 가계부 데이터는 나와 내가 초대한 사람만 볼 수 있어요.</p>
     <button type="button" class="au-forgot" id="au-forgot">비밀번호를 잊었어요</button>
   </form>
-  <div class="or-line" id="au-or"><span>또는</span></div>
-  <button type="button" class="apple-btn hidden" id="au-apple"><svg width="17" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.37 1.43c0 1.14-.49 2.27-1.18 3.08-.74.9-1.99 1.57-2.99 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.57-2.27 1.21-2.98.8-.94 2.14-1.64 3.25-1.68.03.13.05.28.05.43zm4.56 15.71c-.03.07-.46 1.58-1.52 3.12-.94 1.34-1.94 2.71-3.43 2.71-1.52 0-1.9-.88-3.63-.88-1.7 0-2.3.91-3.67.91-1.38 0-2.33-1.26-3.43-2.8C3.96 18.38 2.92 15.57 2.92 12.92c0-4.28 2.8-6.55 5.55-6.55 1.45 0 2.68.95 3.6.95.87 0 2.22-1.01 3.9-1.01.61 0 2.89.06 4.37 2.19-.13.09-2.38 1.37-2.38 4.19 0 3.26 2.85 4.42 2.96 4.45z"/></svg><span id="au-apple-t">Apple로 계속하기</span></button>
+  <div class="or-line hidden" id="au-or"><span>또는</span></div>
   <button type="button" class="kakao-btn" id="au-kakao"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#000" d="M12 3C6.48 3 2 6.48 2 10.78c0 2.77 1.86 5.2 4.65 6.57l-.95 3.48c-.08.3.26.54.52.37l4.15-2.75c.53.07 1.07.11 1.63.11 5.52 0 10-3.48 10-7.78S17.52 3 12 3z"/></svg><span id="au-kakao-t">카카오로 시작하기</span></button>
+  <button type="button" class="apple-btn hidden" id="au-apple"><svg width="17" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.37 1.43c0 1.14-.49 2.27-1.18 3.08-.74.9-1.99 1.57-2.99 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.57-2.27 1.21-2.98.8-.94 2.14-1.64 3.25-1.68.03.13.05.28.05.43zm4.56 15.71c-.03.07-.46 1.58-1.52 3.12-.94 1.34-1.94 2.71-3.43 2.71-1.52 0-1.9-.88-3.63-.88-1.7 0-2.3.91-3.67.91-1.38 0-2.33-1.26-3.43-2.8C3.96 18.38 2.92 15.57 2.92 12.92c0-4.28 2.8-6.55 5.55-6.55 1.45 0 2.68.95 3.6.95.87 0 2.22-1.01 3.9-1.01.61 0 2.89.06 4.37 2.19-.13.09-2.38 1.37-2.38 4.19 0 3.26 2.85 4.42 2.96 4.45z"/></svg><span id="au-apple-t">Apple로 계속하기</span></button>
+  <button type="button" class="google-btn hidden" id="au-google"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg><span id="au-google-t">구글로 시작하기</span></button>
+  <p class="lock-terms">시작하면 <a href="/terms.html" class="lk">이용약관</a>과 <a href="/privacy.html" class="lk">개인정보처리방침</a>에 동의하는 거예요.</p>
+  <p class="lock-wait">로그인을 준비하고 있어요. 잠시 뒤에 다시 열어 주세요.</p>
   <form id="lock-form" class="hidden">
     <input id="lock-input" class="input" type="password" autocomplete="current-password" inputmode="text" placeholder="비밀번호">
     <button class="btn primary" type="submit">열기</button>
   </form>
   <p id="lock-err" class="dn hidden" style="margin-top:12px">비밀번호가 맞지 않아요</p>
-  <div class="alt"><button type="button" id="lock-legacy">예전 비밀번호로 들어가기</button></div>
+  <div class="alt hidden"><button type="button" id="lock-legacy">예전 비밀번호로 들어가기</button></div>
 </div>
 
 <div class="sw-toast" id="sw-toast" role="status" aria-live="polite"></div>
@@ -1632,6 +1642,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
         <button class="link-row hidden" id="ac-link" style="width:100%">이메일로 로그인할 수 있게 만들기 <span>›</span></button>
         <button class="link-row hidden" id="ac-kakao" style="width:100%"><span class="lr-t" id="ac-kakao-t">카카오로 로그인할 수 있게 연결하기</span> <span>›</span></button>
         <button class="link-row hidden" id="ac-apple" style="width:100%"><span class="lr-t" id="ac-apple-t">Apple로 로그인할 수 있게 연결하기</span> <span>›</span></button>
+        <button class="link-row hidden" id="ac-google" style="width:100%"><span class="lr-t" id="ac-google-t">구글로 로그인할 수 있게 연결하기</span> <span>›</span></button>
         <button class="link-row" id="ac-sms" style="width:100%">단축어 키 새로 만들기 <span>›</span></button>
         <div id="ac-sms-box" class="hidden"><div class="sub" style="font-size:12px;margin:6px 0 4px">단축어의 'URL 콘텐츠 가져오기' 주소를 아래 주소로 바꿔 주세요 (헤더는 지워도 돼요). 예전 키는 이제 안 돼요.</div><div id="ac-sms-key"></div></div>
         <button class="link-row" id="logout" style="width:100%">로그아웃 <span>›</span></button>
@@ -3866,7 +3877,7 @@ const IN_APP = !!(window.GagyebuApp && window.GagyebuApp.isApp) && !IN_IOS_APP;
 if (IN_IOS_APP) document.documentElement.classList.add('ios-app', 'no-apple');
 document.documentElement.classList.add('pay-off');
 // 서버 설정 (로그인 없이): Apple 로그인 준비 여부, 결제 스위치·상품. /api/account?action=config
-const CFG = { apple: { web: false, native: false }, pay: { on: false, products: [] } };
+const CFG = { apple: { web: false, native: false }, google: false, pay: { on: false, products: [] } };
 // 이 기기에서 쓰는 결제: 'apple'(아이폰 앱) | 'google'(안드로이드 앱) | null(결제 숨김 — 웹은 언제나)
 // PAY.prices: { 상품 ID: { price: 숫자, currency, display } } — 앱은 스토어가 알려 준 가격 그대로
 const PAY = { mode: null, prices: {}, busy: false };
@@ -5131,7 +5142,9 @@ function paintAccount(a) {
   $('#ac-kakao-t').textContent = a.kakao ? `카카오 연결됨 · ${a.kakao}` : '카카오로 로그인할 수 있게 연결하기';
   $('#ac-apple').classList.toggle('hidden', !a.apple && !(appleNative() || (!IN_IOS_APP && CFG.apple.web)));
   $('#ac-apple-t').textContent = a.apple ? `Apple 연결됨${a.apple !== 'Apple' ? ' · ' + a.apple : ''}` : 'Apple로 로그인할 수 있게 연결하기';
-  $('#ac-delete').classList.toggle('hidden', !!a.legacy || !(a.email || a.kakao || a.apple));
+  $('#ac-google').classList.toggle('hidden', !a.google && !CFG.google);
+  $('#ac-google-t').textContent = a.google ? `구글 연결됨${a.google !== '구글' ? ' · ' + a.google : ''}` : '구글로 로그인할 수 있게 연결하기';
+  $('#ac-delete').classList.toggle('hidden', !!a.legacy || !(a.email || a.kakao || a.apple || a.google));
   $('#hp-admin').classList.toggle('hidden', !a.admin);
 }
 $('#ac-delete').addEventListener('click', async () => {
@@ -5143,7 +5156,7 @@ $('#ac-delete').addEventListener('click', async () => {
 $('#ac-kakao').addEventListener('click', async () => {
   const a = S.account || {};
   if (!a.kakao) return kakaoStart('link');
-  if (!a.email && !a.legacy) return ask({ title: '카카오로 로그인하고 있어요', body: '연결을 끊으려면 먼저 이메일 로그인을 만들어 주세요.', ok: '확인', cancel: '닫기' });
+  if (!a.email && !a.apple && !a.google && !a.legacy) return ask({ title: '카카오로만 로그인하고 있어요', body: '연결을 끊으려면 먼저 다른 로그인 방법을 연결해 주세요.', ok: '확인', cancel: '닫기' });
   if (!(await ask({ title: '카카오 연결을 끊을까요?', body: '끊으면 카카오로는 로그인할 수 없어요. 데이터는 그대로예요.', ok: '연결 끊기', danger: true }))) return;
   try { await api('account?action=kakao-unlink', { method: 'POST', body: {} }); toast('카카오 연결을 끊었어요'); renderAccount(); }
   catch (e) { toast(e.message); }
@@ -5158,10 +5171,12 @@ const kakaoSaved = () => { try { return JSON.parse(localStorage.getItem(KAKAO_KE
 const kakaoSave = v => { try { v ? localStorage.setItem(KAKAO_KEY, JSON.stringify(v)) : localStorage.removeItem(KAKAO_KEY); } catch (e) {} };
 function kakaoBtn() {
   const k = kakaoSaved() || {}, w = !!kakaoTimer && k.mode === 'login';
-  $('#au-kakao-t').textContent = w && k.p !== 'apple' ? '카카오 로그인 기다리는 중…' : '카카오로 시작하기';
+  $('#au-kakao-t').textContent = w && (k.p || 'kakao') === 'kakao' ? '카카오 로그인 기다리는 중…' : '카카오로 시작하기';
   $('#au-apple-t').textContent = w && k.p === 'apple' ? 'Apple 로그인 기다리는 중…' : 'Apple로 계속하기';
+  $('#au-google-t').textContent = w && k.p === 'google' ? '구글 로그인 기다리는 중…' : '구글로 시작하기';
 }
-const provName = p => p === 'apple' ? 'Apple' : '카카오';
+const provName = p => p === 'apple' ? 'Apple' : p === 'google' ? '구글' : '카카오';
+const eul = n => n === '카카오' ? '를' : '을';   // 카카오를 · 구글을 · Apple을
 // prov: 'kakao' | 'apple' (애플 웹 로그인도 같은 방식: 시작 → 애플 화면 → /auth/apple → 결과 받기)
 async function kakaoStart(mode, prov = 'kakao') {
   let d = {};
@@ -5191,7 +5206,7 @@ async function kakaoPoll() {
   const pn = provName(k.p);
   if (!r.ok) { toast(d.message || `${pn} 로그인에 실패했어요`); return 'fail'; }
   if (d.token) { setToken(d.token); toast(d.isNew ? '가입했어요! 반가워요 👋' : `${pn}로 로그인했어요`); return 'login'; }
-  if (d.linked) { toast(`${pn}을 연결했어요. 이제 ${pn}로도 로그인할 수 있어요`); return 'linked'; }
+  if (d.linked) { toast(`${pn}${eul(pn)} 연결했어요. 이제 ${pn}로도 로그인할 수 있어요`); return 'linked'; }
   return 'fail';
 }
 function kakaoWait() {
@@ -5206,6 +5221,7 @@ function kakaoWait() {
   kakaoBtn();
 }
 $('#au-kakao').addEventListener('click', () => kakaoStart('login'));
+$('#au-google').addEventListener('click', () => kakaoStart('login', 'google'));
 // ─── Apple 로그인 ───
 // 아이폰 앱: 네이티브 창 (GagyebuApp.appleSignIn → window.onAppleNative). 그 밖: 웹 로그인 (카카오와 같은 흐름)
 const appleNative = () => IN_IOS_APP && CFG.apple.native && typeof (window.GagyebuApp || {}).appleSignIn === 'function';
@@ -5233,9 +5249,18 @@ $('#au-apple').addEventListener('click', () => appleStart('login'));
 $('#ac-apple').addEventListener('click', async () => {
   const a = S.account || {};
   if (!a.apple) return appleStart('link');
-  if (!a.email && !a.kakao && !a.legacy) return ask({ title: 'Apple로 로그인하고 있어요', body: '연결을 끊으려면 먼저 다른 로그인 방법을 만들어 주세요.', ok: '확인', cancel: '닫기' });
+  if (!a.email && !a.kakao && !a.google && !a.legacy) return ask({ title: 'Apple로만 로그인하고 있어요', body: '연결을 끊으려면 먼저 다른 로그인 방법을 만들어 주세요.', ok: '확인', cancel: '닫기' });
   if (!(await ask({ title: 'Apple 연결을 끊을까요?', body: '끊으면 Apple로는 로그인할 수 없어요. 데이터는 그대로예요.', ok: '연결 끊기', danger: true }))) return;
   try { await api('account?action=apple-unlink', { method: 'POST', body: {} }); toast('Apple 연결을 끊었어요'); renderAccount(); }
+  catch (e) { toast(e.message); }
+});
+
+$('#ac-google').addEventListener('click', async () => {
+  const a = S.account || {};
+  if (!a.google) return kakaoStart('link', 'google');
+  if (!a.email && !a.kakao && !a.apple && !a.legacy) return ask({ title: '구글로만 로그인하고 있어요', body: '연결을 끊으려면 먼저 다른 로그인 방법을 연결해 주세요.', ok: '확인', cancel: '닫기' });
+  if (!(await ask({ title: '구글 연결을 끊을까요?', body: '끊으면 구글로는 로그인할 수 없어요. 데이터는 그대로예요.', ok: '연결 끊기', danger: true }))) return;
+  try { await api('account?action=google-unlink', { method: 'POST', body: {} }); toast('구글 연결을 끊었어요'); renderAccount(); }
   catch (e) { toast(e.message); }
 });
 
@@ -5245,10 +5270,12 @@ async function loadConfig() {
     const r = await fetch(API + '/api/account?action=config');
     const c = await r.json();
     if (c && c.apple) CFG.apple = c.apple;
+    if (c) CFG.google = !!c.google;
     if (c && c.pay) CFG.pay = c.pay;
   } catch (e) { /* 설정을 못 받으면 지금처럼 (Apple 버튼·결제 숨김) */ }
   const appleOk = appleNative() || (!IN_IOS_APP && CFG.apple.web);
   $('#au-apple').classList.toggle('hidden', !appleOk);
+  $('#au-google').classList.toggle('hidden', !CFG.google);
   document.documentElement.classList.toggle('no-apple', IN_IOS_APP && !appleNative());
   payInit();
 }
