@@ -22,6 +22,9 @@ import org.json.JSONObject;
  * 웹 화면은 window.GagyebuApp 으로 앱 기능을 씀: 연결 키 저장, 알림 접근 설정 열기, 상태 확인.
  */
 public class MainActivity extends Activity {
+    private Pay payObj;
+    private Pay pay() { if (payObj == null) payObj = new Pay(this, web); return payObj; }
+
     private static final int FILE_REQ = 1;
     private static final String HOST = Uri.parse(Sender.BASE).getHost();
     private WebView web;
@@ -136,6 +139,9 @@ public class MainActivity extends Activity {
                 return o.toString();
             } catch (Exception e) { return "{}"; }
         }
+
+        @JavascriptInterface public void payLoad() { runOnUiThread(() -> pay().load()); }
+        @JavascriptInterface public void payBuy(String id, String account) { runOnUiThread(() -> pay().buy(id, account)); }
 
         @JavascriptInterface public void setWidget(String json) { Store.setWidget(MainActivity.this, json); Widget.update(MainActivity.this); }
 
