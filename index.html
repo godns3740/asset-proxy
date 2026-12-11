@@ -1014,6 +1014,27 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .hb-card b{display:block;font-size:16px}
 .hb-card span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
 .hb-price{font-size:20px;font-weight:700}
+.ai-chip{display:flex;align-items:center;gap:6px;padding:6px 10px 6px 7px;border-radius:999px;background:var(--surface2);font-size:12px;color:var(--sub);flex-shrink:0}
+.ai-chip b{font-weight:600}
+#v-chat .top h1{white-space:nowrap;font-size:clamp(20px,6.4vw,26px)}
+.ai-chip.low b{color:var(--red)}
+.ai-ring{--p:0;width:18px;height:18px;border-radius:50%;background:conic-gradient(var(--accent) calc(var(--p)*1%),var(--accent-dim) 0);display:grid;place-items:center}
+.ai-chip.low .ai-ring{background:conic-gradient(var(--red) calc(var(--p)*1%),var(--accent-dim) 0)}
+.ai-ring i{width:10px;height:10px;border-radius:50%;background:var(--surface2)}
+.ai-today{padding:16px;border-radius:18px;background:var(--surface2);margin-bottom:18px}
+.ai-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ai-row b{font-size:15px}
+.ai-bar{height:8px;border-radius:99px;background:var(--accent-dim);margin:10px 0 8px;overflow:hidden}
+.ai-bar i{display:block;height:100%;width:0;border-radius:99px;background:var(--accent);transition:width .4s}
+.ai-bar.over i{background:var(--red)}
+.ai-h{font-size:13px;font-weight:600;color:var(--sub);margin-bottom:8px}
+.ai-days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:96px;margin-bottom:14px}
+.ai-days div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;font-size:10px;color:var(--muted)}
+.ai-days i{width:100%;max-width:26px;min-height:2px;border-radius:6px 6px 2px 2px;background:var(--accent-dim)}
+.ai-days .on i{background:var(--accent)}
+.ai-days .on{color:var(--text,inherit);font-weight:600}
+.ai-note{font-size:12px;line-height:1.6;margin-bottom:14px;word-break:keep-all}
+.chat-cost{align-self:flex-start;font-size:11px;color:var(--muted);margin:-4px 0 0 6px}
 .pair-tg .pr-ic{font-size:22px}
 /* 사람 전환: 위에서 내려오는 알림 + 화면이 살짝 줄었다 커짐 */
 .sw-toast{position:fixed;left:50%;top:calc(var(--safe-t) + 10px);transform:translate(-50%,-140%);display:flex;align-items:center;gap:8px;max-width:calc(100% - 32px);padding:6px 16px 6px 6px;border-radius:999px;background:color-mix(in srgb,#2b2f37 82%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:#fff;font-size:14px;font-weight:600;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;z-index:120;pointer-events:none;transition:transform .35s cubic-bezier(.2,.9,.3,1.2),opacity .25s}
@@ -1226,7 +1247,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 
     <!-- MORE -->
     <section id="v-chat" data-view class="hidden">
-      <div class="top"><h1>무엇을 도와드릴까요?</h1></div>
+      <div class="top"><h1>무엇을 도와드릴까요?</h1><button class="ai-chip" id="ai-chip" aria-label="오늘 AI 토큰 사용량"><span class="ai-ring"><i></i></span><b id="ai-chip-t">AI 토큰</b></button></div>
       <div id="ch-home">
         <div class="ch-acts">
           <button data-act="add"><i>✏️</i><b>내역 직접 추가</b><span>손으로 바로 적어요</span></button>
@@ -1405,6 +1426,24 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   <div class="sheet-actions">
     <button class="btn ghost" data-close>닫기</button>
     <button class="btn primary" id="hb-buy">4,000원 결제하기</button>
+  </div>
+</div>
+
+<div class="sheet" id="sh-ai" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h3>AI 토큰</h3>
+  <div class="ai-today">
+    <div class="ai-row"><span>오늘 무료</span><b class="num" id="ai-used"></b></div>
+    <div class="ai-bar"><i id="ai-bar"></i></div>
+    <div class="ai-row muted" style="font-size:12px"><span id="ai-reset">매일 자정에 다시 채워져요</span><span id="ai-credits"></span></div>
+  </div>
+  <div class="ai-h">최근 7일</div>
+  <div class="ai-days" id="ai-days"></div>
+  <div class="sub ai-note">AI 대화와 사진으로 내역 읽기에 토큰을 써요. 문자·알림 자동 기록은 토큰을 쓰지 않아요.<br>오늘 무료분을 다 쓰면 산 토큰에서 빠져요.</div>
+  <div class="hb-card"><div><b id="ai-pack-n">AI 토큰 추가</b><span>다 쓸 때까지 기간 제한 없이 써요</span></div><div class="num hb-price" id="ai-pack-p"></div></div>
+  <div class="sheet-actions">
+    <button class="btn ghost" data-close>닫기</button>
+    <button class="btn primary" id="ai-buy">결제하기</button>
   </div>
 </div>
 
@@ -1623,7 +1662,7 @@ async function api(path, opts = {}) {
   const r = await fetch(API + '/api/' + path, { method: opts.method || 'GET', headers, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
   if (r.status === 401) { setToken(''); showLock(true); throw new Error('unauthorized'); }
   const data = await r.json().catch(() => null);
-  if (!r.ok) throw new Error((data && (data.message || data.error)) || ('HTTP ' + r.status));
+  if (!r.ok) { const e = new Error((data && (data.message || data.error)) || ('HTTP ' + r.status)); e.data = data; e.status = r.status; throw e; }
   return data;
 }
 
@@ -3675,6 +3714,7 @@ async function saveSetup() {
 
 // ─── 화면 전환 ───────────────────────────────────────────────
 function render() {
+  renderAiChip();
   applyAccent();
   commitView();
   if (!S.cycle) S.cycle = cycleOf(today());   // 불러오는 중에 탭을 눌러도 '이번 달' 기준으로
@@ -4405,7 +4445,7 @@ $('#c-del').addEventListener('click', deleteCat);
 const CH = { msgs: [], busy: false, proposal: null, shown: 0, pend: [] };
 function renderChat() {
   const log = $('#ch-log');
-  log.innerHTML = CH.msgs.map((m, k) => `${m.imgs && m.imgs.length ? `<div class="chat-imgs${k >= CH.shown ? ' pop' : ''}">${m.imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>` : ''}${m.text === '' ? '' : `<div class="chat-msg ${m.role === 'user' ? 'user' : 'bot'}${k >= CH.shown ? ' pop' : ''}">${esc(m.text != null ? m.text : m.content)}</div>`}`).join('')
+  log.innerHTML = CH.msgs.map((m, k) => `${m.imgs && m.imgs.length ? `<div class="chat-imgs${k >= CH.shown ? ' pop' : ''}">${m.imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>` : ''}${m.text === '' ? '' : `<div class="chat-msg ${m.role === 'user' ? 'user' : 'bot'}${k >= CH.shown ? ' pop' : ''}">${esc(m.text != null ? m.text : m.content)}</div>${m.spent ? `<div class="chat-cost">${m.spent.toLocaleString()} 토큰</div>` : ''}`}`).join('')
     + (CH.proposal ? `<div class="chat-prop"><div style="font-size:13px;font-weight:600;margin-bottom:4px">바꿀 내용</div>
         ${CH.proposal.changes.map((c, k) => `<label><input type="checkbox" data-ch-pick="${k}" ${c.on !== false ? 'checked' : ''}><span>${esc(c.label || `${c.action} ${c.table}`)}</span></label>`).join('')}
         <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost small" id="ch-skip" style="flex:1">안 할래요</button><button class="btn primary small" id="ch-apply" style="flex:1">적용</button></div></div>` : '')
@@ -4503,10 +4543,12 @@ const imagesOf = dt => [...((dt && dt.files) || [])].filter(f => f.type.startsWi
 $('#ch-text').addEventListener('paste', e => { const f = imagesOf(e.clipboardData); if (!f.length) return; e.preventDefault(); if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`); chatImages(f); });
 $('#ch-file').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; chatImages(files); });
 // 사진은 바로 보내지 않고 입력칸 위에 붙여 둬요. 말과 같이 보내면 도우미가 말대로 처리해요
+const CH_MAX_IMG = 10, CH_MAX_SLICES = 20, CH_MAX_BYTES = 3_400_000;   // 서버 요청 크기(4.5MB) 안에 들어가게
 function chatImages(files) {
   if (!files.length) return;
-  CH.pend = [...CH.pend, ...files].slice(0, 4);
-  if (files.length + CH.pend.length > 4) toast('사진은 한 번에 4장까지 보낼 수 있어요');
+  const before = CH.pend.length;
+  CH.pend = [...CH.pend, ...files].slice(0, CH_MAX_IMG);
+  if (before + files.length > CH_MAX_IMG) toast(`사진은 한 번에 ${CH_MAX_IMG}장까지 보낼 수 있어요`);
   renderPend();
   $('#ch-text').focus();
 }
@@ -4530,6 +4572,7 @@ async function sendChat(text) {
   text = (text || '').trim();
   const files = CH.pend;
   if ((!text && !files.length) || CH.busy) return;
+  if (aiQuota().left <= 0) return openAi();
   if (files.length && readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
   if (CH.proposal) { CH.msgs.push({ role: 'assistant', content: '(제안은 적용하지 않았어요)' }); CH.proposal = null; }
   CH.pend = []; renderPend();
@@ -4537,8 +4580,17 @@ async function sendChat(text) {
   if (files.length) {
     try {
       imgs = await Promise.all(files.map(thumbOf));
-      for (const f of files) (await imageSlices(f)).forEach(d => images.push({ data: d, mediaType: 'image/jpeg' }));
-      if (images.length > 6) { toast('긴 캡처는 위쪽부터 일부만 읽어요'); images = images.slice(0, 6); }
+      // 사진이 많으면 화질을 조금씩 낮춰서 한 번에 보낼 수 있는 크기로 맞춰요
+      let total = 0;
+      for (const [w, q] of [[1000, 0.85], [1000, 0.7], [900, 0.6], [800, 0.5]]) {
+        images = [];
+        for (const f of files) (await imageSlices(f, w, q)).forEach(d => images.push({ data: d, mediaType: 'image/jpeg' }));
+        total = images.length;
+        if (images.length > CH_MAX_SLICES) images = images.slice(0, CH_MAX_SLICES);
+        if (images.reduce((n, x) => n + x.data.length, 0) <= CH_MAX_BYTES) break;
+      }
+      while (images.length > 1 && images.reduce((n, x) => n + x.data.length, 0) > CH_MAX_BYTES) images.pop();
+      if (images.length < total) toast('사진이 많아서 앞쪽부터 일부만 읽어요. 나머지는 나눠서 보내 주세요');
     } catch (e) { toast('사진을 열 수 없어요. 스크린샷(PNG·JPG)으로 다시 골라 주세요'); return; }
   }
   // 대화 기록(서버로 가는 content)에는 사진 장수만 남기고, 화면에는 미리보기를 보여 줘요
@@ -4546,12 +4598,59 @@ async function sendChat(text) {
   CH.msgs.push({ role: 'user', content: files.length ? `[사진 ${files.length}장] ${q}` : text, text: files.length ? text : undefined, imgs });
   CH.busy = true; $('#ch-text').value = ''; $('#ch-text').style.height = ''; renderChat();
   try {
-    const r = await api('assistant', { method: 'POST', body: { messages: CH.msgs.slice(-12).map(m => ({ role: m.role, content: m.content })), images: images.length ? images : undefined } });
-    CH.msgs.push({ role: 'assistant', content: r.reply || '...' });
+    const r = await api('assistant', { method: 'POST', body: { messages: CH.msgs.filter(m => !m.local).slice(-12).map(m => ({ role: m.role, content: m.content })), images: images.length ? images : undefined } });
+    CH.msgs.push({ role: 'assistant', content: r.reply || '...', spent: r.spent });
+    setAi(r.ai);
     CH.proposal = r.proposal && r.proposal.changes && r.proposal.changes.length ? r.proposal : null;
-  } catch (e) { CH.msgs.push({ role: 'assistant', content: '⚠️ ' + e.message }); }
+  } catch (e) {
+    if (e.data && e.data.needTokens) { CH.msgs.pop(); setAi(e.data.ai); openAi(); }
+    else CH.msgs.push({ role: 'assistant', content: '⚠️ ' + e.message, local: true });
+  }
   CH.busy = false; renderChat();
 }
+// ─── AI 토큰: 오늘 무료분 + 산 토큰 (서버가 기록, 여기선 보여 주기만) ─────
+const AI_DAILY = 100000, AI_PACK = { tokens: 1000000, price: 4900 };
+const kTok = n => n >= 10000 ? `${(n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '')}만` : n.toLocaleString();
+function aiQuota() {
+  if (S.ai && S.ai.day === today()) return S.ai;
+  const st = myProf().settings || {}, d = today();
+  const used = st.aiUsage && st.aiUsage.day === d ? Math.max(0, +st.aiUsage.used || 0) : 0;
+  const credits = Math.max(0, +st.aiCredits || 0);
+  return { day: d, used, limit: AI_DAILY, credits, left: Math.max(0, AI_DAILY - used) + credits, hist: { ...(st.aiHist || {}), [d]: used }, pack: AI_PACK };
+}
+function setAi(q) {
+  if (!q) return;
+  S.ai = q;
+  const me = myProf(); if (me.owner) me.settings = { ...(me.settings || {}), aiUsage: { day: q.day, used: q.used }, aiCredits: q.credits, aiHist: q.hist };
+  renderAiChip();
+  if ($('#sh-ai').classList.contains('open')) renderAiSheet();
+}
+function renderAiChip() {
+  const q = aiQuota(), free = Math.max(0, q.limit - q.used), pct = Math.min(100, Math.round(q.used / q.limit * 100));
+  const chip = $('#ai-chip'); if (!chip) return;
+  chip.querySelector('.ai-ring').style.setProperty('--p', pct);
+  chip.classList.toggle('low', q.left <= 0 || (free < q.limit * 0.1 && !q.credits));
+  $('#ai-chip-t').textContent = q.left <= 0 ? '충전' : free > 0 ? `${100 - pct}%` : kTok(q.credits);
+  chip.setAttribute('aria-label', q.left <= 0 ? '오늘 AI 토큰을 다 썼어요' : free > 0 ? `오늘 AI 토큰 ${100 - pct}% 남음` : `산 AI 토큰 ${q.credits.toLocaleString()} 남음`);
+}
+function renderAiSheet() {
+  const q = aiQuota(), over = q.used >= q.limit;
+  $('#ai-used').textContent = `${q.used.toLocaleString()} / ${q.limit.toLocaleString()}`;
+  $('#ai-bar').style.width = Math.min(100, q.used / q.limit * 100) + '%';
+  $('#ai-bar').parentElement.classList.toggle('over', over);
+  $('#ai-credits').textContent = q.credits ? `산 토큰 ${q.credits.toLocaleString()} 남음` : '';
+  const days = [...Array(7)].map((_, i) => addDays(today(), i - 6)), vals = days.map(d => +((q.hist || {})[d] || 0));
+  const max = Math.max(q.limit, ...vals);
+  $('#ai-days').innerHTML = days.map((d, i) => `<div class="${i === 6 ? 'on' : ''}" title="${d} ${vals[i].toLocaleString()} 토큰"><span>${vals[i] ? kTok(vals[i]) : ''}</span><i style="height:${Math.max(2, Math.round(vals[i] / max * 64))}px"></i>${i === 6 ? '오늘' : `${+d.slice(8)}일`}</div>`).join('');
+  const p = q.pack || AI_PACK;
+  $('#ai-pack-n').textContent = `AI 토큰 ${kTok(p.tokens)}`;
+  $('#ai-pack-p').textContent = `${p.price.toLocaleString()}원`;
+  $('#ai-buy').textContent = `${p.price.toLocaleString()}원 결제하기`;
+}
+function openAi() { renderAiSheet(); openSheet('#sh-ai'); }
+$('#ai-chip').addEventListener('click', openAi);
+$('#ai-buy').addEventListener('click', () => toast('결제는 곧 열려요. 조금만 기다려 주세요 🙏'));
+
 async function applyChat() {
   const picked = CH.proposal.changes.filter(c => c.on !== false);
   if (!picked.length) return toast('적용할 항목을 골라 주세요');
@@ -4587,15 +4686,15 @@ async function decodeImage(file) {
     return { width: img.naturalWidth, height: img.naturalHeight, img };
   } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
 }
-async function imageSlices(file) {
+async function imageSlices(file, maxW = 1000, quality = 0.85) {
   const dec = await decodeImage(file), bmp = dec.img || dec;
-  const W = Math.min(dec.width, 1000), scale = W / dec.width, H = Math.round(dec.height * scale);
+  const W = Math.min(dec.width, maxW), scale = W / dec.width, H = Math.round(dec.height * scale);
   const SLICE = 1500, OVER = 160, out = [];
   for (let y = 0; y < H; y += SLICE - OVER) {
     const h = Math.min(SLICE, H - y);
     const c = document.createElement('canvas'); c.width = W; c.height = h;
     c.getContext('2d').drawImage(bmp, 0, y / scale, dec.width, h / scale, 0, 0, W, h);
-    out.push(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+    out.push(c.toDataURL('image/jpeg', quality).split(',')[1]);
     if (y + h >= H) break;
   }
   if (!dec.img && bmp.close) bmp.close();
@@ -4694,6 +4793,7 @@ function scanError(msg, files) {
 }
 async function runScan(files) {
   if (SC.busy || !files.length) return;
+  if (SC.mode !== 'setup' && aiQuota().left <= 0) return openAi();   // 처음 설정할 때 읽기는 막지 않아요
   SC.busy = true; $('#sc-save').disabled = true; $('#sc-save').textContent = '읽는 중…'; scanError('');
   // 고른 사진 미리보기
   $('#sc-thumbs').innerHTML = files.slice(0, 8).map(f => `<img src="${URL.createObjectURL(f)}" alt="">`).join('') + (files.length > 8 ? `<span>+${files.length - 8}</span>` : '');
@@ -4713,7 +4813,10 @@ async function runScan(files) {
         r.items.forEach(t => { if (!SC.rows.some(x => scKey(x) === scKey(t))) SC.rows.push({ ...txRowFromScan(t), source: r.source || '' }); });   // 겹친 부분 중복 제거
         if (r.items.length) hint = r.items[r.items.length - 1].date;
       }
-    } catch (e) { fail++; lastErr = e.message === 'Failed to fetch' || /^HTTP 50/.test(e.message) ? '연결이 끊겼거나 시간이 너무 오래 걸렸어요' : e.message; if (e.message === 'unauthorized') break; }
+    } catch (e) {
+      if (e.data && e.data.needTokens) { setAi(e.data.ai); openAi(); fail += slices.length - i; lastErr = 'AI 토큰을 다 썼어요'; break; }
+      fail++; lastErr = e.message === 'Failed to fetch' || /^HTTP 50/.test(e.message) ? '연결이 끊겼거나 시간이 너무 오래 걸렸어요' : e.message; if (e.message === 'unauthorized') break;
+    }
     resolveGuessedDates(); renderScan();
   }
   // 거래내역으로 읽었는데 하나도 없으면: 계좌·주식 잔고 화면일 수 있어서 자산으로 다시 읽음
@@ -4727,6 +4830,7 @@ async function runScan(files) {
   }
   if (SC.rows.some(r => r.stock && !r.done)) { scanProgress(true, '보유 수량을 계산하고 있어요', '평가금액과 지금 시세로 몇 주인지 계산해요', 96); await resolveStocks(); }
   SC.busy = false; scanProgress(false);
+  api('assistant?action=quota', { method: 'POST', body: {} }).then(r => setAi(r.ai)).catch(() => {});
   $('#sc-save').textContent = SC.mode === 'setup' ? '다음 단계에 반영' : '저장';
   if (fail) scanError(`${slices.length}조각 중 ${fail}조각을 못 읽었어요: ${lastErr}`, files);
   renderScan();

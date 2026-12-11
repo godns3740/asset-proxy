@@ -8,7 +8,7 @@ const SUPABASE_KEY = process.env.SUPABASE_KEY || process.env.SUPABASE_SERVICE_RO
 const headers = () => ({ apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=representation' });
 const enc = s => encodeURIComponent(s);
 
-export const PRIVATE_KEYS = ['hidden', 'hideCredits'];
+export const PRIVATE_KEYS = ['hidden', 'hideCredits', 'aiUsage', 'aiHist', 'aiCredits'];
 export const hiddenSet = settings => new Set(((settings && settings.hidden) || []).map(h => Number(h && h.id)).filter(Boolean));
 
 // 다른 사람에게 보여 줄 때 숨기기 정보는 빼요

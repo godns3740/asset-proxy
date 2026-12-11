@@ -2,7 +2,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaTool } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { requireAuth, canSee, primaryOwner, dbHeaders, DB } from './_auth.js';
 import { matchFixed } from './sms.js';
-import { hiddenFor } from './_hide.js';
+import { hiddenFor, PRIVATE_KEYS } from './_hide.js';
+import { getQuota, charge, unitsOf, noTokens } from './_ai.js';
 
 // 대화로 고치기: "두우정보통신은 인터넷비야" 처럼 말하면 내역·고정지출·카테고리·자산·설정을 찾아보고 바꿀 내용을 제안합니다.
 //  POST /api/assistant                 { messages: [{role, content}] }  → { reply, proposal: { summary, changes } | null }
@@ -43,6 +44,7 @@ function systemPrompt(me, people, today) {
 - 새 내역을 넣어 달라고 하면 transactions 에 create 를 제안해요. date 는 말이 없으면 오늘, type 은 보통 지출, category 는 list_categories 에 있는 이름 중 가장 맞는 것, payment 는 체크카드|계좌이체|토스|카카오페이|신용카드|현금 중 하나(모르면 체크카드), memo 는 가게나 내용, is_fixed 는 false. 금액을 모르면 제안하지 말고 물어봐요.
 - 카테고리를 추가·이름 변경·삭제해 달라고 하면 categories 를 create/update/delete 로 제안해요. 새 카테고리는 type(지출|수입)과 color(#rrggbb, 다른 카테고리와 겹치지 않는 색)를 넣어요. 이름을 바꾸면 그 카테고리를 쓰던 내역의 category 도 함께 바꾸자고 제안해요.
 - 결제를 취소하고 돌려받은 환불 입금은 지우지 말고, 그 입금을 category '정산', subcategory '정산:<원래 결제 id>' 로 바꾸자고 제안해요. 그러면 수입에서 빠지고 원래 결제와 상쇄돼요. 결제·환불 둘 다 지우는 건 사용자가 원할 때만 해요.
+- 가계부·소비·수입·자산·이 앱 사용법과 관계없는 부탁(일반 상식, 날씨, 코딩, 글쓰기, 번역, 잡담 등)은 도구를 쓰지 말고 한 문장으로 정중히 거절한 뒤, 대신 물어볼 만한 가계부 질문 예시를 하나 들어 줘요. 돈 관리 고민(저축, 예산 짜기 등)은 사용자 데이터를 바탕으로 짧게 도와줘요.
 - 금액이나 내역을 물어보기만 하면 찾아서 짧게 답하고 제안은 하지 않아요.
 - 사진이 함께 오면 사용자가 사진과 같이 한 말을 먼저 따라요 (예: "이거 반반 나눈 거야", "이 중에 쿠팡만 넣어줘", "이 영수증 뭐 샀는지 알려줘").
   말이 "사진 속 내역을 읽어서 넣을 것을 제안해줘" 뿐이면 사진의 거래(은행·카드 앱 캡처, 영수증 등)를 읽어 transactions create 로 제안해요.
@@ -64,14 +66,18 @@ export default async function handler(req, res) {
     if (action === 'apply') return await apply(req, res);
     if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ message: '서버에 ANTHROPIC_API_KEY 가 설정되지 않았어요' });
 
+    if ((req.query || {}).action === 'quota') return res.status(200).json({ ai: await getQuota(me) });
+    const q0 = await getQuota(me);
+    if (q0.left <= 0) return res.status(402).json(noTokens(q0));
+
     const raw = Array.isArray((req.body || {}).messages) ? req.body.messages : [];
     const messages = raw.slice(-12).filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
       .map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
     if (!messages.length || messages[messages.length - 1].role !== 'user') return res.status(400).json({ message: '보낼 말을 적어 주세요' });
     while (messages[0].role !== 'user') messages.shift();
-    // 사진(최대 6조각)은 마지막 사용자 말에 붙여요
+    // 사진(최대 20조각)은 마지막 사용자 말에 붙여요
     const imgs = (Array.isArray((req.body || {}).images) ? req.body.images : [])
-      .filter(x => x && typeof x.data === 'string' && x.data.length < 2_000_000 && /^image\/(jpeg|png|webp)$/.test(x.mediaType || 'image/jpeg')).slice(0, 6);
+      .filter(x => x && typeof x.data === 'string' && x.data.length < 2_000_000 && /^image\/(jpeg|png|webp)$/.test(x.mediaType || 'image/jpeg')).slice(0, 20);
     if (imgs.length) {
       const last = messages[messages.length - 1];
       last.content = [...imgs.map(x => ({ type: 'image', source: { type: 'base64', media_type: x.mediaType || 'image/jpeg', data: x.data } })), { type: 'text', text: last.content }];
@@ -138,16 +144,22 @@ export default async function handler(req, res) {
 
     const client = new Anthropic();
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-    const final = await client.beta.messages.toolRunner({
+    const runner = client.beta.messages.toolRunner({
       model: MODEL, max_tokens: 16000, max_iterations: 8,
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       output_config: { effort: 'medium' },
+      cache_control: { type: 'ephemeral' },   // 도구를 여러 번 부를 때 앞부분을 다시 읽지 않게 (비용 절감)
       system: systemPrompt(me, people, today),
       tools, messages,
     });
-    if (final.stop_reason === 'refusal') return res.status(200).json({ reply: '이 요청은 도와드리기 어려워요.', proposal: null });
+    let final = null, units = 0;
+    try {
+      for await (const m of runner) { final = m; units += unitsOf(m.usage); }
+    } finally { if (units) await charge(me, units).catch(() => {}); }
+    const ai = await getQuota(me).catch(() => null);
+    if (!final || final.stop_reason === 'refusal') return res.status(200).json({ reply: '이 요청은 도와드리기 어려워요.', proposal: null, ai, spent: units });
     const reply = final.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
-    return res.status(200).json({ reply: reply || (proposal ? proposal.summary : '다시 말씀해 주세요.'), proposal });
+    return res.status(200).json({ reply: reply || (proposal ? proposal.summary : '다시 말씀해 주세요.'), proposal, ai, spent: units });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return res.status(500).json({ message: 'ANTHROPIC_API_KEY 가 올바르지 않아요' });
     if (e instanceof Anthropic.RateLimitError) return res.status(429).json({ message: '잠시 후 다시 시도해 주세요' });
@@ -172,7 +184,7 @@ async function apply(req, res) {
         const body = pick(fields, ['display_name', 'payday', 'payday_rule', 'owner_name']);
         if (fields.settings && typeof fields.settings === 'object') {
           const merged = { ...(cur.settings || {}) };
-          for (const [k, v] of Object.entries(fields.settings)) merged[k] = v && typeof v === 'object' && !Array.isArray(v) && merged[k] && typeof merged[k] === 'object' && !Array.isArray(merged[k]) ? { ...merged[k], ...v } : v;
+          for (const [k, v] of Object.entries(fields.settings)) if (!PRIVATE_KEYS.includes(k)) merged[k] = v && typeof v === 'object' && !Array.isArray(v) && merged[k] && typeof merged[k] === 'object' && !Array.isArray(merged[k]) ? { ...merged[k], ...v } : v;
           body.settings = merged;
         }
         const r = await db(`profiles?owner=eq.${enc(owner)}`, { method: 'PATCH', body: JSON.stringify(body) });
