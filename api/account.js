@@ -3,7 +3,7 @@ import { sendMail } from './_mail.js';
 import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPassword, isLegacyUser } from './_auth.js';
 import { supportAction, adminAction, deleteOwnerData, isAdmin } from './_support.js';
 import { appleReady, verifyIdToken, exchangeCode, revoke as appleRevoke, seal, unseal, SERVICES_ID, BUNDLE_ID } from './_apple.js';
-import { payConfig, payAccount, payUuid, confirmApple, confirmGoogle, confirmWeb, appleNotify } from './_pay.js';
+import { payConfig, payAccount, payUuid, confirmApple, confirmGoogle, appleNotify } from './_pay.js';
 
 // 계정: 회원가입·로그인·로그아웃, 단축어 키, 함께 쓰기(초대 코드)
 // POST /api/account?action=signup  { email, password, name }        → { token }
@@ -29,7 +29,7 @@ import { payConfig, payAccount, payUuid, confirmApple, confirmGoogle, confirmWeb
 // POST /api/account?action=apple-native { idToken, code, name, mode }  아이폰 앱 네이티브 창 → { token, isNew } | { linked }
 // POST /api/account?action=apple-unlink                  애플 연결 끊기 (다른 로그인 방법이 있을 때만, 애플 쪽 연결도 해제)
 // GET  /api/account?action=config                        → { apple: { web, native }, pay }   (로그인 없이: 화면에 버튼을 보일지)
-// 결제 (api/_pay.js): pay-apple { jws } · pay-google { product, token } · pay-web { … } → { ok, product, hideCredits }
+// 결제 (api/_pay.js): pay-apple { jws } · pay-google { product, token } → { ok, product, hideCredits }
 // POST /api/account?action=pay-apple-notify { signedPayload }   애플 서버 알림 (환불)
 // 문의하기·기록 못 한 알림(support*)과 운영자 화면(admin*): api/_support.js
 const enc = encodeURIComponent;
@@ -424,12 +424,11 @@ export default async function handler(req, res) {
       try { await deleteOwnerData(me); } catch (e) { return fail(res, 500, e.message); }
       return res.status(200).json({ ok: true });
     }
-    if (action === 'pay-apple' || action === 'pay-google' || action === 'pay-web') {
+    if (action === 'pay-apple' || action === 'pay-google') {
       if (!payConfig().on) return fail(res, 403, '결제가 아직 열리지 않았어요');
       try {
         const out = action === 'pay-apple' ? await confirmApple(me, body.jws)
-          : action === 'pay-google' ? await confirmGoogle(me, String(body.product || ''), String(body.token || ''))
-          : await confirmWeb(me, body);
+          : await confirmGoogle(me, String(body.product || ''), String(body.token || ''));
         return res.status(200).json(out);
       } catch (e) { return fail(res, e.status || 400, e.message); }
     }
