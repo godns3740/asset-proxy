@@ -1149,9 +1149,11 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 #sh-tx.detail #sh-tx-title,#sh-tx.detail #t-type{display:none}
 .t-head{display:flex;align-items:center;gap:10px;margin:2px 0 6px}
 .t-ic{flex:0 0 36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;background:var(--surface2);color:var(--sub)}
-.t-memo{flex:1;min-width:0;border:0;background:none;color:var(--sub);font:inherit;font-size:15px;font-weight:500;padding:6px 0;text-overflow:ellipsis}
-.t-memo:focus{outline:0;color:var(--text)}
-.t-pen{color:var(--muted);font-size:15px}
+.t-memo{flex:1;min-width:0;border:0;border-bottom:1.5px solid transparent;border-radius:0;background:none;color:var(--text);font:inherit;font-size:17px;font-weight:600;padding:6px 0;text-overflow:ellipsis;transition:border-color .15s}
+.t-memo::placeholder{color:var(--muted);font-weight:500}
+.t-memo:focus{outline:0;border-bottom-color:var(--accent)}
+.t-pen{flex:0 0 auto;border:0;background:none;color:var(--muted);font-size:15px;padding:6px 2px 6px 8px;cursor:pointer}
+.t-head:focus-within .t-pen{color:var(--accent)}
 .t-amt{display:flex;align-items:center;margin-bottom:14px}
 .t-sign{font-size:32px;font-weight:700;letter-spacing:-.04em;margin-right:1px}
 .sheet .t-amt .amount-input{flex:0 1 auto;field-sizing:content;min-width:1ch;max-width:78%;border:0;background:none;box-shadow:none;padding:4px 0;font-size:32px;font-weight:700;color:var(--text);letter-spacing:-.04em}
@@ -1623,7 +1625,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
     <button data-t="지출" class="exp on">지출</button>
     <button data-t="수입" class="inc">수입</button>
   </div>
-  <div class="t-head"><span class="t-ic" id="t-ic"></span><input class="t-memo" id="t-memo" placeholder="어디서 썼나요?" autocomplete="off" aria-label="어디서 / 메모"><span class="t-pen" aria-hidden="true">✎</span></div>
+  <div class="t-head"><span class="t-ic" id="t-ic"></span><input class="t-memo" id="t-memo" placeholder="어디서 썼나요?" autocomplete="off" enterkeyhint="done" aria-label="어디서 썼는지 (제목)"><button type="button" class="t-pen" id="t-pen" aria-label="제목 고치기">✎</button></div>
   <div class="t-amt"><span class="t-sign num" id="t-sign">-</span><input class="amount-input num" id="t-amount" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="금액"><span class="t-won">원</span></div>
   <div class="t-say" id="t-say"></div>
   <input class="t-date-in" id="t-date" type="date" tabindex="-1" aria-label="날짜">
@@ -2519,6 +2521,10 @@ function settledOf(id) { return S.tx.filter(x => isSettle(x) && settleTarget(x) 
 const isAutoRecorded = t => / · \d{2}:\d{2}$/.test(t.memo || '');
 const memoName = t => String(t.memo || '').split(' · ')[0];
 const memoTime = t => { const m = String(t.memo || '').match(/ · (\d{2}:\d{2})$/); return m ? m[1] : ''; };
+// 최근 것이 위로: 날짜 → 시간 → 나중에 기록한 것
+// 시간이 안 적힌 내역(직접 넣은 것 등)은 그날 저장한 시각으로 비교해요
+const txTime = t => { const m = memoTime(t); if (m) return m; if (!t.created_at) return ''; const d = new Date(t.created_at); return isNaN(d) || ymd(d) !== t.date ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const byRecent = (a, b) => b.date.localeCompare(a.date) || txTime(b).localeCompare(txTime(a)) || (Number(b.id) || 0) - (Number(a.id) || 0);
 // 쿠팡·네이버페이는 여러 가지를 파는 곳이라 무엇을 샀는지 자동으로 알 수 없음 (쿠팡이츠·쿠팡와우 제외)
 const isPlatformPay = t => t.type === '지출' && /쿠팡(?!이츠|와우)|네이버페이/.test(memoName(t)) && !/^(쿠팡이츠|쿠팡와우)/.test(memoName(t));
 const needsReview = t => t.type === '지출' && !t.is_fixed && t.subcategory !== REVIEWED && !isExcluded(t)
@@ -2609,7 +2615,7 @@ function renderTx() {
   shown.forEach(t => { (byDate[t.date] = byDate[t.date] || []).push(t); });
   const days = Object.keys(byDate).sort().reverse();
   $('#tx-list').innerHTML = days.length ? days.map(d => {
-    const items = byDate[d].sort((a, b) => String(b.memo).localeCompare(String(a.memo)));
+    const items = byDate[d].sort(byRecent);
     const de = items.filter(t => t.type === '지출').reduce((a, t) => a + t.amount, 0);
     const di = items.filter(t => t.type === '수입').reduce((a, t) => a + t.amount, 0);
     const dd = parseD(d);
@@ -4294,7 +4300,8 @@ function paintSay() {
   const inc = txDraft.type === '수입', c = S.cats.find(x => x.name === txDraft.category && x.type === txDraft.type);
   const pay = txDraft.payment, cat = txDraft.category;
   const tok = (k, label, empty, extra = '') => `<button type="button" data-say="${k}" class="${empty ? 'empty' : ''}">${extra}${esc(label)}</button>`;
-  const dateT = tok('date', sayDate($('#t-date').value), false);
+  const tm = /(\d{2}:\d{2})$/.exec(txDraft.memoTail || '');
+  const dateT = tok('date', sayDate($('#t-date').value) + (tm ? ' ' + tm[1] : ''), false);
   const payT = tok('pay', pay || '결제수단', !pay) + (pay ? josa(pay, '로') : '으로');
   const catT = tok('cat', cat || '카테고리', !cat, c ? `<span class="dot" style="background:${esc(c.color)}"></span>` : '');
   const verbT = tok('type', inc ? '받았어요' : '썼어요', false);
@@ -4322,6 +4329,8 @@ $('#t-say').addEventListener('click', e => {
 });
 $('#t-date').addEventListener('change', paintSay);
 $('#t-memo').addEventListener('input', paintSay);
+$('#t-pen').addEventListener('click', () => { const m = $('#t-memo'); m.focus(); m.select(); });
+$('#t-memo').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.target.blur(); } });
 $('.t-amt').addEventListener('click', e => { if (e.target.id !== 't-amount') $('#t-amount').focus(); });
 function renderTxPickers() {
   $$('#t-type button').forEach(b => b.classList.toggle('on', b.dataset.t === txDraft.type));
@@ -4371,7 +4380,10 @@ function openTx(id) {
   $('#sh-tx-title').textContent = t ? '내역 수정' : '내역 추가';
   $('#sh-tx').classList.toggle('detail', !!t);
   $('#t-amount').value = t ? t.amount.toLocaleString('ko-KR') : '';
-  $('#t-memo').value = t ? (t.memo || '') : '';
+  // 제목은 가게 이름만 고쳐요. 뒤에 붙은 ' · 09:12' 같은 건 저장할 때 그대로 다시 붙여요
+  const mm = String((t && t.memo) || ''), cut = mm.indexOf(' · ');
+  txDraft.memoTail = cut >= 0 ? mm.slice(cut) : '';
+  $('#t-memo').value = cut >= 0 ? mm.slice(0, cut) : mm;
   $('#t-memo').placeholder = t && isTossUnknown(t) ? '토스 앱 결제내역에서 가게 이름을 확인해 적어 주세요' : '예: 스타벅스';
   $('#t-date').value = t ? t.date : (S.calSel || today());
   $('#t-fixed').checked = !!(t && t.is_fixed);
@@ -4386,8 +4398,10 @@ function openTx(id) {
   openSheet('#sh-tx');
   if (!t) setTimeout(() => $('#t-amount').focus(), 250);
 }
-// 짝꿍에게 숨기기: 달마다 1건 무료, 더 숨기려면 산 횟수 사용 (서버가 확인)
+// 짝꿍에게 숨기기: 달마다 1건 무료, 더 숨기려면 산 횟수 사용 (서버가 확인). 운영자는 제한 없음
+const isBoss = () => !!((S.account || (moreCache() || {}).account || {}).admin);
 function hideNote(t) {
+  if (isBoss()) return { freeUsed: false, credits: 0, boss: true, text: '운영자 · 횟수 제한 없이 숨겨요' };
   const st = myProf().settings || {}, month = t.date.slice(0, 7), m = Number(month.slice(5));
   const freeUsed = myHidden().some(h => h.month === month && !h.paid && Number(h.id) !== t.id);
   const credits = Math.max(0, Number(st.hideCredits) || 0);
@@ -4404,10 +4418,11 @@ $('#t-hide').addEventListener('change', async e => {
   const t = S.tx.find(x => x.id === S.edit.tx); if (!t) return;
   const on = e.target.checked, partner = nameOf(nextPerson());
   if (on) {
+    if (!S.account) { try { S.account = await api('account'); } catch (err) {} }
     const n = hideNote(t);
     if (n.freeUsed && !n.credits) { e.target.checked = false; return openHideBuy(t); }
     if (n.freeUsed && !(await ask({ title: '숨기기 1회를 쓸까요?', body: `${Number(t.date.slice(5, 7))}월 무료 숨기기는 이미 썼어요.\n산 횟수 1회를 써서 숨겨요 (남은 ${n.credits}회).`, ok: '숨기기' }))) { e.target.checked = false; return; }
-  } else if (myHidden().some(h => Number(h.id) === t.id && h.paid)) {
+  } else if (!isBoss() && myHidden().some(h => Number(h.id) === t.id && h.paid && !h.admin)) {
     if (!(await ask({ title: '다시 보이게 할까요?', body: `${partner}님에게 다시 보여요.\n이 내역에 쓴 숨기기 1회는 돌아오지 않아요.`, ok: '보이게 하기' }))) { e.target.checked = true; return; }
   }
   e.target.disabled = true;
@@ -4471,7 +4486,7 @@ async function saveTx() {
   const amount = digits($('#t-amount').value);
   if (!amount) return toast('금액을 입력해 주세요');
   if (!txDraft.category) return toast('카테고리를 골라 주세요');
-  const body = { date: $('#t-date').value || today(), type: txDraft.type, category: txDraft.category, payment: txDraft.payment, memo: $('#t-memo').value.trim(), amount, is_fixed: $('#t-fixed').checked };
+  const body = { date: $('#t-date').value || today(), type: txDraft.type, category: txDraft.category, payment: txDraft.payment, memo: (() => { const n = $('#t-memo').value.trim(); return n ? n + (txDraft.memoTail || '') : ''; })(), amount, is_fixed: $('#t-fixed').checked };
   const prev = S.edit.tx ? S.tx.find(t => t.id === S.edit.tx) : null;
   const wasFixed = !!(prev && prev.is_fixed);
   if ($('#t-except').checked) body.subcategory = EXCLUDED;
@@ -4909,7 +4924,7 @@ function hideStat() {
   const st = myProf().settings || {}, month = today().slice(0, 7);
   const free = myHidden().some(h => h.month === month && !h.paid) ? 0 : 1;
   const credits = Math.max(0, Number(st.hideCredits) || 0);
-  return { free, credits, left: free + credits, now: myHidden().filter(h => h.month === month) };
+  return { free, credits, left: isBoss() ? '무제한' : free + credits, now: myHidden().filter(h => h.month === month) };
 }
 function hideList(hs) {
   const pool = [...myTx(), ...(S.dataOwner === S.me ? S.tx : [])];
@@ -4920,13 +4935,14 @@ function hideList(hs) {
 }
 function hideRow() {
   const h = hideStat();
-  return `<button class="pair-add pair-hide" data-hide-info><span class="pr-ic">🙈</span><span class="grow"><b>짝꿍 몰래 숨기기<em class="pr-only">나만 보여요</em></b><span>이번 달 남은 횟수 ${h.left}회 · 숨긴 내역 ${h.now.length}건</span></span><span class="chev">›</span></button>`;
+  return `<button class="pair-add pair-hide" data-hide-info><span class="pr-ic">🙈</span><span class="grow"><b>짝꿍 몰래 숨기기<em class="pr-only">나만 보여요</em></b><span>이번 달 남은 횟수 ${isBoss() ? '무제한' : h.left + '회'} · 숨긴 내역 ${h.now.length}건</span></span><span class="chev">›</span></button>`;
 }
 function openHideInfo() {
   const h = hideStat(), partner = nameOf(nextPerson()) || '짝꿍';
   $('#hi-sub').textContent = `깜짝 선물처럼 ${partner}님이 몰랐으면 하는 내역을 숨길 수 있어요.`;
   $('#hi-step3').textContent = `${partner}님 화면에서 사라져요`;
   $('#hi-left').textContent = h.left; $('#hi-now').textContent = h.now.length;
+  $('#hi-buy').classList.toggle('hidden', isBoss());
   $('#hi-now-btn').disabled = !h.now.length; $('#hi-now-btn').classList.remove('open');
   $('#hi-list').classList.add('hidden'); $('#hi-list').innerHTML = hideList(h.now);
   openSheet('#sh-hideinfo');

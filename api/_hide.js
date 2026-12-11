@@ -3,6 +3,8 @@
 //  내 profiles.settings.hideCredits = 숫자 (산 숨기기 횟수)
 //  달마다 1건은 무료, 그 달에 더 숨기려면 산 횟수를 1회 써요.
 //  숨긴 내역은 다른 사람에게 보내는 모든 응답에서 빠져요 (서버에서 막음).
+//  운영자(ADMIN_OWNERS)는 횟수 제한 없이 숨길 수 있어요 (무료분·산 횟수를 쓰지 않음).
+import { isAdmin } from './_support.js';
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 const headers = () => ({ apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=representation' });
@@ -57,10 +59,11 @@ export async function toggleHide(who, id, on) {
   if (on) {
     if (had) return { status: 200, body: { hidden: hidden, hideCredits: credits, used: null } };
     const { freeUsed } = hideStatus(settings, month);
-    if (!freeUsed) used = 'free';
+    if (isAdmin(who)) used = 'admin';
+    else if (!freeUsed) used = 'free';
     else if (credits > 0) { used = 'paid'; credits -= 1; }
     else return { status: 402, body: { message: `${Number(month.slice(5))}월 무료 숨기기를 이미 썼어요`, needCredits: true } };
-    next = [...hidden, { id: tid, month, paid: used === 'paid' }];
+    next = [...hidden, { id: tid, month, paid: used !== 'free', ...(used === 'admin' ? { admin: true } : {}) }];
   } else {
     if (!had) return { status: 200, body: { hidden, hideCredits: credits, used: null } };
     next = hidden.filter(h => Number(h.id) !== tid);   // 산 횟수는 돌려주지 않아요
