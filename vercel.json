@@ -7,7 +7,7 @@
   ],
   "functions": {
     "api/report.js": {
-      "includeFiles": "fonts/**",
+      "includeFiles": "fonts/Pretendard-*.otf",
       "maxDuration": 30
     },
     "api/scan.js": {
