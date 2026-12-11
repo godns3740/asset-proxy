@@ -66,6 +66,10 @@
     {
       "source": "/auth/apple",
       "destination": "/api/account?action=apple-callback"
+    },
+    {
+      "source": "/auth/google",
+      "destination": "/api/account?action=google-callback"
     }
   ]
 }
