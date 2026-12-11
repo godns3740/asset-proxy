@@ -840,6 +840,9 @@ body.kb .fs-bar{bottom:0}
 .sheet-actions .btn{padding:17px 0;font-size:17px;font-weight:600;border-radius:16px}
 /* 결제 버튼 라벨이 길어서 닫기는 좁게 */
 #sh-ai .sheet-actions:has(#ai-buy:not(.hidden)) [data-close],#sh-hidebuy .sheet-actions [data-close]{flex:0 0 30%}
+/* 아이폰 앱: 앱 안 결제·카카오 로그인은 보이지 않게 (App Store 심사 3.1.1 · 4.8) */
+.ios-app #au-kakao,.ios-app #au-or,.ios-app #ac-kakao,.ios-app #ai-pack,.ios-app #ai-buy,.ios-app .ch-topup,.ios-app #sh-hidebuy.pay #hb-card,.ios-app #sh-hidebuy.pay #hb-buy{display:none!important}
+.ios-app #sh-hidebuy.pay .sheet-actions [data-close]{flex:1}
 #sh-hidebuy.hid .hb-lock{display:inline-block}
 .sheet-actions .btn.ghost{background:var(--field)}
 .sheet-actions .btn.danger{flex:0 0 auto;background:transparent;color:var(--red);padding:17px 10px}
@@ -2272,7 +2275,7 @@ function startItems() {
     { k: 'fixed', ic: '📅', t: '고정지출 등록', d: '월세·통신비처럼 매달 나가는 돈', done: S.fixed.length > 0 },
     { k: 'assets', ic: '🏦', t: '자산 맞추기', d: '계좌 목록 캡처 한 장이면 돼요', done: (S.assets || []).length > 0 },
     { k: 'pair', ic: '💑', t: '짝꿍 연결', d: '서로의 내역을 함께 봐요 (선택)', done: S.profiles.length > 1 },
-    ...(PLATFORM === 'ios' ? [{ k: 'home', ic: '📱', t: '홈 화면에 추가', d: '앱처럼 바로 열 수 있어요', done: IS_STANDALONE() }] : []),
+    ...(PLATFORM === 'ios' && !IN_IOS_APP ? [{ k: 'home', ic: '📱', t: '홈 화면에 추가', d: '앱처럼 바로 열 수 있어요', done: IS_STANDALONE() }] : []),
   ];
 }
 function renderStart() {
@@ -3754,7 +3757,10 @@ const ST_HOW = { bank: '은행 앱 → 설정(또는 알림 설정) → "입출�
 const AS_KINDS = [['입출금', '현금', '예: 카카오뱅크 입출금'], ['적금·예금', '적금', '예: 신한 청년도약계좌'], ['청약', '적금', '예: 주택청약'], ['주식', '국내주식', '예: 삼성전자'], ['연금', '퇴직연금', '예: IRP'], ['전세·보증금', '전세', '예: 전세 보증금 (내 돈)'], ['모임통장', '기타', '예: 커플 통장'], ['기타', '기타', '']];
 // 기기: iOS(아이폰·아이패드) / android / pc. 시험용으로 localStorage gw_platform 으로 바꿀 수 있음
 // 안드로이드 '머니머니' 앱 안에서 열렸는지 (앱이 window.GagyebuApp 을 넣어 줌)
-const IN_APP = !!(window.GagyebuApp && window.GagyebuApp.isApp);
+// 아이폰 '머니머니' 앱 (같은 window.GagyebuApp, platform() 이 'ios')
+const IN_IOS_APP = !!(window.GagyebuApp && window.GagyebuApp.platform && window.GagyebuApp.platform() === 'ios');
+const IN_APP = !!(window.GagyebuApp && window.GagyebuApp.isApp) && !IN_IOS_APP;
+if (IN_IOS_APP) document.documentElement.classList.add('ios-app');
 const appStatus = () => { try { return JSON.parse(window.GagyebuApp.status()); } catch (e) { return {}; } };
 const PLATFORM = (() => {
   if (IN_APP) return 'android';
@@ -3940,6 +3946,30 @@ function renderSetup() {
     const ok = !!((S.profile.settings || {}).smsOk);
     const url = d.smsKey ? `${location.origin}/api/sms?k=${encodeURIComponent(d.smsKey)}` : '';
     const chip = v => `<button class="cp-chip" data-copy="${esc(v)}">${esc(v)} <i>복사</i></button>`;
+    if (IN_IOS_APP) {
+      const linked = !!appStatus().linked;
+      b.innerHTML = `<div class="st-title">${ok ? '자동 기록이<br>연결됐어요 🎉' : onb ? '문자가 오면<br>알아서 기록되게 해요' : '자동 기록 연결'}</div>
+      <div class="st-desc">${ok ? '이제 은행·카드 문자가 오면 알아서 가계부에 기록돼요.' : '아이폰 단축어 자동화가 은행·카드 문자를 머니머니로 넘겨줘요. 처음 한 번만 하면 돼요.'}</div>
+      ${ok ? '<div class="allow-ok">✓ 연결 확인됐어요</div>' : `
+      <div class="ios-steps">
+        <div class="ios-step"><span class="and-n">1</span><div><b>이 기기 연결하기</b>
+          <span>머니머니 앱이 문자를 내 가계부로 보낼 수 있게 해요.</span>
+          <button class="btn primary small ios-btn" id="st-ios-link" ${linked ? 'disabled' : ''}>${linked ? '✓ 연결했어요' : '🔗 연결하기'}</button></div></div>
+        <div class="ios-step"><span class="and-n">2</span><div><b>자동화 만들기</b>
+          <ol class="ios-ol">
+            <li><b>단축어</b> 앱 → 아래 <b>자동화</b> → 오른쪽 위 <b>＋</b></li>
+            <li><b>메시지</b>를 고르고 <b>메시지 포함</b>에 ${chip('Web발신')}</li>
+            <li><b>즉시 실행</b>을 고르고 <b>다음</b></li>
+            <li><b>새로운 빈 자동화</b> → 검색창에 ${chip('머니머니')} → <b>은행 문자 기록</b></li>
+            <li>파란 글씨 <b>문자 내용</b>을 눌러 <b>단축어 입력</b>을 골라요</li>
+          </ol>
+          <button class="btn ghost small ios-btn" id="st-ios-open">단축어 앱 열기</button>
+          <span>은행·카드 문자에는 모두 'Web발신'이 들어 있어요. 광고 문자는 가계부가 알아서 걸러요.</span></div></div>
+        <div class="ios-step"><span class="and-n">3</span><div><b>연결 확인</b>
+          <span>은행·카드 문자가 한 번 오면 여기에 바로 표시돼요.</span>
+          <div class="ios-wait"><span class="typing"><i></i><i></i><i></i></span> 연결을 기다리고 있어요</div></div></div>
+      </div>${laterLink}`}`;
+    } else
     b.innerHTML = `<div class="st-title">${ok ? '자동 기록이<br>연결됐어요 🎉' : onb ? '단축어로<br>자동 기록을 연결해요' : '단축어 연결'}</div>
     <div class="st-desc">${ok ? '이제 은행·카드 문자가 오면 알아서 가계부에 기록돼요.' : '문자가 오면 아이폰 단축어가 가계부로 보내 줘요. 처음 한 번만 하면 돼요. 순서대로 따라 해 주세요.'}</div>
     ${ok ? '<div class="allow-ok">✓ 연결 확인됐어요</div>' : `
@@ -4361,10 +4391,11 @@ $('#t-hide').addEventListener('change', async e => {
 const HB = { t: null, mode: 'pay' };
 function hbPaint() {
   const sh = $('#sh-hidebuy'), partner = nameOf(nextPerson()) || '짝꿍', m = HB.mode;
-  sh.classList.toggle('hid', m === 'done');
+  sh.classList.toggle('hid', m === 'done'); sh.classList.toggle('pay', m === 'pay');
   $('#hb-title').textContent = m === 'done' ? '숨겼어요 🤫' : m === 'hide' || m === 'stocked' ? '숨기기 5회가 채워졌어요' : '쉿, 이건 비밀로 할까요? 🤫';
   $('#hb-sub').innerHTML = m === 'done' ? `이제 ${esc(partner)}님에게 보이지 않아요` : m === 'hide' ? '이제 이 내역을 숨길 수 있어요'
     : m === 'stocked' ? '내역을 눌러 <b>짝꿍에게 숨기기</b>를 켜면 돼요'
+    : IN_IOS_APP ? (HB.t ? '이번 달 무료 숨기기 1건은 벌써 썼어요.<br>다음 달 1일에 다시 1건이 생겨요.' : '매달 1건은 무료예요.')
     : HB.t ? '이번 달 무료 숨기기 1건은 벌써 썼어요.<br>비밀이 더 필요하면 채워 두세요.' : '매달 1건은 무료예요.<br>비밀이 더 필요할 때를 위해 채워 둘 수 있어요.';
   $('#hb-lock').textContent = `🔒 ${partner}님에게는 안 보여요`;
   $('#hb-card').classList.toggle('hidden', m !== 'pay');
@@ -5311,7 +5342,7 @@ function renderAiChip() {
   const chip = $('#ai-chip'); if (!chip) return;
   chip.querySelector('.ai-ring').style.setProperty('--p', pct);
   chip.classList.toggle('low', q.left <= 0 || (free < q.limit * 0.1 && !q.credits));
-  $('#ai-chip-t').textContent = q.left <= 0 ? '충전' : free > 0 ? `${100 - pct}%` : kTok(q.credits);
+  $('#ai-chip-t').textContent = q.left <= 0 ? (IN_IOS_APP ? '0%' : '충전') : free > 0 ? `${100 - pct}%` : kTok(q.credits);
   chip.setAttribute('aria-label', q.left <= 0 ? '이번 주 AI 토큰을 다 썼어요' : free > 0 ? `이번 주 AI 토큰 ${100 - pct}% 남음` : `산 AI 토큰 ${q.credits.toLocaleString()} 남음`);
 }
 function renderAiSheet() {
@@ -5339,7 +5370,7 @@ function openAi() { renderAiSheet(); openSheet('#sh-ai'); }
 // 채팅방 안내: 무료 토큰을 다 썼어요 (같은 안내가 이어서 쌓이지 않게)
 function aiOutNotice() {
   const last = CH.msgs[CH.msgs.length - 1];
-  if (!(last && last.notice)) CH.msgs.push({ role: 'assistant', local: true, notice: true, content: '이번 주 무료 토큰을 다 썼어요.\n매주 월요일에 다시 채워져요. 그 전에 더 쓰려면 토큰을 충전할 수 있어요.' });
+  if (!(last && last.notice)) CH.msgs.push({ role: 'assistant', local: true, notice: true, content: '이번 주 무료 토큰을 다 썼어요.\n매주 월요일에 다시 채워져요.' + (IN_IOS_APP ? '' : ' 그 전에 더 쓰려면 토큰을 충전할 수 있어요.') });
   renderChat();
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-ai-open]')) openAi(); });
@@ -5885,6 +5916,14 @@ $('#st-body').addEventListener('click', async e => {
   else if (t.dataset.asKind) { d.assets.push({ kind: t.dataset.asKind, name: '', amount: '', sms: '', code: '', qty: '' }); renderSetup(); setTimeout(() => { const el = $(`[data-as-name="${d.assets.length - 1}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 50); }
   else if (t.dataset.asDel !== undefined) { d.assets.splice(+t.dataset.asDel, 1); renderSetup(); }
   else if (t.dataset.copy) { toast(await copyText(t.dataset.copy) ? '복사했어요' : '복사가 안 돼요. 길게 눌러 복사해 주세요'); }
+  else if (t.id === 'st-ios-open') window.GagyebuApp.openListenerSettings();
+  else if (t.id === 'st-ios-link') {
+    if ((S.profile.settings || {}).smsOk && !(await ask({ title: '이 기기로 연결할까요?', body: '예전에 만든 단축어(주소 방식)는 더 이상 동작하지 않아요.\n대신 머니머니 앱의 \'은행 문자 기록\' 동작을 써요.', ok: '연결하기' }))) return;
+    t.disabled = true;
+    try { window.GagyebuApp.setKey((await api('account?action=sms-token', { method: 'POST', body: { device: 'ios' } })).token); toast('연결했어요. 이제 자동화를 만들어 주세요'); }
+    catch (er) { toast(er.message); }
+    renderSetup();
+  }
   else if (t.id === 'st-url-copy') {
     if (!d.smsKey) {
       // 이미 연결해 둔 단축어가 있으면 새 키를 만들 때 예전 단축어가 멈춘다고 알림

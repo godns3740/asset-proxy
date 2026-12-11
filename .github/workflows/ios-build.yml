@@ -1,0 +1,27 @@
+# 아이폰 앱이 빌드되는지 확인 (서명 없이 시뮬레이터용). ios/ 가 바뀔 때마다 자동 실행
+name: iOS build check
+
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios-build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+      - name: XcodeGen
+        run: brew install xcodegen && xcodegen generate
+      - name: 빌드 (시뮬레이터, 서명 없음)
+        run: |
+          set -o pipefail
+          xcodebuild -project MoneyMoney.xcodeproj -scheme MoneyMoney \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug CODE_SIGNING_ALLOWED=NO build | tail -40
