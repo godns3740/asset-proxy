@@ -1016,7 +1016,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 /* 내역 상세: 문장으로 보여 주고, 단어를 누르면 고쳐요 */
 #sh-tx.detail #sh-tx-title,#sh-tx.detail #t-type{display:none}
 .t-head{display:flex;align-items:center;gap:10px;margin:2px 0 6px}
-.t-ic{flex:0 0 34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:15px;font-weight:700;background:var(--surface2);color:var(--sub)}
+.t-ic{flex:0 0 36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;background:var(--surface2);color:var(--sub)}
 .t-memo{flex:1;min-width:0;border:0;background:none;color:var(--sub);font:inherit;font-size:15px;font-weight:500;padding:6px 0;text-overflow:ellipsis}
 .t-memo:focus{outline:0;color:var(--text)}
 .t-pen{color:var(--muted);font-size:15px}
@@ -3957,9 +3957,10 @@ function paintSay() {
     : `${dateT}, ${payT} ${catT}에 ${verbT}`;
   $('#t-sign').textContent = inc ? '+' : '-';
   $('#t-sign').classList.toggle('inc', inc);
-  const name = $('#t-memo').value.trim(), ic = $('#t-ic');
-  ic.textContent = [...(name || cat || '?')][0];
-  ic.setAttribute('style', c ? `background:color-mix(in srgb, ${c.color} 22%, var(--bg));color:${c.color}` : '');
+  const ic = $('#t-ic');
+  // 목록과 같게: 카테고리 첫 글자 + 카테고리 색
+  ic.textContent = (cat || '?').slice(0, 1);
+  if (cat) { const cc = catColor(cat); ic.setAttribute('style', `background:${cc}22;color:${cc}`); } else ic.removeAttribute('style');
 }
 function flashSec(sel) {
   const el = $(sel); el.scrollIntoView({ behavior: 'smooth', block: 'center' });
