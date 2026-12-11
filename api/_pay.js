@@ -1,8 +1,7 @@
-// 결제: 상품, 스위치, 구매 확인(애플·구글·웹 PG 자리), 지급, 중복 방지
+// 결제: 상품, 스위치, 구매 확인(애플·구글), 지급, 중복 방지. 웹 결제는 없어요 (앱에서만 팔아요)
 //
 // 스위치 (Vercel 환경변수)
 //   PAY_ON=1            결제 열기. 없으면 모든 화면에서 결제가 숨겨져요 (지금처럼)
-//   PAY_WEB=1           웹(PG) 결제도 열기 (PG 계약·연동 뒤)
 // 애플 (StoreKit 2): 별도 키 필요 없음. 앱이 보낸 서명된 거래(JWS)를 애플 루트 인증서까지 확인해요
 //   APPLE_BUNDLE_ID     (기본 app.gagyebu)
 // 구글 (Play 결제): 서비스 계정으로 구매를 조회하고, 확인되면 서버에서 소진(consume)해요
@@ -18,19 +17,18 @@ const headers = (extra = {}) => ({ apikey: SUPABASE_KEY, Authorization: `Bearer 
 const enc = encodeURIComponent;
 const env = k => String(process.env[k] || '').trim();
 
-// ── 상품 (세 곳 모두 같은 ID) ──
+// ── 상품 (애플·구글 같은 ID) ──
 // price: 플랫폼별 가격(원, 부가세 포함). 앱에서는 스토어가 알려 주는 가격을 그대로 보여 줘요 (여기 값은 안내·기록용)
 export const PRODUCTS = {
-  hide5: { name: '숨기기 5회', grant: { hide: 5 }, price: { web: 4000, apple: 4400, google: 4400 } },
-  ai_m: { name: 'AI 토큰 50만', grant: { ai: 500_000 }, price: { web: 9900, apple: 11000, google: 11000 } },
-  ai_l: { name: 'AI 토큰 150만', grant: { ai: 1_500_000 }, price: { web: 24900, apple: 29000, google: 29000 } },
+  hide5: { name: '숨기기 5회', grant: { hide: 5 }, price: { apple: 4400, google: 4400 } },
+  ai_m: { name: 'AI 토큰 50만', grant: { ai: 500_000 }, price: { apple: 11000, google: 11000 } },
+  ai_l: { name: 'AI 토큰 150만', grant: { ai: 1_500_000 }, price: { apple: 29000, google: 29000 } },
 };
 
 export function payConfig() {
   const on = env('PAY_ON') === '1';
   return {
     on,
-    web: on && env('PAY_WEB') === '1',
     products: Object.entries(PRODUCTS).map(([id, p]) => ({ id, name: p.name, grant: p.grant, price: p.price })),
   };
 }
@@ -170,14 +168,4 @@ export async function confirmGoogle(owner, productId, purchaseToken) {
   // 소모품이라 소진해야 다시 살 수 있어요 (이미 소진했으면 구글이 오류를 줘도 괜찮아요)
   if (g.consumptionState !== 1) await fetch(`${base}:consume`, { method: 'POST', headers: auth }).catch(() => {});
   return out;
-}
-
-// ── 웹 PG 자리 ──
-// PG 계약 뒤 여기에 '결제 승인' 호출을 넣어요. 예) 토스페이먼츠: POST https://api.tosspayments.com/v1/payments/confirm
-//   { paymentKey, orderId, amount } + Basic 인증(시크릿 키) → 승인되면 settle({ id: 'web:' + paymentKey, ... })
-// 금액은 반드시 서버의 PRODUCTS[id].price.web 과 비교해요 (화면에서 바꾼 금액을 믿지 않기)
-export async function confirmWeb(owner, body) {
-  const product = String(body.product || '');
-  if (!PRODUCTS[product]) throw new Error('모르는 상품이에요');
-  const e = new Error('웹 결제는 준비 중이에요'); e.status = 503; throw e;
 }
