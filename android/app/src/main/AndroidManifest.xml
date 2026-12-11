@@ -66,5 +66,39 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
+        <!-- 위젯 3종: 확인할 내역 · 월급까지 · 이번 달 무지출 (그리는 건 Widget.java) -->
+        <receiver
+            android:name=".WidgetReview"
+            android:exported="false"
+            android:label="확인할 내역">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_review" />
+        </receiver>
+        <receiver
+            android:name=".WidgetPayday"
+            android:exported="false"
+            android:label="월급까지">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_payday" />
+        </receiver>
+        <receiver
+            android:name=".WidgetNoSpend"
+            android:exported="false"
+            android:label="이번 달 무지출">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_nospend" />
+        </receiver>
     </application>
 </manifest>

@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); open(i, false); }
 
-    /** 링크로 열렸을 때: gagyebu://open?t=로그인키 (브라우저에서 넘어옴), gagyebu://link?k=문자키 */
+    /** 링크로 열렸을 때: gagyebu://open?t=로그인키 (브라우저에서 넘어옴), gagyebu://link?k=문자키, gagyebu://open?tab=review (위젯) */
     private void open(Intent i, boolean first) {
         Uri u = i == null ? null : i.getData();
         String url = Sender.BASE + "/";
@@ -85,7 +85,12 @@ public class MainActivity extends Activity {
             String k = u.getQueryParameter("k");
             if (k != null && k.trim().length() > 10) Store.setToken(this, k);
             String t = u.getQueryParameter("t");
+            String tab = u.getQueryParameter("tab");   // 위젯: gagyebu://open?tab=review
             if (t != null && !t.isEmpty()) url = Sender.BASE + "/#login=" + Uri.encode(t);
+            else if (tab != null && tab.matches("[a-z]+")) {
+                if (!first && web.getUrl() != null) { web.evaluateJavascript("window.openTab && window.openTab('" + tab + "')", null); return; }
+                url = Sender.BASE + "/#tab=" + tab;
+            }
         } else if (!first) return;
         web.loadUrl(url);
     }

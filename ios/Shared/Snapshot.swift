@@ -10,6 +10,11 @@ struct Snapshot: Codable {
     var variable: Int
     var goal: Int
     var at: Double?
+    /// 확인할 내역 수
+    var review: Int?
+    /// 무지출 계산 시작일(이번 달 시작 또는 첫 기록일)과 지출이 있는 날들
+    var from: String?
+    var spent: [String]?
 
     static let group = "group.app.gagyebu"
     private static let key = "widget"
@@ -36,16 +41,48 @@ struct Snapshot: Codable {
         guard amount > 0 else { return }
         s.remain -= amount
         s.variable += amount
+        if !(s.spent ?? []).contains(date) { s.spent = (s.spent ?? []) + [date] }
+        // 어디서 쓴 건지 모르는 결제면 확인할 내역 +1 (다음에 앱을 열면 정확한 값으로 바뀜)
+        let cat = tx["category"] as? String ?? "", sub = tx["subcategory"] as? String ?? ""
+        if cat.isEmpty || cat == "기타" || sub == "결제수단 확인" || sub == "날짜 확인" { s.review = (s.review ?? 0) + 1 }
         if let d = try? JSONEncoder().encode(s) { store.set(d, forKey: key) }
     }
 
-    /// 오늘부터 끝나는 날까지 남은 날 (오늘 포함). 지났으면 0
-    func daysLeft(on day: Date = Date()) -> Int {
+    static var ymd: DateFormatter {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
-        guard let e = f.date(from: end) else { return 0 }
+        return f
+    }
+
+    /// 다음 월급날 (이번 달 마지막 날 다음 날)
+    var payday: Date? {
+        guard let e = Snapshot.ymd.date(from: end) else { return nil }
+        return Calendar.current.date(byAdding: .day, value: 1, to: e)
+    }
+
+    /// 시작일부터 어제까지(끝나는 날을 넘지 않게) 지출이 없던 날 수
+    func noSpendDays(on day: Date = Date()) -> Int {
+        let f = Snapshot.ymd, cal = Calendar.current, today = f.string(from: day)
+        guard var d = f.date(from: from ?? start) else { return 0 }
+        let spentSet = Set(spent ?? [])
+        var n = 0
+        while true {
+            let k = f.string(from: d)
+            if k >= today || k > end { break }
+            if !spentSet.contains(k) { n += 1 }
+            guard let next = cal.date(byAdding: .day, value: 1, to: d) else { break }
+            d = next
+        }
+        return n
+    }
+
+    func spentToday(on day: Date = Date()) -> Bool { (spent ?? []).contains(Snapshot.ymd.string(from: day)) }
+
+    /// 오늘부터 끝나는 날까지 남은 날 (오늘 포함). 지났으면 0
+    func daysLeft(on day: Date = Date()) -> Int {
+        guard let e = Snapshot.ymd.date(from: end) else { return 0 }
         let cal = Calendar.current
         let n = cal.dateComponents([.day], from: cal.startOfDay(for: day), to: cal.startOfDay(for: e)).day ?? -1
         return max(0, n + 1)
