@@ -744,18 +744,23 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 /* 사진 여러 장: 정사각형 칸 + 사진 추가하기 */
 .ph-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .ph{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--surface2)}
-.ph img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.ph img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:top;display:block}
 .ph-x{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center}
-.ph-add{aspect-ratio:1;border-radius:14px;border:1.5px dashed var(--surface3,var(--border));background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--sub);font-size:13px;cursor:pointer}
+.ph-add{aspect-ratio:1;width:100%;margin:0;border-radius:14px;border:1.5px dashed var(--surface3,var(--border));background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--sub);font-size:13px;cursor:pointer}
 .ph-add b{font-size:30px;font-weight:400;line-height:1;color:var(--accent)}
 .ph-found{margin-top:4px}
 .ph-ok{color:#2fca73;font-weight:600;margin-bottom:6px}
 .ph-ok b{color:inherit}
 /* 카테고리 추가 */
 .pick .cat-plus{width:40px;height:40px;padding:0;border-radius:50%;justify-content:center;font-size:22px;font-weight:400;color:var(--accent);background:var(--surface2);box-shadow:inset 0 0 0 1.5px var(--accent-dim)}
-.cat-new{display:inline-flex;gap:6px;align-items:center}
-.cat-new .input{width:130px;height:40px;padding:0 12px;font-size:16px}
-.pick .cat-ok{background:var(--accent);color:#fff}
+.pick.st-cats{gap:10px 8px}
+.pick.st-cats button{padding:10px 16px;font-size:15px}
+.pick.st-cats .cat-plus{padding:0}
+#st-body.st-intro{min-height:calc(100svh - 190px);display:flex;flex-direction:column;justify-content:center}
+.sm-done{text-align:center;padding:26px 8px 18px}
+.sm-done-ic{width:64px;height:64px;margin:0 auto 16px;border-radius:50%;background:rgba(47,202,115,.15);color:#2fca73;font-size:30px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.sm-done b{display:block;font-size:20px;letter-spacing:-.03em;margin-bottom:10px}
+.sm-done span{display:block;font-size:15px;color:var(--sub);line-height:1.6}
 /* 월급을 받지 않아요 */
 .st-nav{flex-wrap:wrap}
 .st-nosal{flex-basis:100%;background:none;border:0;color:var(--sub);font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:6px 0 0;pointer-events:auto}
@@ -776,17 +781,6 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 @keyframes donePop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes doneDraw{to{stroke-dashoffset:0}}
 @media (prefers-reduced-motion:reduce){.done-ring,.done-ring path{animation:none;stroke-dashoffset:0}}
-/* 결제 문자 보여주기 결과 */
-.sm-sum{background:var(--surface);border-radius:16px;padding:14px 16px;margin-bottom:10px}
-.sm-sum b{display:block;font-size:16px;margin-bottom:2px}
-.sm-sum span{font-size:14px;color:var(--sub)}
-.sm-list{display:flex;flex-direction:column;gap:2px}
-.sm-row{display:flex;gap:12px;align-items:center;padding:10px 4px}
-.sm-row b{display:block;font-size:15px}
-.sm-row em{font-style:normal;font-size:13px;color:var(--sub)}
-.sm-ic{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0}
-.sm-row.ok .sm-ic{background:rgba(47,202,115,.15);color:#2fca73}
-.sm-row.no .sm-ic{background:rgba(255,149,0,.15);color:#ff9500}
 .sc-prog{background:var(--surface2);border-radius:18px;padding:18px;margin-bottom:12px}
 .sc-prog-h{display:flex;align-items:center;gap:10px}
 .sc-prog-h b{font-size:16px;font-weight:700}
@@ -1834,14 +1828,25 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   </div>
 </div>
 
+<div class="sheet" id="sh-catadd" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h3 id="ca-title">카테고리 추가</h3>
+  <input id="ca-name" class="input" maxlength="12" placeholder="예: 반려동물" enterkeyhint="done" autocomplete="off" style="margin:6px 0 16px">
+  <div class="sheet-actions">
+    <button class="btn ghost" data-close>취소</button>
+    <button class="btn primary" id="ca-ok" disabled>추가</button>
+  </div>
+</div>
+
 <div class="sheet" id="sh-sample" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <h3 id="sm-title">결제 문자 보여주기</h3>
   <div class="sub" id="sm-desc" style="font-size:14px;margin-bottom:14px;line-height:1.6">은행·카드에서 온 결제 문자를 캡처해서 올려 주세요. 여러 장 한 번에 골라도 돼요.<br>못 읽는 형식이 있으면 바로 고쳐 둘게요.</div>
   <div class="ph-grid" id="sm-grid"></div>
+  <div id="sm-done" class="sm-done hidden"><div class="sm-done-ic">✓</div><b id="sm-done-t"></b><span>이후에 머니머니 앱이 놓치는 내역이 있다면<br>채팅으로 알려 주세요</span></div>
   <div id="sm-prog" class="sc-prog hidden"><div class="sc-prog-h"><span class="typing"><i></i><i></i><i></i></span><b id="sm-prog-t">문자를 읽고 있어요</b></div><div class="sc-bar"><i id="sm-bar"></i></div></div>
   <div id="sm-result"></div>
-  <div class="sub" style="font-size:11px;margin:10px 0 12px">캡처는 문자 내용을 읽는 데만 쓰고(Claude AI) 저장하지 않아요. 못 읽은 문자는 계좌·카드 번호를 가리고 운영자에게만 보여요.</div>
+  <div class="sub" id="sm-foot" style="font-size:11px;margin:10px 0 12px">캡처는 문자 내용을 읽는 데만 쓰고(Claude AI) 저장하지 않아요. 못 읽은 문자는 계좌·카드 번호를 가리고 운영자에게만 보여요.</div>
   <div class="sheet-actions">
     <button class="btn ghost" data-close>닫기</button>
     <button class="btn primary" id="sm-go" disabled>보내기</button>
@@ -3874,9 +3879,9 @@ const PLATFORM = (() => {
   return /Android/i.test(ua) ? 'android' : 'pc';
 })();
 const IS_STANDALONE = () => window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-// 처음 설정 순서 (단계 이름): 소개 → 캡처 → 월급날 → 카테고리 → (아이폰) 카드·통장·단축어 / (안드로이드) 앱·카드·통장 → 완료
+// 처음 설정 순서 (단계 이름): 소개 → 캡처 → 카테고리 → 월급날 → 월급 통장·카드·알림 → (아이폰) 단축어 / (안드로이드) 앱 설치·알림 허용 → 완료
 // 남길 돈은 홈의 '남길 돈 정하기'에서
-const ONB_FLOW = () => ['intro', -1, 'pay', 3, ...(PLATFORM === 'ios' ? [1, 2] : PLATFORM === 'android' ? ['android', 1] : []), 6];
+const ONB_FLOW = () => ['intro', -1, 3, 'pay', ...(PLATFORM === 'ios' ? [1, 2] : PLATFORM === 'android' ? [1, 'android'] : []), 6];
 const APK_URL = '/download/gagyebu.apk';
 const SHORTCUT_URL = '';   // 예: 'https://www.icloud.com/shortcuts/…' — 있으면 '단축어 받기' 버튼으로 바뀜
 // 브라우저 → 앱으로 넘어가기: 로그인 상태를 같이 넘겨서 앱에서 다시 로그인하지 않게. 앱이 없으면 설치 파일로
@@ -3926,6 +3931,7 @@ function renderSetup() {
   const midSub = i === 1 && (d.sub || 0) < stSubs(d).length - 1;   // 은행·카드 단계의 중간 화면
   $('#st-next').textContent = i === 1 && d.cardEdit ? '확인' : midSub ? '다음' : d.pos === d.flow.length - 1 ? (onb ? '시작하기' : '저장하기') : i === 'intro' ? '3분 만에 시작하기' : i === 2 && onb && !((S.profile.settings || {}).smsOk) ? '다 만들었어요' : i === -1 && !d.scanTx.length && !d.scanAssets.length ? '건너뛰기' : '다음';
   const b = $('#st-body');
+  b.classList.toggle('st-intro', i === 'intro');
   const picked = stPicked(d);
 
   const laterLink = onb && i === 'android' ? `<button class="st-skip" data-st-skip="end">나중에 할게요</button>` : '';
@@ -4113,9 +4119,7 @@ function renderSetup() {
   }
   if (i === 3) b.innerHTML = `
     <div class="st-title">카테고리를<br>선택해 주세요</div>
-    ${['지출', '수입'].map(type => `<div class="field"><label>${type}</label><div class="pick big">${d.cats.filter(c => c.type === type).map(c => `<button data-cat-pick="${esc(type + ':' + c.name)}" class="${c.on || c.have ? 'on' : ''}" ${c.have ? 'disabled' : ''}>${esc(c.name)}${c.have ? ' ✓' : ''}${d.catCount[type + ':' + c.name] ? ` <span style="font-size:11px;opacity:.75">지난달 ${d.catCount[type + ':' + c.name]}건</span>` : ''}</button>`).join('')}${d.catAdding === type
-      ? `<span class="cat-new"><input id="st-cat-new" class="input" maxlength="12" placeholder="새 카테고리" enterkeyhint="done"><button class="cat-ok" data-cat-save="${type}">추가</button></span>`
-      : `<button class="cat-plus" data-cat-add="${type}" aria-label="${type} 카테고리 추가">+</button>`}</div></div>`).join('')}`;
+    ${['지출', '수입'].map(type => `<div class="field"><label>${type}</label><div class="pick big st-cats">${d.cats.filter(c => c.type === type).map(c => `<button data-cat-pick="${esc(type + ':' + c.name)}" class="${c.on || c.have ? 'on' : ''}" ${c.have ? 'disabled' : ''}>${esc(c.name)}${c.have ? ' ✓' : ''}</button>`).join('')}<button class="cat-plus" data-cat-add="${type}" aria-label="${type} 카테고리 추가">+</button></div></div>`).join('')}`;
 
   if (i === 4) b.innerHTML = `
     <div class="st-title">고정지출</div><div class="st-desc">매달 나가는 돈을 체크하고 금액을 적어 주세요.<br><span style="font-size:12px">이름을 <b>자동이체 이름(문자에 찍히는 이름)</b>과 같게 쓰면 문자가 올 때 자동으로 짝지어져요.</span></div>
@@ -5778,6 +5782,7 @@ function openSample() {
   SM.urls.forEach(u => URL.revokeObjectURL(u)); Object.assign(SM, { files: [], urls: [], busy: false, done: false });
   $('#sm-title').textContent = SAMPLE_T();
   $('#sm-result').innerHTML = ''; $('#sm-prog').classList.add('hidden'); paintSample();
+  ['#sm-desc', '#sm-grid', '#sm-foot'].forEach(x => $(x).classList.remove('hidden')); $('#sm-done').classList.add('hidden');
   closeSheets(); openSheet('#sh-sample');
 }
 function paintSample() {
@@ -5812,15 +5817,14 @@ $('#sm-go').addEventListener('click', async () => {
     } catch (er) { fail++; }
   }
   SM.busy = false; SM.done = true; $('#sm-prog').classList.add('hidden');
-  const ok = out.filter(t => t.ok), no = out.filter(t => !t.ok);
+  // 잘 읽히는지·고칠 게 있는지는 서버가 알아서 (못 읽는 형식은 운영자에게). 사용자에겐 확인했다는 것만
   if (out.length) {
     const settings = { ...(S.profile.settings || {}), samplesAt: today() };
     try { await api('profiles', { method: 'PATCH', body: { settings } }); S.profile.settings = settings; } catch (er) {}
-  }
-  $('#sm-result').innerHTML = !out.length
-    ? `<div class="sc-err">⚠️ ${fail ? '사진을 읽지 못했어요. 잠시 뒤에 다시 해 주세요.' : '결제 문자를 찾지 못했어요. 은행·카드 문자가 보이게 캡처해 주세요.'}</div>`
-    : `<div class="sm-sum"><b>문자 ${out.length}개를 확인했어요</b><span>${no.length ? `${ok.length}개는 바로 읽을 수 있고, ${no.length}개는 고쳐서 읽을 수 있게 할게요.` : '모두 자동으로 기록할 수 있는 형식이에요 👍'}</span></div>
-      <div class="sm-list">${out.map(t => `<div class="sm-row ${t.ok ? 'ok' : 'no'}"><span class="sm-ic">${t.ok ? '✓' : '!'}</span><span class="grow"><b>${esc(t.ok ? (t.merchant || t.app || '결제') : (t.app || '문자'))}</b><em>${t.ok ? `${t.type === '수입' ? '입금' : '결제'} ${W(t.amount)} · 읽을 수 있어요` : '아직 못 읽는 형식 · 운영자에게 알렸어요'}</em></span></div>`).join('')}</div>`;
+    ['#sm-desc', '#sm-grid', '#sm-foot'].forEach(x => $(x).classList.add('hidden'));
+    $('#sm-done-t').textContent = `문자 ${out.length}개를 확인했어요`; $('#sm-done').classList.remove('hidden');
+  } else $('#sm-result').innerHTML = `<div class="sc-err">⚠️ ${fail ? '사진을 읽지 못했어요. 잠시 뒤에 다시 해 주세요.' : '결제 문자를 찾지 못했어요. 은행·카드 문자가 보이게 캡처해 주세요.'}</div>`;
+  if (!out.length) SM.done = false;
   paintSample(); if (out.length) renderStart();
 });
 function openScan(kind, mode = 'save') {
@@ -6184,13 +6188,24 @@ $('#st-body').addEventListener('change', e => {
   const files = [...f.files]; f.value = '';
   readSetupInputs(); openScan(f.dataset.scanFile, 'setup'); runScan(files);
 });
-function stCatAdd(type) {
-  const d = S.setup, el = $('#st-cat-new'), name = el ? el.value.trim().replace(/\s+/g, ' ').slice(0, 12) : '';
-  d.catAdding = null;
-  if (name) { const c = d.cats.find(x => x.type === type && x.name === name); if (c) { if (!c.have) c.on = true; } else d.cats.push({ type, name, on: true, have: false }); }
-  renderSetup();
+// 카테고리 직접 추가: 바텀시트에서 이름 입력
+function openCatAdd(type) {
+  S.setup.catAdding = type;
+  $('#ca-title').textContent = `${type} 카테고리 추가`;
+  $('#ca-name').value = ''; $('#ca-ok').disabled = true;
+  openSheet('#sh-catadd'); setTimeout(() => $('#ca-name').focus(), 250);
 }
-$('#st-body').addEventListener('keydown', e => { if (e.target.id === 'st-cat-new' && e.key === 'Enter') { e.preventDefault(); stCatAdd(S.setup.catAdding); } });
+function stCatAdd() {
+  const d = S.setup; if (!d) return;
+  const type = d.catAdding, name = $('#ca-name').value.trim().replace(/\s+/g, ' ').slice(0, 12);
+  if (!name || !type) return;
+  const c = d.cats.find(x => x.type === type && x.name === name);
+  if (c) { if (!c.have) c.on = true; } else d.cats.push({ type, name, on: true, have: false });
+  d.catAdding = null; closeSheets(); renderSetup();
+}
+$('#ca-name').addEventListener('input', e => { $('#ca-ok').disabled = !e.target.value.trim(); });
+$('#ca-name').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); stCatAdd(); } });
+$('#ca-ok').addEventListener('click', stCatAdd);
 $('#st-body').addEventListener('input', e => {
   const el = e.target;
   if (el.matches('[data-fx-amt],[data-as-amt],[data-k="goal"]')) { const n = digits(el.value); el.value = n ? n.toLocaleString('ko-KR') : ''; }
@@ -6246,8 +6261,7 @@ $('#st-body').addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   readSetupInputs();
   if (t.dataset.scanSetup) openScan(t.dataset.scanSetup, 'setup');
-  else if (t.dataset.catAdd) { d.catAdding = t.dataset.catAdd; renderSetup(); setTimeout(() => $('#st-cat-new')?.focus(), 30); }
-  else if (t.dataset.catSave) stCatAdd(t.dataset.catSave);
+  else if (t.dataset.catAdd) openCatAdd(t.dataset.catAdd);
   else if (t.dataset.rule) { d.payday_rule = t.dataset.rule; renderSetup(); }
   else if (t.dataset.payday) { d.payday = +t.dataset.payday; d.noSalary = false; renderSetup(); }
   else if (t.dataset.goal !== undefined) { const v = +t.dataset.goal; d.goal = v ? v.toLocaleString('ko-KR') : ''; if (!v) { readSetupInputs(); stGo(d.pos + 1); return; } renderSetup(); }
