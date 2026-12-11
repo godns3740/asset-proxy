@@ -1013,6 +1013,36 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 /* 숨기기 */
 .badge.hid{background:rgba(148,163,184,.16);color:#94a3b8}
 .hide-note{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+/* 내역 상세: 문장으로 보여 주고, 단어를 누르면 고쳐요 */
+#sh-tx.detail #sh-tx-title,#sh-tx.detail #t-type{display:none}
+.t-head{display:flex;align-items:center;gap:10px;margin:2px 0 6px}
+.t-ic{flex:0 0 34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:15px;font-weight:700;background:var(--surface2);color:var(--sub)}
+.t-memo{flex:1;min-width:0;border:0;background:none;color:var(--sub);font:inherit;font-size:15px;font-weight:500;padding:6px 0;text-overflow:ellipsis}
+.t-memo:focus{outline:0;color:var(--text)}
+.t-pen{color:var(--muted);font-size:15px}
+.t-amt{display:flex;align-items:center;margin-bottom:14px}
+.t-sign{font-size:32px;font-weight:700;letter-spacing:-.04em;margin-right:1px}
+.sheet .t-amt .amount-input{flex:0 1 auto;field-sizing:content;min-width:1ch;max-width:78%;border:0;background:none;box-shadow:none;padding:4px 0;font-size:32px;font-weight:700;color:var(--text);letter-spacing:-.04em}
+.sheet .t-amt .amount-input:focus{outline:0;box-shadow:none}
+.t-sign.inc{color:var(--accent)}
+.t-won{font-size:32px;font-weight:700;letter-spacing:-.04em;margin-left:1px}
+.t-amt{cursor:text}
+.t-say{padding:18px;border-radius:18px;background:var(--surface2);font-size:18px;font-weight:600;line-height:1.9;letter-spacing:-.02em;margin-bottom:22px;word-break:keep-all}
+.t-say button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px;text-decoration-color:color-mix(in srgb,var(--text) 30%,transparent)}
+.t-say button.empty{color:var(--muted);text-decoration-style:dashed}
+.t-say button:active{opacity:.6}
+.t-say .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:2px}
+.t-date-in{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.t-sec.flash{animation:tFlash .9s ease}
+@keyframes tFlash{0%,100%{background:transparent}30%{background:color-mix(in srgb,var(--accent) 16%,transparent)}}
+.t-sec{border-radius:14px;margin-left:-8px;margin-right:-8px;padding:6px 8px}
+.t-opts{border-radius:18px;background:var(--surface2);padding:0 16px;margin-bottom:8px}
+.t-opts .field{margin:0;padding:14px 0;border-top:1px solid var(--border)}
+.t-opts .field:not(.hidden)~.field{border-top:1px solid var(--border)}
+.t-opts > .field:first-child{border-top:0}
+.check.sw > span{flex:1;min-width:0}
+.check.sw b{display:block;font-size:15px;font-weight:500}
+.check.sw small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 .hb-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px;border-radius:18px;background:var(--surface2);margin-bottom:6px}
 .hb-card b{display:block;font-size:16px}
 .hb-card span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
@@ -1429,15 +1459,18 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
     <button data-t="지출" class="exp on">지출</button>
     <button data-t="수입" class="inc">수입</button>
   </div>
-  <div class="field"><input class="input amount-input num" id="t-amount" inputmode="numeric" placeholder="0원" autocomplete="off"></div>
-  <div class="field"><label>어디서 / 메모</label><input class="input" id="t-memo" placeholder="예: 스타벅스" autocomplete="off"></div>
-  <div class="field"><label>날짜</label><input class="input" id="t-date" type="date"></div>
-  <div class="field"><label>카테고리</label><div class="pick" id="t-cats"></div></div>
-  <div class="field"><label>결제수단</label><div class="pick" id="t-pay"></div></div>
-  <div class="field"><label class="check"><input type="checkbox" id="t-fixed"> 고정지출 (쓴 돈 합계에서 빼기)</label></div>
-  <div class="field"><label class="check"><input type="checkbox" id="t-except"> 특별 지출 · 이번 달 예산에서 빼기 (생신 선물, 큰 경조사 등)</label></div>
-  <div class="field hidden" id="t-hide-box"><label class="check"><input type="checkbox" id="t-hide"> <span>🙈 짝꿍에게 숨기기 <span class="hide-note" id="t-hide-note"></span></span></label></div>
-  <div class="field hidden" id="t-settle-box"><label class="check"><input type="checkbox" id="t-settle"> <span id="t-settle-label">정산 · 내가 낸 결제에서 빼기</span></label></div>
+  <div class="t-head"><span class="t-ic" id="t-ic"></span><input class="t-memo" id="t-memo" placeholder="어디서 썼나요?" autocomplete="off" aria-label="어디서 / 메모"><span class="t-pen" aria-hidden="true">✎</span></div>
+  <div class="t-amt"><span class="t-sign num" id="t-sign">-</span><input class="amount-input num" id="t-amount" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="금액"><span class="t-won">원</span></div>
+  <div class="t-say" id="t-say"></div>
+  <input class="t-date-in" id="t-date" type="date" tabindex="-1" aria-label="날짜">
+  <div class="field t-sec" id="t-cat-sec"><label>카테고리</label><div class="pick" id="t-cats"></div></div>
+  <div class="field t-sec" id="t-pay-sec"><label>결제수단</label><div class="pick" id="t-pay"></div></div>
+  <div class="t-opts">
+  <div class="field"><label class="check sw"><input type="checkbox" id="t-fixed"><span><b>고정지출</b><small>쓴 돈 합계에서 빼요</small></span></label></div>
+  <div class="field"><label class="check sw"><input type="checkbox" id="t-except"><span><b>특별 지출</b><small>생신 선물·경조사처럼 예산에서 빼요</small></span></label></div>
+  <div class="field hidden" id="t-hide-box"><label class="check sw"><input type="checkbox" id="t-hide"><span><b>🙈 짝꿍에게 숨기기</b><small class="hide-note" id="t-hide-note"></small></span></label></div>
+  <div class="field hidden" id="t-settle-box"><label class="check sw"><input type="checkbox" id="t-settle"><span><b id="t-settle-label">정산 · 내가 낸 결제에서 빼기</b></span></label></div>
+  </div>
   <div class="sheet-actions">
     <button class="btn danger hidden" id="t-del">삭제</button>
     <button class="btn ghost" data-close>취소</button>
@@ -3904,11 +3937,52 @@ function closeSheets() { $('#scrim').classList.remove('open'); $$('.sheet').forE
 function amountInput(el) { el.addEventListener('input', () => { const n = digits(el.value); el.value = n ? n.toLocaleString('ko-KR') : ''; }); }
 
 let txDraft = { type: '지출', category: '', payment: '체크카드' };
+// 받침에 맞는 조사 (로/으로, 을/를)
+function josa(w, a, b) { const c = (w || '').charCodeAt((w || '').length - 1) - 0xAC00; if (!(c >= 0 && c <= 11171)) return b; const j = c % 28; return a === '로' ? (j === 0 || j === 8 ? '로' : '으로') : (j ? a : b); }
+function sayDate(d) {
+  if (!d) return '날짜';
+  const x = new Date(d + 'T00:00:00'), wd = '일월화수목금토'[x.getDay()];
+  const base = `${x.getMonth() + 1}월 ${x.getDate()}일 ${wd}요일`;
+  return x.getFullYear() === new Date().getFullYear() ? base : `${x.getFullYear()}년 ${base}`;
+}
+function paintSay() {
+  const inc = txDraft.type === '수입', c = S.cats.find(x => x.name === txDraft.category && x.type === txDraft.type);
+  const pay = txDraft.payment, cat = txDraft.category;
+  const tok = (k, label, empty, extra = '') => `<button type="button" data-say="${k}" class="${empty ? 'empty' : ''}">${extra}${esc(label)}</button>`;
+  const dateT = tok('date', sayDate($('#t-date').value), false);
+  const payT = tok('pay', pay || '결제수단', !pay) + (pay ? josa(pay, '로') : '으로');
+  const catT = tok('cat', cat || '카테고리', !cat, c ? `<span class="dot" style="background:${esc(c.color)}"></span>` : '');
+  const verbT = tok('type', inc ? '받았어요' : '썼어요', false);
+  $('#t-say').innerHTML = inc
+    ? `${dateT}, ${payT} ${catT}${cat ? josa(cat, '을', '를') : '을'} ${verbT}`
+    : `${dateT}, ${payT} ${catT}에 ${verbT}`;
+  $('#t-sign').textContent = inc ? '+' : '-';
+  $('#t-sign').classList.toggle('inc', inc);
+  const name = $('#t-memo').value.trim(), ic = $('#t-ic');
+  ic.textContent = [...(name || cat || '?')][0];
+  ic.setAttribute('style', c ? `background:color-mix(in srgb, ${c.color} 22%, var(--bg));color:${c.color}` : '');
+}
+function flashSec(sel) {
+  const el = $(sel); el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+$('#t-say').addEventListener('click', e => {
+  const b = e.target.closest('[data-say]'); if (!b) return;
+  const k = b.dataset.say;
+  if (k === 'date') { const d = $('#t-date'); try { d.showPicker(); } catch (err) { d.focus(); d.click(); } }
+  else if (k === 'pay') flashSec('#t-pay-sec');
+  else if (k === 'cat') flashSec('#t-cat-sec');
+  else if (k === 'type') { txDraft.type = txDraft.type === '수입' ? '지출' : '수입'; txDraft.category = ''; renderTxPickers(); flashSec('#t-cat-sec'); }
+});
+$('#t-date').addEventListener('change', paintSay);
+$('#t-memo').addEventListener('input', paintSay);
+$('.t-amt').addEventListener('click', e => { if (e.target.id !== 't-amount') $('#t-amount').focus(); });
 function renderTxPickers() {
   $$('#t-type button').forEach(b => b.classList.toggle('on', b.dataset.t === txDraft.type));
   const cats = S.cats.filter(c => c.type === txDraft.type).sort((a, b) => a.name.localeCompare(b.name));
   $('#t-cats').innerHTML = cats.map(c => `<button data-c="${esc(c.name)}" class="${c.name === txDraft.category ? 'on' : ''}"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`).join('');
   $('#t-pay').innerHTML = PAYMENTS.map(p => `<button data-p="${esc(p)}" class="${p === txDraft.payment ? 'on' : ''}">${esc(p)}</button>`).join('');
+  paintSay();
 }
 const RX = ['👍', '😂', '😮', '🥲', '💸', '❤️', '🔥', '🙏'];
 let rxTx = null;
@@ -3949,6 +4023,7 @@ function openTx(id) {
   S.edit.tx = t ? t.id : null;
   txDraft = t ? { type: t.type, category: t.category, payment: t.payment || '' } : { type: '지출', category: '', payment: '체크카드' };
   $('#sh-tx-title').textContent = t ? '내역 수정' : '내역 추가';
+  $('#sh-tx').classList.toggle('detail', !!t);
   $('#t-amount').value = t ? t.amount.toLocaleString('ko-KR') : '';
   $('#t-memo').value = t ? (t.memo || '') : '';
   $('#t-memo').placeholder = t && isTossUnknown(t) ? '토스 앱 결제내역에서 가게 이름을 확인해 적어 주세요' : '예: 스타벅스';
