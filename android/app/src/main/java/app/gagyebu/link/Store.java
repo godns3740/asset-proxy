@@ -23,7 +23,11 @@ final class Store {
     static void setWidget(Context c, String json) {
         try { new JSONObject(json); prefs(c).edit().putString("widget", json).apply(); } catch (Exception ignored) { }
     }
-    /** 알림으로 지출이 기록되면 위젯 숫자에서 바로 빼기 (다음에 앱을 열면 정확한 값으로 바뀜) */
+    /**
+     * 알림으로 지출이 기록되면 위젯 숫자를 바로 고치기 (다음에 앱을 열면 정확한 값으로 바뀜)
+     * - 쓸 수 있는 돈에서 빼기, 그날을 '지출 있는 날'에 넣기
+     * - 어디서 쓴 건지 모르는 결제(카테고리 없음·기타, 결제수단·날짜 확인)면 확인할 내역 +1
+     */
     static synchronized void widgetSpend(Context c, JSONObject tx) {
         JSONObject s = widget(c);
         if (s == null || tx == null) return;
@@ -35,6 +39,14 @@ final class Store {
         try {
             s.put("remain", s.optLong("remain") - a);
             s.put("variable", s.optLong("variable") + a);
+            JSONArray sp = s.optJSONArray("spent");
+            if (sp == null) { sp = new JSONArray(); s.put("spent", sp); }
+            boolean has = false;
+            for (int i = 0; i < sp.length(); i++) if (d.equals(sp.optString(i))) { has = true; break; }
+            if (!has) sp.put(d);
+            String cat = tx.optString("category", ""), sub = tx.optString("subcategory", "");
+            if (cat.isEmpty() || "null".equals(cat) || "기타".equals(cat) || "결제수단 확인".equals(sub) || "날짜 확인".equals(sub))
+                s.put("review", s.optInt("review") + 1);
             prefs(c).edit().putString("widget", s.toString()).apply();
         } catch (Exception ignored) { }
     }

@@ -2276,11 +2276,17 @@ document.addEventListener('click', e => {
 });
 
 // 앱 홈 화면 위젯에 이번 달 숫자 넘기기 (안드로이드·아이폰 앱 안에서만, 내 화면일 때만, 바뀌었을 때만)
+// 위젯 4종: 쓸 수 있는 돈 · 확인할 내역(review) · 월급까지(end) · 이번 달 무지출(from, spent: 지출이 있는 날)
 let widgetLast = '';
-function pushWidget(s) {
+function pushWidget() {
   const A = window.GagyebuApp;
-  if (!A || typeof A.setWidget !== 'function' || readOnly() || S.view === 'together') return;
-  const v = { start: s.start, end: s.end, salary: !!s.salary, remain: Math.round(s.remain || 0), usable: Math.round(s.usable || 0), variable: Math.round(s.variable || 0), goal: Math.round(s.goal || 0) };
+  if (!A || typeof A.setWidget !== 'function' || readOnly() || S.view === 'together' || !S.me) return;
+  const s = cycleSummary(cycleOf(today()));
+  const first = S.tx.reduce((m, t) => (t.date < m ? t.date : m), '9999-12-31');
+  const from = s.start > first ? s.start : first;
+  const spent = [...new Set(S.tx.filter(t => t.type === '지출' && !t.is_fixed && !isSettle(t) && t.date >= from && t.date <= s.end).map(t => t.date))].sort();
+  const v = { start: s.start, end: s.end, salary: !!s.salary, remain: Math.round(s.remain || 0), usable: Math.round(s.usable || 0), variable: Math.round(s.variable || 0), goal: Math.round(s.goal || 0),
+    review: reviewTotal(), from, spent };
   const k = JSON.stringify(v); if (k === widgetLast) return; widgetLast = k;
   try { A.setWidget(JSON.stringify({ ...v, at: Date.now() })); } catch (e) {}
 }
@@ -2368,7 +2374,6 @@ function renderHome() {
     $('#h-usable').textContent = `쓸 수 있는 예산 ${W(Math.max(0, s.usable))}`;
   }
   $('#h-used').textContent = W(s.variable);
-  if (key === cur) pushWidget(s);
   const goalNow = Number(((S.profile || {}).settings || {}).saveGoal) || 0;
   const gb = $('#h-goal');
   gb.textContent = goalNow ? `🎯 ${short(goalNow)} 남기기` : '🎯 남길 돈 정하기';
@@ -4195,7 +4200,10 @@ function render() {
   const n = reviewTotal(), badge = $('#rv-badge');
   badge.textContent = n > 99 ? '99+' : n;
   badge.classList.toggle('hidden', !n);
+  pushWidget();
 }
+// 위젯을 눌러 열었을 때 (앱이 이미 떠 있으면 앱이 바로 불러요)
+window.openTab = tab => { if (['review', 'home'].includes(tab) && S.me && !(S.profile && S.profile.setup_done === false)) { closeSheets(); go(tab); } };
 function go(tab) {
   S.tab = tab;
   $$('[data-view]').forEach(v => v.classList.toggle('hidden', v.id !== 'v-' + tab));
@@ -4659,6 +4667,7 @@ async function boot() {
       const needSetup = S.view === S.me && S.profile && S.profile.setup_done === false;
       if (needSetup !== shown) route(); else if (S.tab === 'setup' && S.setup) renderSetup(); else render();
     }
+    { const tm = /[#&]tab=(\w+)/.exec(location.hash); if (tm) { history.replaceState(null, '', location.pathname); window.openTab(tm[1]); } }
     hideSplash();
     setTimeout(() => { const h = location.hash; if (h === '#mm-salary') checkMoments('salary'); else if (h === '#mm-fail') checkMoments('fail'); else if (h === '#mm-recap') openRecap(ymShift(cycleOf(today()), -1)); else checkMoments(); }, 700);
   }

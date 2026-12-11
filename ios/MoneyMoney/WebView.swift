@@ -59,11 +59,20 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         view.load(URLRequest(url: Server.base))
     }
 
-    /// gagyebu://open?t=로그인키 , gagyebu://link?k=문자키
+    /// gagyebu://open?t=로그인키 , gagyebu://link?k=문자키 , gagyebu://open?tab=review (위젯)
     func open(url: URL) {
         guard url.scheme == "gagyebu" else { return }
         let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         if let k = q.first(where: { $0.name == "k" })?.value, k.count > 10 { KeyStore.key = k }
+        let hasLogin = !(q.first(where: { $0.name == "t" })?.value ?? "").isEmpty
+        if !hasLogin, let tab = q.first(where: { $0.name == "tab" })?.value, tab.range(of: "^[a-z]+$", options: .regularExpression) != nil {
+            // 이미 떠 있으면 탭만 바꾸고, 아니면 그 탭으로 열기
+            if loaded, view.url != nil { js("openTab", tab); return }
+            loaded = true
+            if let u = URL(string: Server.base.absoluteString + "/#tab=" + tab) { view.load(URLRequest(url: u)) }
+            return
+        }
+        if !hasLogin, loaded, view.url != nil { return }   // 그냥 앱 열기(위젯): 보던 화면 그대로
         var target = Server.base
         if let t = q.first(where: { $0.name == "t" })?.value, !t.isEmpty,
            let enc = t.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
