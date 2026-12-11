@@ -3115,7 +3115,7 @@ function renderReview() {
       ${prev ? `<div class="rv-hint rv-hint-fx"><span>💡</span><span>${fmtMD(prev.date)}에도 <b>${esc(name)}</b>에 ${W(prev.amount)}을 보냈어요. 매달 나가는 돈인가요?</span></div>` : `<div class="rv-hint"><span>${hi}</span><span>${ht}</span></div>`}
       <div class="field"><label>어디서 / 무엇</label><input class="input" id="rv-name" value="${esc(d.name)}" placeholder="${toss ? '예: 스타벅스 역삼점' : '예: 더치페이, 생일선물'}" autocomplete="off"></div>
       ${toss || isPlatformPay(t) ? '' : `<div class="field"><label>어떤 돈인가요?</label><div class="seg rv-kind"><button data-kind="var" class="${d.kind === 'var' ? 'on' : ''}">그때그때 쓴 돈</button><button data-kind="fixed" class="${d.kind === 'fixed' ? 'on' : ''}">매달 나가는 돈</button></div></div>`}
-      ${t.subcategory === PAY_ASK ? `<div class="field"><label>카드로 결제했어요, 이체했어요?</label><div class="seg rv-pay"><button data-rvpay="체크카드" class="${d.pay === '체크카드' ? 'on' : ''}">카드로 결제</button><button data-rvpay="계좌이체" class="${d.pay === '계좌이체' ? 'on' : ''}">계좌 이체</button></div><div class="rv-paynote">통장 알림에 '출금'으로만 와서 구분이 안 됐어요. 한 번 알려 주시면 다음부터 묻지 않아요.</div></div>` : ''}
+      ${t.subcategory === PAY_ASK ? `<div class="field"><label>카드로 결제했어요, 이체했어요?</label><div class="seg rv-pay"><button data-rvpay="체크카드" class="${d.pay === '체크카드' ? 'on' : ''}">카드로 결제</button><button data-rvpay="계좌이체" class="${d.pay === '계좌이체' ? 'on' : ''}">계좌 이체</button></div></div>` : ''}
       ${d.kind === 'fixed' ? rvFixedHtml(t, d) : `
       <div class="field"><label>카테고리</label>
         ${learned ? `<div class="rv-sugg">↺ 지난번에 '${esc(learned)}'(으)로 정리했어요</div>` : ''}
