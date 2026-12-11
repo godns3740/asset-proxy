@@ -5,7 +5,7 @@
 // 박*원(1385)
 // 11/08 00:15
 // 출금 1원
-// 간편이체(양성재)
+// 간편이체(김철수)
 // 잔액 1,240,662원
 
 // 카카오뱅크: "출금 9,400원" / 신한: "출금 20,000" (원 없음)
@@ -101,7 +101,7 @@ export function parseSms(text, now, opts = {}) {
   // 금액 다음 줄이 가맹점/상대방. 없으면 금액 줄에서 금액·종류를 뺀 나머지.
   let merchant = lines.slice(amtIdx + 1).find(l => !/^잔액|^누적|^한도|^[\d-]{8,}$/.test(l));
   if (!merchant) {
-    // 한 줄 형식 (새마을금고 등): "<새마을금고>900330**8 박규원 입금1 잔액557,692원 11/11 19:25"
+    // 한 줄 형식 (새마을금고 등): "<새마을금고>123456**7 홍길동 입금1 잔액557,692원 11/11 19:25"
     //  → "입금/출금" 바로 앞 단어가 상대방
     const head = lines[amtIdx].split(/(입금|출금|결제|승인|사용|취소)/)[0].replace(/<[^>]*>/g, ' ');   // <은행> 표시
     const before = head.replace(/\[[^\]]*\]/g, ' ')   // [SMS알림] 같은 표시
@@ -126,7 +126,7 @@ export function parseSms(text, now, opts = {}) {
   // 내 계좌끼리 이체: 상대방 이름이 문자 위쪽의 가려진 예금주 이름(예: 박*원)과 맞으면 건너뜁니다.
   const holderLine = lines.find(l => /^\S*\*\S*\(\d{3,4}\)$/.test(l));
   const holderMask = holderLine ? holderLine.replace(/\(\d{3,4}\)$/, '') : null;
-  // "간편이체(박규원)" → 박규원, "토뱅 박규원" → 박규원
+  // "간편이체(홍길동)" → 홍길동, "토뱅 홍길동" → 홍길동
   const counterparty = merchant.replace(/^[^(]*\((.+)\)$/, '$1').trim().split(/\s+/).pop();
   // 신한처럼 가려진 예금주 줄이 없는 은행은 설정한 본인 이름(OWNER_NAME)과 비교합니다
   const owner = String(opts.ownerName || '').trim();
