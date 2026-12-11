@@ -2980,7 +2980,7 @@ function payCard(t, done, total) {
       <div class="rv-amt num">-${W(t.amount)}</div>
       <div class="rv-orig">${esc(name || '(이름 없음)')}</div>
       <div class="rf-q">카드로 결제했어요, 이체했어요?</div>
-      <div class="rf-note">통장 알림에 '출금'으로만 와서 구분이 안 됐어요. 한 번 알려 주시면 <b>${esc(name || '이 곳')}</b>은 다음부터 묻지 않아요${same ? ` (같은 곳 ${same}건도 같이 정리)` : ''}.</div>
+      ${same ? `<div class="rf-note">같은 곳 ${same}건도 같이 정리돼요.</div>` : ''}
       <div class="rf-actions pq-actions">
         <button class="btn ghost" data-pq="${t.id}:계좌이체">이체했어요</button>
         <button class="btn primary" data-pq="${t.id}:체크카드">카드로 결제했어요</button>
