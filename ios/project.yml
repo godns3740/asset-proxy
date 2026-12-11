@@ -24,6 +24,7 @@ targets:
       path: MoneyMoney/MoneyMoney.entitlements
       properties:
         com.apple.security.application-groups: [group.app.gagyebu]
+        com.apple.developer.applesignin: [Default]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.gagyebu

@@ -62,6 +62,10 @@
     {
       "source": "/auth/kakao",
       "destination": "/api/account?action=kakao-callback"
+    },
+    {
+      "source": "/auth/apple",
+      "destination": "/api/account?action=apple-callback"
     }
   ]
 }

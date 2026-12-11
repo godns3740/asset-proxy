@@ -480,6 +480,8 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
 .or-line::before,.or-line::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.08)}
 .kakao-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:52px;border-radius:14px;background:#FEE500;color:rgba(0,0,0,.85);font-size:16px;font-weight:600;font-family:inherit;border:0;cursor:pointer}
 .kakao-btn:active{transform:scale(.98)}
+.apple-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:52px;border-radius:14px;background:#fff;color:#000;font-size:16px;font-weight:600;font-family:inherit;border:0;cursor:pointer;margin-top:10px}
+.apple-btn:active{transform:scale(.98)}
 .lock .seg{margin:0 auto 16px;width:max-content}
 .lock form .input{text-align:left}
 .lock .alt{margin-top:18px;font-size:13px;color:var(--sub)}
@@ -840,9 +842,12 @@ body.kb .fs-bar{bottom:0}
 .sheet-actions .btn{padding:17px 0;font-size:17px;font-weight:600;border-radius:16px}
 /* 결제 버튼 라벨이 길어서 닫기는 좁게 */
 #sh-ai .sheet-actions:has(#ai-buy:not(.hidden)) [data-close],#sh-hidebuy .sheet-actions [data-close]{flex:0 0 30%}
-/* 아이폰 앱: 앱 안 결제·카카오 로그인은 보이지 않게 (App Store 심사 3.1.1 · 4.8) */
-.ios-app #au-kakao,.ios-app #au-or,.ios-app #ac-kakao,.ios-app #ai-pack,.ios-app #ai-buy,.ios-app .ch-topup,.ios-app #sh-hidebuy.pay #hb-card,.ios-app #sh-hidebuy.pay #hb-buy{display:none!important}
-.ios-app #sh-hidebuy.pay .sheet-actions [data-close]{flex:1}
+/* 아이폰 앱: Apple 로그인이 준비되기 전엔 카카오 로그인을 숨겨요 (App Store 심사 4.8) */
+.ios-app.no-apple #au-kakao,.ios-app.no-apple #ac-kakao{display:none!important}
+.ios-app.no-apple #au-or:not(:has(~ #au-apple:not(.hidden))){display:none!important}
+/* 결제를 열기 전(또는 이 기기에서 결제를 못 할 때)에는 사는 화면을 모두 숨겨요 */
+.pay-off #ai-pack,.pay-off #ai-buy,.pay-off .ch-topup,.pay-off #sh-hidebuy.pay #hb-card,.pay-off #sh-hidebuy.pay #hb-buy{display:none!important}
+.pay-off #sh-hidebuy.pay .sheet-actions [data-close]{flex:1}
 #sh-hidebuy.hid .hb-lock{display:inline-block}
 .sheet-actions .btn.ghost{background:var(--field)}
 .sheet-actions .btn.danger{flex:0 0 auto;background:transparent;color:var(--red);padding:17px 10px}
@@ -1287,6 +1292,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   </form>
   <div class="or-line" id="au-or"><span>또는</span></div>
   <button type="button" class="kakao-btn" id="au-kakao"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#000" d="M12 3C6.48 3 2 6.48 2 10.78c0 2.77 1.86 5.2 4.65 6.57l-.95 3.48c-.08.3.26.54.52.37l4.15-2.75c.53.07 1.07.11 1.63.11 5.52 0 10-3.48 10-7.78S17.52 3 12 3z"/></svg><span id="au-kakao-t">카카오로 시작하기</span></button>
+  <button type="button" class="apple-btn hidden" id="au-apple"><svg width="17" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.37 1.43c0 1.14-.49 2.27-1.18 3.08-.74.9-1.99 1.57-2.99 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.57-2.27 1.21-2.98.8-.94 2.14-1.64 3.25-1.68.03.13.05.28.05.43zm4.56 15.71c-.03.07-.46 1.58-1.52 3.12-.94 1.34-1.94 2.71-3.43 2.71-1.52 0-1.9-.88-3.63-.88-1.7 0-2.3.91-3.67.91-1.38 0-2.33-1.26-3.43-2.8C3.96 18.38 2.92 15.57 2.92 12.92c0-4.28 2.8-6.55 5.55-6.55 1.45 0 2.68.95 3.6.95.87 0 2.22-1.01 3.9-1.01.61 0 2.89.06 4.37 2.19-.13.09-2.38 1.37-2.38 4.19 0 3.26 2.85 4.42 2.96 4.45z"/></svg><span id="au-apple-t">Apple로 계속하기</span></button>
   <form id="lock-form" class="hidden">
     <input id="lock-input" class="input" type="password" autocomplete="current-password" inputmode="text" placeholder="비밀번호">
     <button class="btn primary" type="submit">열기</button>
@@ -1577,6 +1583,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
         <h2>계정</h2>
         <button class="link-row hidden" id="ac-link" style="width:100%">이메일로 로그인할 수 있게 만들기 <span>›</span></button>
         <button class="link-row hidden" id="ac-kakao" style="width:100%"><span class="lr-t" id="ac-kakao-t">카카오로 로그인할 수 있게 연결하기</span> <span>›</span></button>
+        <button class="link-row hidden" id="ac-apple" style="width:100%"><span class="lr-t" id="ac-apple-t">Apple로 로그인할 수 있게 연결하기</span> <span>›</span></button>
         <button class="link-row" id="ac-sms" style="width:100%">단축어 키 새로 만들기 <span>›</span></button>
         <div id="ac-sms-box" class="hidden"><div class="sub" style="font-size:12px;margin:6px 0 4px">단축어의 'URL 콘텐츠 가져오기' 주소를 아래 주소로 바꿔 주세요 (헤더는 지워도 돼요). 예전 키는 이제 안 돼요.</div><div id="ac-sms-key"></div></div>
         <button class="link-row" id="logout" style="width:100%">로그아웃 <span>›</span></button>
@@ -1681,10 +1688,10 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   </div>
   <h3 class="hb-title" id="hb-title"></h3>
   <div class="sub hb-sub" id="hb-sub"></div>
-  <div class="hb-card" id="hb-card"><div><b>숨기기 5회 <em class="hb-each">1회 800원</em></b><span id="hb-left"></span></div><div class="num hb-price">4,000원</div></div>
+  <div class="hb-card" id="hb-card"><div><b>숨기기 5회 <em class="hb-each" id="hb-each"></em></b><span id="hb-left"></span></div><div class="num hb-price" id="hb-price"></div></div>
   <div class="sheet-actions">
     <button class="btn ghost" data-close>닫기</button>
-    <button class="btn primary" id="hb-buy">4,000원 결제하기</button>
+    <button class="btn primary" id="hb-buy">결제하기</button>
   </div>
 </div>
 
@@ -3770,7 +3777,13 @@ const AS_KINDS = [['입출금', '현금', '예: 카카오뱅크 입출금'], ['�
 // 아이폰 '머니머니' 앱 (같은 window.GagyebuApp, platform() 이 'ios')
 const IN_IOS_APP = !!(window.GagyebuApp && window.GagyebuApp.platform && window.GagyebuApp.platform() === 'ios');
 const IN_APP = !!(window.GagyebuApp && window.GagyebuApp.isApp) && !IN_IOS_APP;
-if (IN_IOS_APP) document.documentElement.classList.add('ios-app');
+if (IN_IOS_APP) document.documentElement.classList.add('ios-app', 'no-apple');
+document.documentElement.classList.add('pay-off');
+// 서버 설정 (로그인 없이): Apple 로그인 준비 여부, 결제 스위치·상품. /api/account?action=config
+const CFG = { apple: { web: false, native: false }, pay: { on: false, web: false, products: [] } };
+// 이 기기에서 쓰는 결제: 'apple'(아이폰 앱) | 'google'(안드로이드 앱) | 'web'(PG) | null(결제 숨김)
+// PAY.prices: { 상품 ID: { price: 숫자, currency, display } } — 앱은 스토어가 알려 준 가격 그대로
+const PAY = { mode: null, prices: {}, busy: false };
 const appStatus = () => { try { return JSON.parse(window.GagyebuApp.status()); } catch (e) { return {}; } };
 const PLATFORM = (() => {
   if (IN_APP) return 'android';
@@ -4405,11 +4418,13 @@ function hbPaint() {
   $('#hb-title').textContent = m === 'done' ? '숨겼어요 🤫' : m === 'hide' || m === 'stocked' ? '숨기기 5회가 채워졌어요' : '쉿, 이건 비밀로 할까요? 🤫';
   $('#hb-sub').innerHTML = m === 'done' ? `이제 ${esc(partner)}님에게 보이지 않아요` : m === 'hide' ? '이제 이 내역을 숨길 수 있어요'
     : m === 'stocked' ? '내역을 눌러 <b>짝꿍에게 숨기기</b>를 켜면 돼요'
-    : IN_IOS_APP ? (HB.t ? '이번 달 무료 숨기기 1건은 벌써 썼어요.<br>다음 달 1일에 다시 1건이 생겨요.' : '매달 1건은 무료예요.')
+    : !PAY.mode ? (HB.t ? '이번 달 무료 숨기기 1건은 벌써 썼어요.<br>다음 달 1일에 다시 1건이 생겨요.' : '매달 1건은 무료예요.')
     : HB.t ? '이번 달 무료 숨기기 1건은 벌써 썼어요.<br>비밀이 더 필요하면 채워 두세요.' : '매달 1건은 무료예요.<br>비밀이 더 필요할 때를 위해 채워 둘 수 있어요.';
   $('#hb-lock').textContent = `🔒 ${partner}님에게는 안 보여요`;
   $('#hb-card').classList.toggle('hidden', m !== 'pay');
-  $('#hb-buy').textContent = m === 'done' || m === 'stocked' ? '확인' : m === 'hide' ? '숨기기' : '4,000원 결제하기';
+  const hp = payPrice('hide5');
+  $('#hb-price').textContent = hp.text; $('#hb-each').textContent = hp.price ? `1회 ${payFmt(Math.round(hp.price / 5), hp)}` : '';
+  $('#hb-buy').textContent = m === 'done' || m === 'stocked' ? '확인' : m === 'hide' ? '숨기기' : `${hp.text} 결제하기`;
   $('#sh-hidebuy [data-close]').classList.toggle('hidden', m === 'done' || m === 'stocked');
 }
 // 결제가 끝나면 (결제 연결 뒤 불러요): 남은 횟수를 반영하고 숨기기 버튼으로
@@ -4439,7 +4454,7 @@ function openHideBuy(t) {
 $('#hb-buy').addEventListener('click', () => {
   if (HB.mode === 'done' || HB.mode === 'stocked') return closeSheets();
   if (HB.mode === 'hide') return hbHide();
-  toast('결제는 곧 열려요. 조금만 기다려 주세요 🙏');
+  payBuy('hide5');
 });
 async function saveTx() {
   const amount = digits($('#t-amount').value);
@@ -4814,6 +4829,7 @@ $('#lock-legacy').addEventListener('click', () => {
   const legacy = $('#lock-form').classList.toggle('hidden') === false;
   $('#auth-form').classList.toggle('hidden', legacy); $('#lock-mode').classList.toggle('hidden', legacy);
   $('#au-or').classList.toggle('hidden', legacy); $('#au-kakao').classList.toggle('hidden', legacy);
+  $('#au-apple').classList.toggle('hidden', legacy || !(appleNative() || (!IN_IOS_APP && CFG.apple.web)));
   $('#lock-legacy').textContent = legacy ? '이메일로 로그인하기' : '예전 비밀번호로 들어가기';
   $('#lock-err').classList.add('hidden');
   setTimeout(() => (legacy ? $('#lock-input') : $('#au-email')).focus(), 50);
@@ -4981,11 +4997,13 @@ async function renderAccount() {
   paintAccount(a);
 }
 function paintAccount(a) {
-  $('#ac-email').textContent = a.email ? a.email : a.kakao ? '카카오로 로그인 중' : '예전 비밀번호로 들어와 있어요';
+  $('#ac-email').textContent = a.email ? a.email : a.kakao ? '카카오로 로그인 중' : a.apple ? 'Apple로 로그인 중' : '예전 비밀번호로 들어와 있어요';
   $('#ac-link').classList.toggle('hidden', !!a.email);
   $('#ac-kakao').classList.remove('hidden');
   $('#ac-kakao-t').textContent = a.kakao ? `카카오 연결됨 · ${a.kakao}` : '카카오로 로그인할 수 있게 연결하기';
-  $('#ac-delete').classList.toggle('hidden', !!a.legacy || !(a.email || a.kakao));
+  $('#ac-apple').classList.toggle('hidden', !a.apple && !(appleNative() || (!IN_IOS_APP && CFG.apple.web)));
+  $('#ac-apple-t').textContent = a.apple ? `Apple 연결됨${a.apple !== 'Apple' ? ' · ' + a.apple : ''}` : 'Apple로 로그인할 수 있게 연결하기';
+  $('#ac-delete').classList.toggle('hidden', !!a.legacy || !(a.email || a.kakao || a.apple));
   $('#hp-admin').classList.toggle('hidden', !a.admin);
 }
 $('#ac-delete').addEventListener('click', async () => {
@@ -5010,23 +5028,29 @@ const KAKAO_KEY = 'mm_kakao';
 let kakaoTimer = null, kakaoBusy = false;
 const kakaoSaved = () => { try { return JSON.parse(localStorage.getItem(KAKAO_KEY) || 'null'); } catch (e) { return null; } };
 const kakaoSave = v => { try { v ? localStorage.setItem(KAKAO_KEY, JSON.stringify(v)) : localStorage.removeItem(KAKAO_KEY); } catch (e) {} };
-function kakaoBtn() { const w = !!kakaoTimer && (kakaoSaved() || {}).mode === 'login'; $('#au-kakao-t').textContent = w ? '카카오 로그인 기다리는 중…' : '카카오로 시작하기'; }
-async function kakaoStart(mode) {
+function kakaoBtn() {
+  const k = kakaoSaved() || {}, w = !!kakaoTimer && k.mode === 'login';
+  $('#au-kakao-t').textContent = w && k.p !== 'apple' ? '카카오 로그인 기다리는 중…' : '카카오로 시작하기';
+  $('#au-apple-t').textContent = w && k.p === 'apple' ? 'Apple 로그인 기다리는 중…' : 'Apple로 계속하기';
+}
+const provName = p => p === 'apple' ? 'Apple' : '카카오';
+// prov: 'kakao' | 'apple' (애플 웹 로그인도 같은 방식: 시작 → 애플 화면 → /auth/apple → 결과 받기)
+async function kakaoStart(mode, prov = 'kakao') {
   let d = {};
   try {
     const headers = { 'Content-Type': 'application/json' };
     if (mode === 'link') headers['x-app-token'] = getToken() || '';
-    const r = await fetch(API + '/api/account?action=kakao-start', { method: 'POST', headers, body: JSON.stringify({ mode }) });
+    const r = await fetch(API + `/api/account?action=${prov}-start`, { method: 'POST', headers, body: JSON.stringify({ mode }) });
     d = await r.json().catch(() => ({}));
-    if (!r.ok || !d.url) throw new Error(d.message || '카카오 로그인을 시작하지 못했어요');
+    if (!r.ok || !d.url) throw new Error(d.message || `${provName(prov)} 로그인을 시작하지 못했어요`);
   } catch (e) { return toast(e.message); }
-  const ext = IN_APP || IS_STANDALONE();
-  kakaoSave({ state: d.state, mode, ext, t: Date.now() });
+  const ext = IN_APP || IN_IOS_APP || IS_STANDALONE();
+  kakaoSave({ state: d.state, mode, ext, p: prov, t: Date.now() });
   if (!ext) { location.href = d.url; return; }
   kakaoWait();
-  if (IN_APP) location.href = d.url;               // 앱은 다른 사이트를 브라우저로 열어 줌
+  if (IN_APP || IN_IOS_APP) location.href = d.url;   // 앱은 다른 사이트를 브라우저로 열어 줌
   else if (!window.open(d.url, '_blank')) location.href = d.url;
-  toast('카카오 로그인을 마치고 머니머니로 돌아와 주세요');
+  toast(`${provName(prov)} 로그인을 마치고 머니머니로 돌아와 주세요`);
 }
 async function kakaoPoll() {
   const k = kakaoSaved(); if (!k || !k.state) return 'none';
@@ -5036,9 +5060,10 @@ async function kakaoPoll() {
   catch (e) { return 'pending'; }
   if (r.ok && d.pending) return 'pending';
   kakaoSave(null);
-  if (!r.ok) { toast(d.message || '카카오 로그인에 실패했어요'); return 'fail'; }
-  if (d.token) { setToken(d.token); toast(d.isNew ? '가입했어요! 반가워요 👋' : '카카오로 로그인했어요'); return 'login'; }
-  if (d.linked) { toast('카카오를 연결했어요. 이제 카카오로도 로그인할 수 있어요'); return 'linked'; }
+  const pn = provName(k.p);
+  if (!r.ok) { toast(d.message || `${pn} 로그인에 실패했어요`); return 'fail'; }
+  if (d.token) { setToken(d.token); toast(d.isNew ? '가입했어요! 반가워요 👋' : `${pn}로 로그인했어요`); return 'login'; }
+  if (d.linked) { toast(`${pn}을 연결했어요. 이제 ${pn}로도 로그인할 수 있어요`); return 'linked'; }
   return 'fail';
 }
 function kakaoWait() {
@@ -5053,6 +5078,127 @@ function kakaoWait() {
   kakaoBtn();
 }
 $('#au-kakao').addEventListener('click', () => kakaoStart('login'));
+// ─── Apple 로그인 ───
+// 아이폰 앱: 네이티브 창 (GagyebuApp.appleSignIn → window.onAppleNative). 그 밖: 웹 로그인 (카카오와 같은 흐름)
+const appleNative = () => IN_IOS_APP && CFG.apple.native && typeof (window.GagyebuApp || {}).appleSignIn === 'function';
+let appleMode = 'login';
+function appleStart(mode) {
+  if (appleNative()) { appleMode = mode; window.GagyebuApp.appleSignIn(mode); return; }
+  kakaoStart(mode, 'apple');
+}
+window.onAppleNative = async r => {
+  r = r || {};
+  if (r.cancelled) return;
+  if (r.error || !r.idToken) return toast(r.error || 'Apple 로그인에 실패했어요');
+  const linking = appleMode === 'link';
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (linking) headers['x-app-token'] = getToken() || '';
+    const res = await fetch(API + '/api/account?action=apple-native', { method: 'POST', headers, body: JSON.stringify({ idToken: r.idToken, code: r.code, name: r.name, mode: appleMode }) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.message || 'Apple 로그인에 실패했어요');
+    if (d.linked) { toast('Apple을 연결했어요. 이제 Apple로도 로그인할 수 있어요'); renderAccount(); return; }
+    setToken(d.token); toast(d.isNew ? '가입했어요! 반가워요 👋' : 'Apple로 로그인했어요'); boot();
+  } catch (e) { toast(e.message); }
+};
+$('#au-apple').addEventListener('click', () => appleStart('login'));
+$('#ac-apple').addEventListener('click', async () => {
+  const a = S.account || {};
+  if (!a.apple) return appleStart('link');
+  if (!a.email && !a.kakao && !a.legacy) return ask({ title: 'Apple로 로그인하고 있어요', body: '연결을 끊으려면 먼저 다른 로그인 방법을 만들어 주세요.', ok: '확인', cancel: '닫기' });
+  if (!(await ask({ title: 'Apple 연결을 끊을까요?', body: '끊으면 Apple로는 로그인할 수 없어요. 데이터는 그대로예요.', ok: '연결 끊기', danger: true }))) return;
+  try { await api('account?action=apple-unlink', { method: 'POST', body: {} }); toast('Apple 연결을 끊었어요'); renderAccount(); }
+  catch (e) { toast(e.message); }
+});
+
+// ─── 설정 불러오기 (로그인 화면에서도) ───
+async function loadConfig() {
+  try {
+    const r = await fetch(API + '/api/account?action=config');
+    const c = await r.json();
+    if (c && c.apple) CFG.apple = c.apple;
+    if (c && c.pay) CFG.pay = c.pay;
+  } catch (e) { /* 설정을 못 받으면 지금처럼 (Apple 버튼·결제 숨김) */ }
+  const appleOk = appleNative() || (!IN_IOS_APP && CFG.apple.web);
+  $('#au-apple').classList.toggle('hidden', !appleOk);
+  document.documentElement.classList.toggle('no-apple', IN_IOS_APP && !appleNative());
+  payInit();
+}
+
+// ─── 결제 ───
+// 스위치: 서버 PAY_ON=1 일 때만. 아이폰 앱 = StoreKit, 안드로이드 앱 = 구글 Play 결제, 웹 = PG (PAY_WEB=1)
+// 앱 안에서는 그 스토어 가격만 보여 줘요 (다른 곳 가격·링크 안내 없음)
+const payNative = () => (IN_IOS_APP || IN_APP) && typeof (window.GagyebuApp || {}).payLoad === 'function';
+function payInit() {
+  PAY.mode = null; PAY.prices = {};
+  if (CFG.pay.on && payNative()) { try { window.GagyebuApp.payLoad(); } catch (e) {} }   // → window.onPayProducts
+  else if (CFG.pay.on && !IN_IOS_APP && !IN_APP && CFG.pay.web) {
+    PAY.mode = 'web';
+    (CFG.pay.products || []).forEach(p => { PAY.prices[p.id] = { price: p.price.web, currency: 'KRW' }; });
+  }
+  payPaint();
+}
+function payPaint() {
+  document.documentElement.classList.toggle('pay-off', !PAY.mode);
+  renderAiChip();
+  if ($('#sh-ai').classList.contains('open')) renderAiSheet();
+  if ($('#sh-hidebuy').classList.contains('open')) hbPaint();
+}
+const payFmt = (n, p) => (!p || !p.currency || p.currency === 'KRW') ? `${Math.round(n).toLocaleString()}원` : (p.display && n === p.price ? p.display : `${n.toLocaleString()} ${p.currency}`);
+function payPrice(id) {
+  const p = PAY.prices[id];
+  if (!p) return { price: 0, text: '' };
+  return { ...p, text: payFmt(p.price, p) };
+}
+// 앱이 스토어에서 받아 온 상품: [{ id, price, currency, display }]
+window.onPayProducts = list => {
+  PAY.prices = {};
+  (Array.isArray(list) ? list : []).forEach(p => { if (p && p.id) PAY.prices[p.id] = { price: Number(p.price) || 0, currency: p.currency || 'KRW', display: p.display || '' }; });
+  const ok = CFG.pay.on && ['hide5', 'ai_m', 'ai_l'].every(id => PAY.prices[id]);
+  PAY.mode = ok ? (IN_IOS_APP ? 'apple' : 'google') : null;
+  payPaint();
+};
+async function payAccountIds() {
+  if (!S.account || !S.account.payId) { try { S.account = await api('account'); } catch (e) {} }
+  return S.account || {};
+}
+async function payBuy(id) {
+  if (!PAY.mode || PAY.busy) return;
+  if (PAY.mode === 'web') return payWeb(id);
+  const a = await payAccountIds();
+  if (!a.payId) return toast('잠시 후 다시 시도해 주세요');
+  PAY.busy = true; setTimeout(() => { PAY.busy = false; }, 4000);
+  try { window.GagyebuApp.payBuy(id, PAY.mode === 'apple' ? a.payUuid : a.payId); }   // → window.onPayResult
+  catch (e) { PAY.busy = false; toast('결제를 시작하지 못했어요'); }
+}
+// 웹 PG 자리: PG 계약 뒤 결제창 호출을 여기에 넣어요 (결제가 끝나면 서버 pay-web 으로 승인 → 지급)
+async function payWeb(id) { toast('결제는 곧 열려요. 조금만 기다려 주세요 🙏'); }
+// 앱이 알려 주는 결제 결과 (방금 산 것, 또는 앱을 다시 열었을 때 아직 반영 안 된 구매)
+//  아이폰: { platform:'apple', jws, tid }  안드로이드: { platform:'google', product, token }  { cancelled } { pending } { error }
+window.onPayResult = async r => {
+  PAY.busy = false; r = r || {};
+  if (r.cancelled) return;
+  if (r.pending) return toast('결제가 끝나면 바로 반영돼요');
+  if (r.error) return toast(r.error);
+  if (!getToken()) return;
+  try {
+    const d = r.platform === 'apple'
+      ? await api('account?action=pay-apple', { method: 'POST', body: { jws: r.jws } })
+      : await api('account?action=pay-google', { method: 'POST', body: { product: r.product, token: r.token } });
+    if (r.platform === 'apple' && r.tid) { try { window.GagyebuApp.payFinish(String(r.tid)); } catch (e) {} }
+    payGranted(d);
+  } catch (e) { toast(e.message || '구매를 반영하지 못했어요. 앱을 다시 열면 다시 시도해요'); }
+};
+function payGranted(d) {
+  if (!d || !d.product) return;
+  if (d.product === 'hide5') {
+    if ($('#sh-hidebuy').classList.contains('open')) hideBuyPaid(d.hideCredits);
+    else { const me = myProf(); me.settings = { ...(me.settings || {}), hideCredits: d.hideCredits }; toast('숨기기 5회를 채웠어요'); render(); }
+  } else {
+    api('assistant?action=quota', { method: 'POST', body: {} }).then(q => setAi(q.ai)).catch(() => {});
+    toast(d.again ? '이미 반영된 구매예요' : 'AI 토큰을 채웠어요');
+  }
+}
 $('#ac-link').addEventListener('click', async () => {
   const email = ((await ask({ title: '이메일 로그인 만들기', body: '로그인에 쓸 이메일을 입력해 주세요.', ok: '다음', input: { type: 'email', placeholder: 'name@example.com' } })) || '').trim(); if (!email) return;
   const password = (await ask({ title: '비밀번호 정하기', body: '8자 이상으로 정해 주세요.', ok: '만들기', input: { type: 'password', placeholder: '새 비밀번호' } })) || ''; if (!password) return;
@@ -5352,7 +5498,7 @@ function renderAiChip() {
   const chip = $('#ai-chip'); if (!chip) return;
   chip.querySelector('.ai-ring').style.setProperty('--p', pct);
   chip.classList.toggle('low', q.left <= 0 || (free < q.limit * 0.1 && !q.credits));
-  $('#ai-chip-t').textContent = q.left <= 0 ? (IN_IOS_APP ? '0%' : '충전') : free > 0 ? `${100 - pct}%` : kTok(q.credits);
+  $('#ai-chip-t').textContent = q.left <= 0 ? (!PAY.mode ? '0%' : '충전') : free > 0 ? `${100 - pct}%` : kTok(q.credits);
   chip.setAttribute('aria-label', q.left <= 0 ? '이번 주 AI 토큰을 다 썼어요' : free > 0 ? `이번 주 AI 토큰 ${100 - pct}% 남음` : `산 AI 토큰 ${q.credits.toLocaleString()} 남음`);
 }
 function renderAiSheet() {
@@ -5364,14 +5510,14 @@ function renderAiSheet() {
   const days = [...Array(7)].map((_, i) => addDays(q.week, i)), vals = days.map(d => +((q.hist || {})[d] || 0)), t = today();
   const max = Math.max(1, ...vals);
   $('#ai-days').innerHTML = days.map((d, i) => `<div class="${d === t ? 'on' : ''}${d > t ? ' fut' : ''}" title="${d} ${vals[i].toLocaleString()} 토큰"><span>${vals[i] ? kTok(vals[i]) : ''}</span><i style="height:${Math.max(2, Math.round(vals[i] / max * 64))}px"></i>${d === t ? '오늘' : '월화수목금토일'[i]}</div>`).join('');
-  const base = AI_PACKS[0].price / AI_PACKS[0].tokens;
+  const pk = x => payPrice('ai_' + x.id), base = (pk(AI_PACKS[0]).price || AI_PACKS[0].price) / AI_PACKS[0].tokens;
   if (!AI_PACKS.some(x => x.id === S.aiPick)) S.aiPick = AI_PACKS[0].id;
   $('#ai-pack').innerHTML = AI_PACKS.map(x => {
-    const off = Math.round((1 - x.price / x.tokens / base) * 100);
-    return `<button class="hb-card ai-pk${x.id === S.aiPick ? ' on' : ''}" data-pk="${x.id}"><div><b>AI 토큰 ${kTok(x.tokens)}${off > 0 ? ` <em>${off}% 할인</em>` : ''}</b><span>질문 약 ${Math.round(x.tokens / AI_PER_Q)}번 · 산 날부터 1년</span></div><div class="num hb-price">${x.price.toLocaleString()}원</div></button>`;
+    const pr = pk(x), off = Math.round((1 - (pr.price || x.price) / x.tokens / base) * 100);
+    return `<button class="hb-card ai-pk${x.id === S.aiPick ? ' on' : ''}" data-pk="${x.id}"><div><b>AI 토큰 ${kTok(x.tokens)}${off > 0 ? ` <em>${off}% 할인</em>` : ''}</b><span>질문 약 ${Math.round(x.tokens / AI_PER_Q)}번 · 산 날부터 1년</span></div><div class="num hb-price">${pr.text}</div></button>`;
   }).join('');
   const p = AI_PACKS.find(x => x.id === S.aiPick);
-  $('#ai-buy').textContent = `${p.price.toLocaleString()}원 결제하기`;
+  $('#ai-buy').textContent = `${pk(p).text} 결제하기`;
   // 사러 가기는 토큰을 다 썼을 때만 보여요
   const out = q.left <= 0;
   $('#ai-pack').classList.toggle('hidden', !out); $('#ai-buy').classList.toggle('hidden', !out);
@@ -5380,13 +5526,13 @@ function openAi() { renderAiSheet(); openSheet('#sh-ai'); }
 // 채팅방 안내: 무료 토큰을 다 썼어요 (같은 안내가 이어서 쌓이지 않게)
 function aiOutNotice() {
   const last = CH.msgs[CH.msgs.length - 1];
-  if (!(last && last.notice)) CH.msgs.push({ role: 'assistant', local: true, notice: true, content: '이번 주 무료 토큰을 다 썼어요.\n매주 월요일에 다시 채워져요.' + (IN_IOS_APP ? '' : ' 그 전에 더 쓰려면 토큰을 충전할 수 있어요.') });
+  if (!(last && last.notice)) CH.msgs.push({ role: 'assistant', local: true, notice: true, content: '이번 주 무료 토큰을 다 썼어요.\n매주 월요일에 다시 채워져요.' + (!PAY.mode ? '' : ' 그 전에 더 쓰려면 토큰을 충전할 수 있어요.') });
   renderChat();
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-ai-open]')) openAi(); });
 $('#ai-chip').addEventListener('click', openAi);
 $('#ai-pack').addEventListener('click', e => { const b = e.target.closest('[data-pk]'); if (b) { S.aiPick = b.dataset.pk; renderAiSheet(); } });
-$('#ai-buy').addEventListener('click', () => toast('결제는 곧 열려요. 조금만 기다려 주세요 🙏'));
+$('#ai-buy').addEventListener('click', () => payBuy('ai_' + S.aiPick));
 
 async function applyChat() {
   const picked = CH.proposal.changes.filter(c => c.on !== false);
@@ -5968,6 +6114,7 @@ $('#rv-body').addEventListener('input', e => {
 // 홈 화면 앱: 화면을 휴대폰에 저장해서 빠르게 열기
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 
+loadConfig();
 boot();
 </script>
 </body>
