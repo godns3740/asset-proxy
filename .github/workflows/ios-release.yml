@@ -1,0 +1,67 @@
+# 아이폰 앱을 서명해서 App Store Connect(TestFlight)로 올리기. Actions 탭에서 "Run workflow"로 실행.
+# 필요한 Secrets: APPLE_TEAM_ID, APPSTORE_API_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_API_KEY_P8_BASE64
+#  (App Store Connect → 사용자 및 액세스 → 통합 → App Store Connect API 에서 '앱 관리' 권한 키 만들기)
+name: iOS release upload
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: '빌드 번호 (올릴 때마다 커져야 해요. 비우면 실행 번호)'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+      - name: API 키 준비
+        env:
+          P8: ${{ secrets.APPSTORE_API_KEY_P8_BASE64 }}
+          KID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISS: ${{ secrets.APPSTORE_ISSUER_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -z "$P8" ] || [ -z "$KID" ] || [ -z "$ISS" ] || [ -z "$TEAM" ]; then
+            echo "::error::Secrets 4개(APPLE_TEAM_ID, APPSTORE_API_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_API_KEY_P8_BASE64)가 모두 있어야 해요"; exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/keys"
+          echo "$P8" | base64 -d > "$RUNNER_TEMP/keys/AuthKey.p8"
+      - name: XcodeGen
+        run: brew install xcodegen && xcodegen generate
+      - name: 아카이브 (자동 서명)
+        env:
+          KID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISS: ${{ secrets.APPSTORE_ISSUER_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          BUILD_NO: ${{ inputs.build || github.run_number }}
+        run: |
+          set -o pipefail
+          xcodebuild -project MoneyMoney.xcodeproj -scheme MoneyMoney -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/MoneyMoney.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$BUILD_NO" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey.p8" \
+            -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
+            archive | tail -40
+      - name: App Store Connect 로 올리기
+        env:
+          KID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISS: ${{ secrets.APPSTORE_ISSUER_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          /usr/libexec/PlistBuddy -c "Add :teamID string $TEAM" ExportOptions.plist
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/MoneyMoney.xcarchive" \
+            -exportOptionsPlist ExportOptions.plist -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey.p8" \
+            -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" | tail -40
+          echo "올렸어요. App Store Connect → TestFlight 에서 처리되면 심사에 제출할 수 있어요."
+      - name: 키 지우기
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

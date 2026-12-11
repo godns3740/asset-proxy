@@ -1,0 +1,128 @@
+import SwiftUI
+import WebKit
+
+@MainActor
+final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    let view: WKWebView
+    private var loaded = false
+
+    override init() {
+        let cfg = WKWebViewConfiguration()
+        cfg.allowsInlineMediaPlayback = true
+        cfg.websiteDataStore = .default()
+        cfg.applicationNameForUserAgent = "GagyebuApp-iOS/1.0"
+        view = WKWebView(frame: .zero, configuration: cfg)
+        super.init()
+        cfg.userContentController.add(self, name: "gagyebu")
+        cfg.userContentController.addUserScript(WKUserScript(source: Self.bridge(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        view.navigationDelegate = self
+        view.uiDelegate = self
+        view.isOpaque = false
+        view.backgroundColor = UIColor(red: 0x10 / 255, green: 0x10 / 255, blue: 0x14 / 255, alpha: 1)
+        view.scrollView.backgroundColor = view.backgroundColor
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.allowsBackForwardNavigationGestures = false
+        #if DEBUG
+        if #available(iOS 16.4, *) { view.isInspectable = true }
+        #endif
+    }
+
+    /// 웹 화면이 쓰는 window.GagyebuApp (안드로이드 앱과 같은 이름, platform() 만 'ios')
+    private static func bridge() -> String {
+        """
+        (function(){
+          var linked = \(KeyStore.linked ? "true" : "false");
+          function post(m){ try { webkit.messageHandlers.gagyebu.postMessage(m); } catch (e) {} }
+          window.GagyebuApp = {
+            isApp: function(){ return true; },
+            platform: function(){ return 'ios'; },
+            status: function(){ return JSON.stringify({ linked: linked, platform: 'ios' }); },
+            setKey: function(k){ if (k && String(k).length > 10) { linked = true; post({ cmd: 'setKey', key: String(k) }); } },
+            openListenerSettings: function(){ post({ cmd: 'shortcuts' }); },
+            openStatus: function(){ post({ cmd: 'shortcuts' }); }
+          };
+        })();
+        """
+    }
+
+    func loadIfNeeded() {
+        guard !loaded else { return }
+        loaded = true
+        view.load(URLRequest(url: Server.base))
+    }
+
+    /// gagyebu://open?t=로그인키 , gagyebu://link?k=문자키
+    func open(url: URL) {
+        guard url.scheme == "gagyebu" else { return }
+        let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        if let k = q.first(where: { $0.name == "k" })?.value, k.count > 10 { KeyStore.key = k }
+        var target = Server.base
+        if let t = q.first(where: { $0.name == "t" })?.value, !t.isEmpty,
+           let enc = t.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+           let u = URL(string: Server.base.absoluteString + "/#login=" + enc) { target = u }
+        loaded = true
+        view.load(URLRequest(url: target))
+    }
+
+    func resumed() {
+        view.evaluateJavaScript("window.onAppResume && window.onAppResume()", completionHandler: nil)
+    }
+
+    // MARK: 웹 → 앱
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let m = message.body as? [String: Any], let cmd = m["cmd"] as? String else { return }
+        switch cmd {
+        case "setKey":
+            if let k = m["key"] as? String, k.count > 10 { KeyStore.key = k }
+        case "shortcuts":
+            if let u = URL(string: "shortcuts://") { UIApplication.shared.open(u) }
+        default: break
+        }
+    }
+
+    // MARK: 가계부 화면은 앱 안에서, 다른 사이트는 Safari 로
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+        guard let u = a.request.url else { return decisionHandler(.cancel) }
+        let s = u.scheme ?? ""
+        if s == "about" || s == "blob" || s == "data" { return decisionHandler(.allow) }
+        if (s == "https" || s == "http") && u.host == Server.host && a.targetFrame != nil { return decisionHandler(.allow) }
+        if a.targetFrame == nil || u.host != Server.host || !(s == "https" || s == "http") {
+            UIApplication.shared.open(u)
+            return decisionHandler(.cancel)
+        }
+        decisionHandler(.allow)
+    }
+
+    // window.open / target=_blank
+    func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
+        if let u = a.request.url { UIApplication.shared.open(u) }
+        return nil
+    }
+
+    // alert / confirm (웹 화면은 자체 창을 쓰지만 혹시 몰라)
+    func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage msg: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping @MainActor () -> Void) {
+        present(UIAlertController(title: nil, message: msg, preferredStyle: .alert), actions: [("확인", true)]) { _ in completionHandler() }
+    }
+
+    func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage msg: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping @MainActor (Bool) -> Void) {
+        present(UIAlertController(title: nil, message: msg, preferredStyle: .alert), actions: [("취소", false), ("확인", true)], done: completionHandler)
+    }
+
+    private func present(_ ac: UIAlertController, actions: [(String, Bool)], done: @escaping (Bool) -> Void) {
+        for (t, v) in actions { ac.addAction(UIAlertAction(title: t, style: v ? .default : .cancel) { _ in done(v) }) }
+        let root = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
+        guard let top = root else { return done(false) }
+        var p = top
+        while let n = p.presentedViewController { p = n }
+        p.present(ac, animated: true)
+    }
+
+    // 웹 프로세스가 죽으면 다시 불러오기 (흰 화면 방지)
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
+}
+
+struct WebScreen: UIViewRepresentable {
+    @ObservedObject var model: WebModel
+    func makeUIView(context: Context) -> WKWebView { model.loadIfNeeded(); return model.view }
+    func updateUIView(_ v: WKWebView, context: Context) {}
+}
