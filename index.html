@@ -3859,7 +3859,8 @@ function stSalaryFrom(st) {
 // 카드 하나의 이름 (자동 기록이 붙이는 이름과 같게: '삼성카드 (1234)', '카카오뱅크 체크 (1385)')
 // 은행·카드 단계 안의 작은 화면들 (카드값 날짜는 신용카드나 같은 카드사 여러 장일 때만)
 function stSubs(d) {
-  return d.noSalary ? ['cards', 'sms'] : ['salary', 'cards', 'sms'];
+  const l = d.noSalary ? ['cards', 'sms'] : ['salary', 'cards', 'sms'];
+  return PLATFORM === 'pc' ? l.filter(x => x !== 'sms') : l;   // PC는 문자·알림 자동 기록이 없어서 알림 확인 화면을 빼요
 }
 const stCardKey = c => c.key || `${c.issuer}${isCardCo(c.issuer) ? '' : ' 체크'}${c.last4 ? ` (${c.last4})` : ''}`;
 // 알림을 확인할 곳: 카드사 + 월급 통장 + 그 밖에 고른 통장·간편결제
@@ -3894,7 +3895,7 @@ const PLATFORM = (() => {
 const IS_STANDALONE = () => window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 // 처음 설정 순서 (단계 이름): 소개 → 캡처 → 카테고리 → 월급날 → 월급 통장·카드·알림 → (아이폰) 단축어 / (안드로이드) 앱 설치·알림 허용 → 완료
 // 남길 돈은 홈의 '남길 돈 정하기'에서
-const ONB_FLOW = () => ['intro', -1, 3, 'pay', ...(PLATFORM === 'ios' ? [1, 2] : PLATFORM === 'android' ? [1, 'android'] : []), 6];
+const ONB_FLOW = () => ['intro', -1, 3, 'pay', ...(PLATFORM === 'ios' ? [1, 2] : PLATFORM === 'android' ? [1, 'android'] : [1]), 6];
 const APK_URL = '/download/gagyebu.apk';
 const SHORTCUT_URL = '';   // 예: 'https://www.icloud.com/shortcuts/…' — 있으면 '단축어 받기' 버튼으로 바뀜
 // 브라우저 → 앱으로 넘어가기: 로그인 상태를 같이 넘겨서 앱에서 다시 로그인하지 않게. 앱이 없으면 설치 파일로
