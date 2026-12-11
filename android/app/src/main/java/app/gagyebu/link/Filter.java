@@ -16,6 +16,8 @@ final class Filter {
     static final Pattern MONEY_WORD = Pattern.compile("입금|출금|승인|결제|이체|취소|잔액|사용|일시불|할부|송금|충전|환불|지급|보냈|받았|도착");
     // 금융 회사 표시 (메신저·문자 앱에서는 이게 있어야 보냄)
     static final Pattern FIN_SENDER = Pattern.compile("은행|뱅크|카드|금고|증권|농협|수협|신협|저축|우체국|Web발신|KB|NH|IBK|SC제일|페이|토스");
+    // 항목 이름이 붙은 카드사 알림 (하나카드 RCS 문자처럼 보낸 사람이 번호로만 보일 때): "사용처 ... 거래시간 ..." / "거래종류 신용"
+    static final Pattern CARD_FORM = Pattern.compile("(사용처|가맹점)[\\s\\S]{0,80}(거래시간|거래일시|누적금액)|거래종류\\s*(신용|체크)");
     // 메신저·문자 앱 (개인 대화가 섞임)
     static final Pattern CHAT_APPS = Pattern.compile(
             "com\\.kakao\\.talk|com\\.samsung\\.android\\.messaging|com\\.google\\.android\\.apps\\.messaging|com\\.android\\.mms|"
@@ -37,7 +39,7 @@ final class Filter {
             // 문자: [Web발신] 이 있거나 보낸 사람(제목)·첫머리([NH농협] 등)가 금융 회사일 때만. 카카오톡: 알림톡 채널 이름(제목)이 금융 회사일 때만
             // 첫머리는 짧게 봐요: 개인 문자 "용돈 보냈어~ 결제는 카드로 해"의 '카드'에 걸리지 않게
             String head = title + " " + body.substring(0, Math.min(body.length(), 12));
-            if (!FIN_SENDER.matcher(head).find()) return null;
+            if (!FIN_SENDER.matcher(head).find() && !CARD_FORM.matcher(body).find()) return null;
         }
         return text;
     }

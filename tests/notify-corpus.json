@@ -1,45 +1,301 @@
 {
-  "_note": "은행·카드·페이 앱 알림과 문자의 '흔한 모양'을 공개된 예시·경험으로 재구성한 시험용 표본 (이름·번호는 가짜). 실제 문구는 앱 업데이트마다 바뀔 수 있어요. send = 안드로이드 앱이 서버로 보내야 하는지, rule = 서버 문자 규칙만으로 읽혀야 하는지(false면 AI가 읽음)",
-  "samples": [
-    { "pkg": "com.samsung.android.messaging", "title": "1599-3333", "body": "[Web발신]\n[카카오뱅크]\n박*원(1385)\n11/08 00:15\n출금 9,400원\n간편이체(홍길동)\n잔액 1,240,662원", "send": true, "rule": true },
-    { "pkg": "com.samsung.android.messaging", "title": "15881688", "body": "[Web발신]\n신한12/07 14:23\n110-***-123456\n출금 20,000\n잔액 1,234,567\n 홍길동", "send": true, "rule": true },
-    { "pkg": "com.samsung.android.messaging", "title": "1577-6000", "body": "[Web발신]\n현대카드 M 승인\n홍*동\n11,000원 일시불\n12/07 19:47\n신통치킨평택역점\n누적938,040원", "send": true, "rule": true },
-    { "pkg": "com.samsung.android.messaging", "title": "1588-8900", "body": "[Web발신]\n삼성1234승인 홍*동\n12,500원 일시불\n12/07 13:20 스타벅스강남\n누적1,234,000원", "send": true, "rule": false },
-    { "pkg": "com.samsung.android.messaging", "title": "1588-9999", "body": "[Web발신]\nKB국민체크(1234)\n홍*동님\n12/07 08:41\n4,500원\n이디야커피 사용", "send": true, "rule": false },
-    { "pkg": "com.samsung.android.messaging", "title": "1661-2000", "body": "[Web발신]\n[NH농협] 입금30,000원 12/07 10:21 351-****-1234-56 김철수 잔액512,000원", "send": true, "rule": false },
-    { "pkg": "com.samsung.android.messaging", "title": "1599-1111", "body": "[Web발신]\n[하나]12/07 09:12\n출금 15,000원\nGS25역삼점\n잔액 88,000원", "send": true, "rule": false },
-    { "pkg": "com.samsung.android.messaging", "title": "엄마", "body": "용돈 50,000원 보냈어 잘 써~ 결제는 카드로 해", "send": false, "rule": false },
-    { "pkg": "com.samsung.android.messaging", "title": "1588-0000", "body": "(광고)[OO카드] 12월 이벤트! 5만원 이상 결제 시 5,000원 캐시백 무료수신거부 080-000-0000", "send": true, "rule": false, "ad": true },
-
-    { "pkg": "com.kbstar.kbbank", "title": "KB스타뱅킹", "body": "[입금] 1,000,000원 (주)회사이름 잔액 2,345,678원", "send": true, "rule": false },
-    { "pkg": "com.shinhan.sbanking", "title": "입출금 알림", "body": "출금 52,000원 | 신한 110-***-123456 | 12/07 14:23 | 잔액 1,234,567원", "send": true, "rule": false },
-    { "pkg": "com.wooribank.smart.npib", "title": "우리WON뱅킹", "body": "입금 300,000원 김철수 12/07 11:02", "send": true, "rule": false },
-    { "pkg": "com.kebhana.hanapush", "title": "하나은행", "body": "12/07 09:12 출금 15,000원 GS25역삼점 잔액 88,000원", "send": true, "rule": false },
-    { "pkg": "nh.smart.banking", "title": "NH스마트뱅킹", "body": "입금 30,000원 김철수 12/07 10:21 잔액 512,000원", "send": true, "rule": false },
-    { "pkg": "com.ibk.android.ionebank", "title": "i-ONE Bank", "body": "[IBK] 출금 7,800원 카카오페이 12/07 18:30", "send": true, "rule": false },
-    { "pkg": "com.kakaobank.channel", "title": "입금 50,000원", "body": "김철수 → 입출금통장", "send": true, "rule": false },
-    { "pkg": "com.kakaobank.channel", "title": "카카오뱅크", "body": "김철수님에게 20,000원을 보냈어요", "send": true, "rule": false },
-    { "pkg": "viva.republica.toss", "title": "토스", "body": "김철수님이 10,000원을 보냈어요", "send": true, "rule": false },
-    { "pkg": "viva.republica.toss", "title": "토스뱅크", "body": "50,000원 입금 | 김철수 → 토스뱅크 통장", "send": true, "rule": false },
-    { "pkg": "viva.republica.toss", "title": "토스페이", "body": "12,000원 결제 완료 · 쿠팡", "send": true, "rule": false },
-    { "pkg": "com.kbankwith.smartbank", "title": "케이뱅크", "body": "체크카드 승인 6,300원 GS25 12/07 21:10", "send": true, "rule": false },
-    { "pkg": "com.kakao.talk", "title": "카카오페이", "body": "김철수님이 보낸 10,000원이 도착했어요", "send": true, "rule": false },
-    { "pkg": "com.kakaopay.app", "title": "카카오페이", "body": "결제 완료 8,900원 | 배달의민족", "send": true, "rule": false },
-    { "pkg": "com.nhn.android.search", "title": "네이버페이", "body": "네이버페이 결제가 완료되었어요. 23,400원 · 스마트스토어", "send": true, "rule": false },
-    { "pkg": "com.hyundaicard.appcard", "title": "현대카드", "body": "현대카드 승인 홍*동 32,000원 일시불 12/07 12:05 교보문고", "send": true, "rule": false },
-    { "pkg": "kr.co.samsungcard.mpocket", "title": "삼성카드", "body": "[승인] 45,000원 일시불 | 이마트 성수점 | 12/07 16:40", "send": true, "rule": false },
-    { "pkg": "com.lcacApp", "title": "롯데카드", "body": "롯데카드 결제취소 12,000원 12/07 쿠팡", "send": true, "rule": false },
-    { "pkg": "com.kbcard.cxh.appcard", "title": "KB Pay", "body": "결제 9,900원 넷플릭스 12/07", "send": true, "rule": false },
-    { "pkg": "com.smg.kfccu", "title": "MG더뱅킹", "body": "[새마을금고] 출금 100,000원 자동이체 관리비", "send": true, "rule": false },
-    { "pkg": "com.epost.psf.sdsi", "title": "우체국뱅킹", "body": "입금 1,500,000원 급여 12/07", "send": true, "rule": false },
-    { "pkg": "com.kakao.talk", "title": "신한카드", "body": "[신한카드] 홍*동님 승인 18,000원 일시불 12/07 20:11 교촌치킨", "send": true, "rule": false },
-    { "pkg": "com.kakao.talk", "title": "삼성생명", "body": "보험료 52,000원이 출금될 예정입니다", "send": false, "rule": false },
-    { "pkg": "com.kakao.talk", "title": "김철수", "body": "어제 밥값 15,000원 입금했어", "send": false, "rule": false },
-    { "pkg": "com.kakao.talk", "title": "회사 단톡방", "body": "회식비 30,000원 결제했습니다", "send": false, "rule": false },
-    { "pkg": "org.telegram.messenger", "title": "은행 알림", "body": "출금 10,000원", "send": false, "rule": false },
-    { "pkg": "com.coupang.mobile", "title": "쿠팡", "body": "주문하신 상품 결제가 완료되었습니다. 29,800원", "send": true, "rule": false },
-    { "pkg": "com.baemin", "title": "배달의민족", "body": "지금 주문하면 3,000원 할인!", "send": false, "rule": false },
-    { "pkg": "com.kbstar.kbbank", "title": "KB스타뱅킹", "body": "로그인 되었습니다. 본인이 아니면 고객센터로 연락 주세요", "send": false, "rule": false },
-    { "pkg": "com.wooribank.smart.npib", "title": "우리WON뱅킹", "body": "해외승인 USD 12.50 AMAZON.COM 12/07", "send": false, "rule": false, "gap": "외화 결제는 원화 금액이 없어 아직 못 읽어요" }
-  ]
+ "_note": "은행·카드·페이 앱 알림과 문자의 '흔한 모양'을 공개된 예시·경험으로 재구성한 시험용 표본 (이름·번호는 가짜). 실제 문구는 앱 업데이트마다 바뀔 수 있어요. send = 안드로이드 앱이 서버로 보내야 하는지, rule = 서버 문자 규칙만으로 읽혀야 하는지(false면 AI가 읽음)",
+ "samples": [
+  {
+   "pkg": "com.samsung.android.messaging",
+   "title": "1599-3333",
+   "body": "[Web발신]\n[카카오뱅크]\n박*원(1385)\n11/08 00:15\n출금 9,400원\n간편이체(홍길동)\n잔액 1,240,662원",
+   "send": true,
+   "rule": true
+  },
+  {
+   "pkg": "com.samsung.android.messaging",
+   "title": "15881688",
+   "body": "[Web발신]\n신한12/07 14:23\n110-***-123456\n출금 20,000\n잔액 1,234,567\n 홍길동",
+   "send": true,
+   "rule": true
+  },
+  {
+   "pkg": "com.samsung.android.messaging",
+   "title": "1577-6000",
+   "body": "[Web발신]\n현대카드 M 승인\n홍*동\n11,000원 일시불\n12/07 19:47\n신통치킨평택역점\n누적938,040원",
+   "send": true,
+   "rule": true
+  },
+  {
+   "pkg": "com.samsung.android.messaging",
+   "title": "1588-8900",
+   "body": "[Web발신]\n삼성1234승인 홍*동\n12,500원 일시불\n12/07 13:20 스타벅스강남\n누적1,234,000원",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.samsung.android.messaging",
+   "title": "1588-9999",
+   "body": "[Web발신]\nKB국민체크(1234)\n홍*동님\n12/07 08:41\n4,500원\n이디야커피 사용",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.samsung.android.messaging",
+   "title": "1661-2000",
+   "body": "[Web발신]\n[NH농협] 입금30,000원 12/07 10:21 351-****-1234-56 김철수 잔액512,000원",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.samsung.android.messaging",
+   "title": "1599-1111",
+   "body": "[Web발신]\n[하나]12/07 09:12\n출금 15,000원\nGS25역삼점\n잔액 88,000원",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.samsung.android.messaging",
+   "title": "엄마",
+   "body": "용돈 50,000원 보냈어 잘 써~ 결제는 카드로 해",
+   "send": false,
+   "rule": false
+  },
+  {
+   "pkg": "com.samsung.android.messaging",
+   "title": "1588-0000",
+   "body": "(광고)[OO카드] 12월 이벤트! 5만원 이상 결제 시 5,000원 캐시백 무료수신거부 080-000-0000",
+   "send": true,
+   "rule": false,
+   "ad": true
+  },
+  {
+   "pkg": "com.kbstar.kbbank",
+   "title": "KB스타뱅킹",
+   "body": "[입금] 1,000,000원 (주)회사이름 잔액 2,345,678원",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.shinhan.sbanking",
+   "title": "입출금 알림",
+   "body": "출금 52,000원 | 신한 110-***-123456 | 12/07 14:23 | 잔액 1,234,567원",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.wooribank.smart.npib",
+   "title": "우리WON뱅킹",
+   "body": "입금 300,000원 김철수 12/07 11:02",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.kebhana.hanapush",
+   "title": "하나은행",
+   "body": "12/07 09:12 출금 15,000원 GS25역삼점 잔액 88,000원",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "nh.smart.banking",
+   "title": "NH스마트뱅킹",
+   "body": "입금 30,000원 김철수 12/07 10:21 잔액 512,000원",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.ibk.android.ionebank",
+   "title": "i-ONE Bank",
+   "body": "[IBK] 출금 7,800원 카카오페이 12/07 18:30",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.kakaobank.channel",
+   "title": "입금 50,000원",
+   "body": "김철수 → 입출금통장",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.kakaobank.channel",
+   "title": "카카오뱅크",
+   "body": "김철수님에게 20,000원을 보냈어요",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "viva.republica.toss",
+   "title": "토스",
+   "body": "김철수님이 10,000원을 보냈어요",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "viva.republica.toss",
+   "title": "토스뱅크",
+   "body": "50,000원 입금 | 김철수 → 토스뱅크 통장",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "viva.republica.toss",
+   "title": "토스페이",
+   "body": "12,000원 결제 완료 · 쿠팡",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.kbankwith.smartbank",
+   "title": "케이뱅크",
+   "body": "체크카드 승인 6,300원 GS25 12/07 21:10",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.kakao.talk",
+   "title": "카카오페이",
+   "body": "김철수님이 보낸 10,000원이 도착했어요",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.kakaopay.app",
+   "title": "카카오페이",
+   "body": "결제 완료 8,900원 | 배달의민족",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.nhn.android.search",
+   "title": "네이버페이",
+   "body": "네이버페이 결제가 완료되었어요. 23,400원 · 스마트스토어",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.hyundaicard.appcard",
+   "title": "현대카드",
+   "body": "현대카드 승인 홍*동 32,000원 일시불 12/07 12:05 교보문고",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "kr.co.samsungcard.mpocket",
+   "title": "삼성카드",
+   "body": "[승인] 45,000원 일시불 | 이마트 성수점 | 12/07 16:40",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.lcacApp",
+   "title": "롯데카드",
+   "body": "롯데카드 결제취소 12,000원 12/07 쿠팡",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.kbcard.cxh.appcard",
+   "title": "KB Pay",
+   "body": "결제 9,900원 넷플릭스 12/07",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.smg.kfccu",
+   "title": "MG더뱅킹",
+   "body": "[새마을금고] 출금 100,000원 자동이체 관리비",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.epost.psf.sdsi",
+   "title": "우체국뱅킹",
+   "body": "입금 1,500,000원 급여 12/07",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.kakao.talk",
+   "title": "신한카드",
+   "body": "[신한카드] 홍*동님 승인 18,000원 일시불 12/07 20:11 교촌치킨",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.kakao.talk",
+   "title": "삼성생명",
+   "body": "보험료 52,000원이 출금될 예정입니다",
+   "send": false,
+   "rule": false
+  },
+  {
+   "pkg": "com.kakao.talk",
+   "title": "김철수",
+   "body": "어제 밥값 15,000원 입금했어",
+   "send": false,
+   "rule": false
+  },
+  {
+   "pkg": "com.kakao.talk",
+   "title": "회사 단톡방",
+   "body": "회식비 30,000원 결제했습니다",
+   "send": false,
+   "rule": false
+  },
+  {
+   "pkg": "org.telegram.messenger",
+   "title": "은행 알림",
+   "body": "출금 10,000원",
+   "send": false,
+   "rule": false
+  },
+  {
+   "pkg": "com.coupang.mobile",
+   "title": "쿠팡",
+   "body": "주문하신 상품 결제가 완료되었습니다. 29,800원",
+   "send": true,
+   "rule": false
+  },
+  {
+   "pkg": "com.baemin",
+   "title": "배달의민족",
+   "body": "지금 주문하면 3,000원 할인!",
+   "send": false,
+   "rule": false
+  },
+  {
+   "pkg": "com.kbstar.kbbank",
+   "title": "KB스타뱅킹",
+   "body": "로그인 되었습니다. 본인이 아니면 고객센터로 연락 주세요",
+   "send": false,
+   "rule": false
+  },
+  {
+   "pkg": "com.wooribank.smart.npib",
+   "title": "우리WON뱅킹",
+   "body": "해외승인 USD 12.50 AMAZON.COM 12/07",
+   "send": false,
+   "rule": false,
+   "gap": "외화 결제는 원화 금액이 없어 아직 못 읽어요"
+  },
+  {
+   "pkg": "com.samsung.android.messaging",
+   "title": "하나카드",
+   "body": "승인\n금액 7,890원\n카드 하나9*8*\n손님명 박*찬\n거래종류 신용\n거래구분 일시불\n사용처 쿠팡(와우멤버십)\n거래시간 12/07 11:00\n누적금액 575,545원",
+   "send": true,
+   "rule": true
+  },
+  {
+   "pkg": "com.samsung.android.messaging",
+   "title": "1800-1111",
+   "body": "승인 금액 6,100원 카드 하나9*8* 손님명 박*찬 거래종류 신용 거래구분 일시불 사용처 티머니택시(법인)_2 거래시간 12/10 22:10 누적금액 581,645원",
+   "send": true,
+   "rule": true
+  },
+  {
+   "pkg": "com.samsung.android.messaging",
+   "title": "엄마",
+   "body": "오늘 마트에서 사용처 물어보니까 3,000원 결제했대",
+   "send": false,
+   "rule": false
+  }
+ ]
 }
