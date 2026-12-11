@@ -4609,7 +4609,7 @@ async function sendChat(text) {
   CH.busy = false; renderChat();
 }
 // ─── AI 토큰: 오늘 무료분 + 산 토큰 (서버가 기록, 여기선 보여 주기만) ─────
-const AI_DAILY = 100000, AI_PACK = { tokens: 1000000, price: 4900 };
+const AI_DAILY = 100000, AI_PACK = { tokens: 300000, price: 4900 };
 const kTok = n => n >= 10000 ? `${(n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '')}만` : n.toLocaleString();
 function aiQuota() {
   if (S.ai && S.ai.day === today()) return S.ai;
