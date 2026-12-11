@@ -2044,10 +2044,10 @@ const HOLIDAYS = new Set([
 const FIXED_HOLIDAYS = ['01-01','03-01','05-05','06-06','08-15','10-03','10-09','12-25'];
 const isOffDay = ds => { const d = parseD(ds).getDay(); return d === 0 || d === 6 || HOLIDAYS.has(ds) || FIXED_HOLIDAYS.includes(ds.slice(5)); };
 function expectedPayday(key) {
-  const day = Number(S.profile && S.profile.payday) || PAYDAY, after = S.profile && S.profile.payday_rule === 'after';
+  const day = Number(S.profile && S.profile.payday) || PAYDAY, rule = (S.profile && S.profile.payday_rule) || 'before', after = rule === 'after';
   const last = new Date(+key.slice(0, 4), +key.slice(5, 7), 0).getDate();
   let ds = `${key}-${pad(Math.min(day, last))}`;
-  while (isOffDay(ds)) ds = addDays(ds, after ? 1 : -1);
+  while (rule !== 'same' && isOffDay(ds)) ds = addDays(ds, after ? 1 : -1);   // same: 주말·공휴일이어도 그날 받아요
   return ds;
 }
 function cycleRange(key) {
@@ -3985,8 +3985,9 @@ function renderSetup() {
       <div class="st-desc">${sal ? `캡처에서 <b>${sal.day}일</b>에 들어온 월급을 찾았어요.` : '월급날부터 다음 월급날 전날까지를 한 달로 계산해요.'}</div>
       <div class="pay-grid">${Array.from({ length: 31 }, (_, k) => `<button data-payday="${k + 1}" class="${+d.payday === k + 1 ? 'on' : ''}">${k + 1}</button>`).join('')}</div>
       <div class="field" style="margin-top:22px"><label>월급날이 주말·공휴일이면</label><div class="seg" style="display:flex">
-        <button data-rule="before" class="${d.payday_rule === 'before' ? 'on' : ''}" style="flex:1">앞당겨 받아요</button>
-        <button data-rule="after" class="${d.payday_rule === 'after' ? 'on' : ''}" style="flex:1">미뤄서 받아요</button></div></div>
+        <button data-rule="before" class="${d.payday_rule === 'before' ? 'on' : ''}" style="flex:1">앞당겨요</button>
+        <button data-rule="same" class="${d.payday_rule === 'same' ? 'on' : ''}" style="flex:1">그날 받아요</button>
+        <button data-rule="after" class="${d.payday_rule === 'after' ? 'on' : ''}" style="flex:1">미뤄요</button></div></div>
       <div class="field"><label>통장 예금주 이름 (선택)</label><input class="input" data-k="owner_name" value="${esc(d.owner_name)}" placeholder="예: 홍길동">
         <div class="sub" style="font-size:12px;margin-top:6px">내 통장끼리 옮긴 돈을 수입·지출로 세지 않게 할 때 써요.</div></div>`;
   }
@@ -4037,8 +4038,9 @@ function renderSetup() {
     <div class="field"><label>이름 (앱에 보이는 이름)</label><input class="input" data-k="display_name" value="${esc(d.display_name)}"></div>
     <div class="field"><label>월급날 (매달 며칠)</label><input class="input num" data-k="payday" inputmode="numeric" value="${esc(d.payday)}"></div>
     <div class="field"><label>월급날이 주말·공휴일이면</label><div class="seg" style="display:flex">
-      <button data-rule="before" class="${d.payday_rule === 'before' ? 'on' : ''}" style="flex:1">앞당겨 받아요</button>
-      <button data-rule="after" class="${d.payday_rule === 'after' ? 'on' : ''}" style="flex:1">미뤄서 받아요</button></div></div>
+      <button data-rule="before" class="${d.payday_rule === 'before' ? 'on' : ''}" style="flex:1">앞당겨요</button>
+        <button data-rule="same" class="${d.payday_rule === 'same' ? 'on' : ''}" style="flex:1">그날 받아요</button>
+      <button data-rule="after" class="${d.payday_rule === 'after' ? 'on' : ''}" style="flex:1">미뤄요</button></div></div>
     <div class="field"><label>통장 예금주 이름 (실명)</label><input class="input" data-k="owner_name" value="${esc(d.owner_name)}" placeholder="예: 양성재">
       <div class="sub" style="font-size:12px;margin-top:6px">내 통장끼리 옮긴 돈을 수입·지출로 잘못 세지 않게 할 때 써요.</div></div>
     <div class="field"><label>월급 문자에 찍히는 이름 (선택)</label><input class="input" data-k="salaryNames" value="${esc(d.salaryNames)}" placeholder="예: (주)회사이름">
@@ -4189,7 +4191,7 @@ function renderSetup() {
     }
     b.innerHTML = `<div class="st-title">준비 끝 🎉</div><div class="st-desc">아래 내용으로 저장할게요.</div>
     <div class="card">
-      ${stLine('월급날', `매달 ${esc(d.payday)}일 · 주말이면 ${d.payday_rule === 'after' ? '미룸' : '앞당김'}`)}
+      ${stLine('월급날', `매달 ${esc(d.payday)}일 · 주말이면 ${d.payday_rule === 'after' ? '미룸' : d.payday_rule === 'same' ? '그날' : '앞당김'}`)}
       ${d.cardList.length ? stLine('카드', esc(d.cardList.map(c => `${c.issuer} ${c.kind === 'credit' ? '신용' : '체크'}`).join(', '))) : ''}
       ${d.salaryBank ? stLine('월급 통장', esc(d.salaryBank)) : ''}
       ${stLine('새 카테고리', `${nc}개`)}

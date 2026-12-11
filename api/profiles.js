@@ -58,7 +58,7 @@ export default async function handler(req, res) {
       }
       const body = Object.fromEntries(Object.entries(req.body || {}).filter(([k]) => FIELDS.includes(k)));
       if (body.payday !== undefined) body.payday = Math.min(31, Math.max(1, parseInt(body.payday, 10) || 25));
-      if (body.payday_rule !== undefined && !['before', 'after'].includes(body.payday_rule)) delete body.payday_rule;
+      if (body.payday_rule !== undefined && !['before', 'after', 'same'].includes(body.payday_rule)) delete body.payday_rule;
       if (body.settings && typeof body.settings === 'object') body.settings = await keepPrivate(who, body.settings);
       const r = await fetch(`${base}?owner=eq.${encodeURIComponent(who)}`, { method: 'PATCH', headers: headers(), body: JSON.stringify(body) });
       return res.status(r.ok ? 200 : 500).json(await r.json());

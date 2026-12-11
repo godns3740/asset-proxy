@@ -36,11 +36,11 @@ export const addDays = (s, n) => { const d = parseD(s); d.setUTCDate(d.getUTCDat
 export const ymShift = (key, n) => { let [y, m] = key.split('-').map(Number); m += n; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return `${y}-${pad(m)}`; };
 export const todayKST = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 const isOffDay = ds => { const d = parseD(ds).getUTCDay(); return d === 0 || d === 6 || HOLIDAYS.has(ds) || FIXED_HOLIDAYS.includes(ds.slice(5)); };
-// 월급날 (주말·공휴일이면 rule 에 따라 앞당기거나 미룸). 그 달에 없는 날짜(31일 등)는 말일로
+// 월급날 (주말·공휴일이면 rule 에 따라 앞당기거나(before) 미루거나(after) 그대로(same)). 그 달에 없는 날짜(31일 등)는 말일로
 export function expectedPayday(key, payday = PAYDAY, rule = 'before') {
   const last = new Date(Date.UTC(+key.slice(0, 4), +key.slice(5, 7), 0)).getUTCDate();
   let ds = `${key}-${pad(Math.min(payday, last))}`;
-  while (isOffDay(ds)) ds = addDays(ds, rule === 'after' ? 1 : -1);
+  while (rule !== 'same' && isOffDay(ds)) ds = addDays(ds, rule === 'after' ? 1 : -1);   // same: 주말·공휴일이어도 그날
   return ds;
 }
 
