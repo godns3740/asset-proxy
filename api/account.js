@@ -2,6 +2,8 @@ import { randomBytes } from 'crypto';
 import { sendMail } from './_mail.js';
 import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPassword, isLegacyUser } from './_auth.js';
 import { supportAction, adminAction, deleteOwnerData, isAdmin } from './_support.js';
+import { appleReady, verifyIdToken, exchangeCode, revoke as appleRevoke, seal, unseal, SERVICES_ID, BUNDLE_ID } from './_apple.js';
+import { payConfig, payAccount, payUuid, confirmApple, confirmGoogle, confirmWeb, appleNotify } from './_pay.js';
 
 // 계정: 회원가입·로그인·로그아웃, 단축어 키, 함께 쓰기(초대 코드)
 // POST /api/account?action=signup  { email, password, name }        → { token }
@@ -21,6 +23,14 @@ import { supportAction, adminAction, deleteOwnerData, isAdmin } from './_support
 // GET  /auth/kakao?code&state  (= ?action=kakao-callback)  카카오가 돌려보내는 곳. 결과를 기록하고 안내 화면
 // POST /api/account?action=kakao-poll  { state }         → { pending } | { token, isNew } | { linked }
 // POST /api/account?action=kakao-unlink                   카카오 연결 끊기 (다른 로그인 방법이 있을 때만)
+// Apple 로그인 (api/_apple.js 의 환경변수. 애플에 등록할 Return URL: https://<주소>/auth/apple)
+// POST /api/account?action=apple-start  { mode }        → { url, state }   웹: 애플 화면으로 (결과는 kakao-poll 로 받아요)
+// POST /auth/apple  (= ?action=apple-callback)          애플이 form_post 로 돌려보내는 곳
+// POST /api/account?action=apple-native { idToken, code, name, mode }  아이폰 앱 네이티브 창 → { token, isNew } | { linked }
+// POST /api/account?action=apple-unlink                  애플 연결 끊기 (다른 로그인 방법이 있을 때만, 애플 쪽 연결도 해제)
+// GET  /api/account?action=config                        → { apple: { web, native }, pay }   (로그인 없이: 화면에 버튼을 보일지)
+// 결제 (api/_pay.js): pay-apple { jws } · pay-google { product, token } · pay-web { … } → { ok, product, hideCredits }
+// POST /api/account?action=pay-apple-notify { signedPayload }   애플 서버 알림 (환불)
 // 문의하기·기록 못 한 알림(support*)과 운영자 화면(admin*): api/_support.js
 const enc = encodeURIComponent;
 const db = (path, opts = {}) => fetch(`${DB()}/${path}`, { ...opts, headers: dbHeaders() });
@@ -81,9 +91,8 @@ async function kakaoUser(req, code) {
   const nick = (u.kakao_account && u.kakao_account.profile && u.kakao_account.profile.nickname) || (u.properties && u.properties.nickname) || '';
   return { id: String(u.id), nick: String(nick).trim().slice(0, 20) };
 }
-async function kakaoCallback(req, res) {
-  const q = req.query || {};
-  const page = (title, msg, state) => {
+// 소셜 로그인 결과 화면 (카카오·애플 공통). 일반 브라우저면 바로 가계부로, 앱에서 넘어온 경우엔 돌아가는 버튼
+function authPage(res, title, msg, state) {
     const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
@@ -96,8 +105,12 @@ a{display:inline-block;background:#3182f6;color:#fff;text-decoration:none;paddin
 <script>(function(){var st=${JSON.stringify(state || '')},k=null;try{k=JSON.parse(localStorage.getItem('mm_kakao')||'null')}catch(e){}
 if(st&&k&&k.state===st&&!k.ext){location.replace('/#kakao='+encodeURIComponent(st));return}
 var a=document.getElementById('act');if(/Android/i.test(navigator.userAgent))a.innerHTML='<a href="intent://open#Intent;scheme=gagyebu;package=app.gagyebu;end">머니머니 앱으로 돌아가기</a>';
+else if(/iPhone|iPad/.test(navigator.userAgent))a.innerHTML='<a href="gagyebu://open">머니머니 앱으로 돌아가기</a><a href="/" style="background:#2b2b33">웹에서 열기</a>';
 else a.innerHTML='<a href="/">머니머니 열기</a>';})();</script></body></html>`);
-  };
+}
+async function kakaoCallback(req, res) {
+  const q = req.query || {};
+  const page = (title, msg, state) => authPage(res, title, msg, state);
   const state = String(q.state || '');
   const st = state ? await kakaoState(state) : null;
   if (!st || !/^(login|link)$/.test(st.label || '')) return page('다시 시도해 주세요', '로그인 시간이 지났어요.\n머니머니에서 카카오 로그인을 다시 눌러 주세요.', '');
@@ -131,6 +144,78 @@ else a.innerHTML='<a href="/">머니머니 열기</a>';})();</script></body></ht
     return page(isNew ? '가입했어요' : '로그인했어요', '머니머니로 돌아가 주세요.', state);
   } catch (e) {
     console.error('kakao', e.message);
+    await finish('err:' + e.message).catch(() => {});
+    return page('로그인하지 못했어요', e.message + '\n다시 시도해 주세요.', state);
+  }
+}
+
+// ── Apple 로그인 ──
+// 연결 기록: kind 'apple', token_hash 'apple:'+sha256(애플 sub), label 이메일(또는 'Apple')
+//           kind 'aref',  token_hash 'aref:'+sha256(sub), label { c: client_id, t: 암호화한 refresh_token }  (탈퇴·연결 해제 때 애플에 알림)
+const appleIdHash = sub => 'apple:' + hashToken('apple:' + sub);
+const appleRefHash = sub => 'aref:' + hashToken('aref:' + sub);
+const appleRedirect = req => `https://${req.headers['x-forwarded-host'] || req.headers.host}/auth/apple`;
+async function appleOwnerOf(sub) {
+  const idh = appleIdHash(sub);
+  const f = await db(`app_tokens?select=owner,token_hash&token_hash=eq.${enc(idh)}&kind=eq.apple&limit=1`).then(r => r.json());
+  return Array.isArray(f) && f[0] && f[0].token_hash === idh ? f[0].owner : null;
+}
+async function appleSave(owner, a, refresh, clientId) {
+  await db(`app_tokens?owner=eq.${enc(owner)}&kind=in.(apple,aref)`, { method: 'DELETE' });   // 한 계정에 애플 하나
+  const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: appleIdHash(a.sub), owner, kind: 'apple', label: a.email || 'Apple' }) });
+  if (!r.ok) throw new Error('애플 연결을 저장하지 못했어요');
+  if (refresh) await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: appleRefHash(a.sub), owner, kind: 'aref', label: JSON.stringify({ c: clientId, t: seal(refresh) }) }) });
+}
+// 애플 쪽 연결 해제 (탈퇴·연결 끊기)
+async function appleRevokeFor(owner) {
+  const rows = await db(`app_tokens?select=label&owner=eq.${enc(owner)}&kind=eq.aref`).then(r => r.json()).catch(() => []);
+  for (const row of rows || []) {
+    try { const j = JSON.parse(row.label || '{}'); await appleRevoke(unseal(j.t), j.c); } catch (e) { console.error('apple revoke', e.message); }
+  }
+}
+// 로그인·가입·연결 공통. 결과: { owner, isNew } | { linked: true }
+async function appleSignIn(a, { mode, owner: me, name, refresh, clientId }) {
+  const linkedOwner = await appleOwnerOf(a.sub);
+  if (mode === 'link') {
+    if (linkedOwner && linkedOwner !== me) throw new Error('이미 다른 머니머니 계정에 연결된 애플 계정이에요');
+    await appleSave(me, a, refresh, clientId);
+    return { linked: true };
+  }
+  if (linkedOwner) {
+    if (refresh) await appleSave(linkedOwner, a, refresh, clientId);   // 새 refresh_token 으로 바꿔 둠
+    return { owner: linkedOwner, isNew: false };
+  }
+  // 처음이면 가입. 같은 이메일 계정이 있어도 자동으로 합치지 않아요 (계정 화면에서 직접 연결)
+  const owner = 'u_' + randomBytes(6).toString('hex');
+  const pr = await db('profiles', { method: 'POST', body: JSON.stringify({ owner, display_name: String(name || '').trim().slice(0, 20) || '나', payday: 25, payday_rule: 'before', settings: {}, setup_done: false, household: 'h-' + owner }) });
+  if (!pr.ok) throw new Error('가입하지 못했어요');
+  await appleSave(owner, a, refresh, clientId);
+  return { owner, isNew: true };
+}
+const nameOf = n => {
+  if (!n) return '';
+  if (typeof n === 'string') { try { n = JSON.parse(n); } catch (e) { return n; } }
+  const nm = n.name || n;
+  return [nm.lastName || nm.familyName, nm.firstName || nm.givenName].filter(Boolean).join('') || '';
+};
+async function appleCallback(req, res) {
+  const b = req.body || {}, q = { ...(req.query || {}), ...(typeof b === 'object' ? b : {}) };
+  const page = (title, msg, state) => authPage(res, title, msg, state);
+  const state = String(q.state || '');
+  const st = state ? await kakaoState(state) : null;
+  if (!st || !/^a(login|link)$/.test(st.label || '')) return page('다시 시도해 주세요', '로그인 시간이 지났어요.\n머니머니에서 Apple 로그인을 다시 눌러 주세요.', '');
+  const finish = async (label, owner) => { await db(`app_tokens?token_hash=eq.${st.h}`, { method: 'PATCH', body: JSON.stringify(owner ? { label, owner } : { label }) }); };
+  if (q.error || !q.code) { await finish('err:Apple 로그인을 취소했어요'); return page('취소했어요', '머니머니로 돌아가 주세요.', state); }
+  try {
+    const nonce = hashToken('apple-nonce:' + state);
+    const a = await verifyIdToken(q.id_token, [SERVICES_ID()], nonce);
+    const tk = await exchangeCode(q.code, SERVICES_ID(), appleRedirect(req));
+    const r = await appleSignIn(a, { mode: st.label === 'alink' ? 'link' : 'login', owner: st.owner, name: nameOf(q.user), refresh: tk.refresh_token, clientId: SERVICES_ID() });
+    if (r.linked) { await finish('done:link'); return page('Apple을 연결했어요', '이제 Apple로도 로그인할 수 있어요.\n머니머니로 돌아가 주세요.', state); }
+    await finish(r.isNew ? 'done:login:new' : 'done:login', r.owner);
+    return page(r.isNew ? '가입했어요' : '로그인했어요', '머니머니로 돌아가 주세요.', state);
+  } catch (e) {
+    console.error('apple', e.message);
     await finish('err:' + e.message).catch(() => {});
     return page('로그인하지 못했어요', e.message + '\n다시 시도해 주세요.', state);
   }
@@ -174,6 +259,39 @@ export default async function handler(req, res) {
     }
 
     if (action === 'kakao-callback') return kakaoCallback(req, res);
+    if (action === 'apple-callback') return appleCallback(req, res);
+    if (req.method === 'GET' && action === 'config') {
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      return res.status(200).json({ apple: appleReady(), pay: payConfig() });
+    }
+    if (req.method === 'POST' && action === 'pay-apple-notify') {
+      try { return res.status(200).json(await appleNotify(body.signedPayload)); }
+      catch (e) { console.error('apple notify', e.message); return fail(res, 400, e.message); }
+    }
+    if (req.method === 'POST' && action === 'apple-start') {
+      if (!appleReady().web) return fail(res, 503, 'Apple 로그인 준비 중이에요');
+      const mode = body.mode === 'link' ? 'link' : 'login';
+      let owner = '-';
+      if (mode === 'link') { if (!(await requireAuth(req, res))) return; owner = req.owner; }
+      await db(`app_tokens?kind=eq.kstate&created_at=lt.${enc(new Date(Date.now() - 3600e3).toISOString())}`, { method: 'DELETE' }).catch(() => {});
+      const state = newToken();
+      const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: hashToken(state), owner, kind: 'kstate', label: 'a' + mode }) });
+      if (!r.ok) return fail(res, 500, '잠시 후 다시 시도해 주세요');
+      const url = 'https://appleid.apple.com/auth/authorize?' + new URLSearchParams({ client_id: SERVICES_ID(), redirect_uri: appleRedirect(req), response_type: 'code id_token', response_mode: 'form_post', scope: 'name email', state, nonce: hashToken('apple-nonce:' + state) });
+      return res.status(200).json({ ok: true, url, state });
+    }
+    if (req.method === 'POST' && action === 'apple-native') {
+      if (!appleReady().native) return fail(res, 503, 'Apple 로그인 준비 중이에요');
+      const mode = body.mode === 'link' ? 'link' : 'login';
+      if (mode === 'link' && !(await requireAuth(req, res))) return;
+      try {
+        const a = await verifyIdToken(body.idToken, [BUNDLE_ID()]);
+        const tk = body.code ? await exchangeCode(body.code, BUNDLE_ID()).catch(e => { console.error('apple code', e.message); return {}; }) : {};
+        const r = await appleSignIn(a, { mode, owner: req.owner, name: nameOf(body.name), refresh: tk.refresh_token, clientId: BUNDLE_ID() });
+        if (r.linked) return res.status(200).json({ ok: true, linked: true });
+        return res.status(200).json({ ok: true, token: await issueToken(r.owner), isNew: r.isNew });
+      } catch (e) { return fail(res, 400, e.message); }
+    }
     if (req.method === 'POST' && action === 'kakao-start') {
       if (!process.env.KAKAO_REST_KEY) return fail(res, 503, '카카오 로그인 준비 중이에요');
       const mode = body.mode === 'link' ? 'link' : 'login';
@@ -230,7 +348,9 @@ export default async function handler(req, res) {
       const u = ur.ok ? (await ur.json())[0] : null;
       const kr = await db(`app_tokens?select=label&owner=eq.${enc(me)}&kind=eq.kakao&limit=1`);
       const k = kr.ok ? (await kr.json())[0] : null;
-      return res.status(200).json({ owner: me, email: u ? u.email : null, kakao: k ? (k.label || '카카오') : null, legacy: isLegacyUser(me), admin: isAdmin(me), household: req.household, members: req.members });
+      const ar = await db(`app_tokens?select=label&owner=eq.${enc(me)}&kind=eq.apple&limit=1`);
+      const ap = ar.ok ? (await ar.json())[0] : null;
+      return res.status(200).json({ owner: me, email: u ? u.email : null, kakao: k ? (k.label || '카카오') : null, apple: ap ? (ap.label || 'Apple') : null, payId: payAccount(me), payUuid: payUuid(me), legacy: isLegacyUser(me), admin: isAdmin(me), household: req.household, members: req.members });
     }
     if (action.startsWith('support')) return supportAction(req, res, action, body);
     if (action.startsWith('admin')) return adminAction(req, res, action, body, { sendReset });
@@ -281,9 +401,12 @@ export default async function handler(req, res) {
       await db(`app_invites?code=eq.${enc(code)}`, { method: 'PATCH', body: JSON.stringify({ used_by: me, used_at: new Date().toISOString() }) });
       return res.status(200).json({ ok: true });
     }
-    if (action === 'kakao-unlink') {
+    if (action === 'kakao-unlink' || action === 'apple-unlink') {
+      const kind = action === 'kakao-unlink' ? 'kakao' : 'apple', other = kind === 'kakao' ? 'apple' : 'kakao';
       const u = await db(`app_users?select=owner&owner=eq.${enc(me)}&limit=1`).then(r => r.json());
-      if (!u[0] && !isLegacyUser(me)) return fail(res, 400, '카카오로만 로그인하고 있어요. 이메일 로그인을 먼저 만들어 주세요');
+      const o = await db(`app_tokens?select=owner&owner=eq.${enc(me)}&kind=eq.${other}&limit=1`).then(r => r.json());
+      if (!u[0] && !o[0] && !isLegacyUser(me)) return fail(res, 400, `${kind === 'kakao' ? '카카오' : 'Apple'}로만 로그인하고 있어요. 다른 로그인 방법을 먼저 만들어 주세요`);
+      if (kind === 'apple') { await appleRevokeFor(me); await db(`app_tokens?owner=eq.${enc(me)}&kind=in.(apple,aref)`, { method: 'DELETE' }); return res.status(200).json({ ok: true }); }
       await db(`app_tokens?owner=eq.${enc(me)}&kind=eq.kakao`, { method: 'DELETE' });
       return res.status(200).json({ ok: true });
     }
@@ -293,12 +416,22 @@ export default async function handler(req, res) {
       const u = await db(`app_users?select=pw_hash&owner=eq.${enc(me)}&limit=1`).then(r => r.json());
       if (u[0]) { if (!checkPassword(password, u[0].pw_hash)) { await sleep(600); return fail(res, 401, '비밀번호가 맞지 않아요'); } }
       else {
-        // 카카오로만 가입한 사람: 비밀번호 대신 '탈퇴' 입력으로 확인
-        const kk = await db(`app_tokens?select=owner&owner=eq.${enc(me)}&kind=eq.kakao&limit=1`).then(r => r.json());
+        // 카카오·애플로만 가입한 사람: 비밀번호 대신 '탈퇴' 입력으로 확인
+        const kk = await db(`app_tokens?select=owner&owner=eq.${enc(me)}&kind=in.(kakao,apple)&limit=1`).then(r => r.json());
         if (!kk[0] || String(body.confirm || '').trim() !== '탈퇴') return fail(res, 401, "확인을 위해 '탈퇴'라고 입력해 주세요");
       }
+      await appleRevokeFor(me);   // 애플 로그인을 썼다면 애플 쪽 연결도 해제 (App Store 심사 5.1.1)
       try { await deleteOwnerData(me); } catch (e) { return fail(res, 500, e.message); }
       return res.status(200).json({ ok: true });
+    }
+    if (action === 'pay-apple' || action === 'pay-google' || action === 'pay-web') {
+      if (!payConfig().on) return fail(res, 403, '결제가 아직 열리지 않았어요');
+      try {
+        const out = action === 'pay-apple' ? await confirmApple(me, body.jws)
+          : action === 'pay-google' ? await confirmGoogle(me, String(body.product || ''), String(body.token || ''))
+          : await confirmWeb(me, body);
+        return res.status(200).json(out);
+      } catch (e) { return fail(res, e.status || 400, e.message); }
     }
     if (action === 'leave') {
       await db(`profiles?owner=eq.${enc(me)}`, { method: 'PATCH', body: JSON.stringify({ household: 'h-' + me }) });

@@ -1,10 +1,13 @@
 import SwiftUI
 import WebKit
+import WidgetKit
 
 @MainActor
 final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     let view: WKWebView
     private var loaded = false
+    private let apple = AppleLogin()
+    private lazy var pay = Pay { [weak self] fn, v in self?.js(fn, v) }
 
     override init() {
         let cfg = WKWebViewConfiguration()
@@ -37,6 +40,11 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
             isApp: function(){ return true; },
             platform: function(){ return 'ios'; },
             status: function(){ return JSON.stringify({ linked: linked, platform: 'ios' }); },
+            appleSignIn: function(mode){ post({ cmd: 'apple', mode: String(mode || 'login') }); },
+            payLoad: function(){ post({ cmd: 'payLoad' }); },
+            payBuy: function(id, acct){ post({ cmd: 'payBuy', id: String(id), acct: String(acct || '') }); },
+            payFinish: function(tid){ post({ cmd: 'payFinish', tid: String(tid) }); },
+            setWidget: function(j){ post({ cmd: 'widget', json: String(j) }); },
             setKey: function(k){ if (k && String(k).length > 10) { linked = true; post({ cmd: 'setKey', key: String(k) }); } },
             openListenerSettings: function(){ post({ cmd: 'shortcuts' }); },
             openStatus: function(){ post({ cmd: 'shortcuts' }); }
@@ -64,6 +72,12 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         view.load(URLRequest(url: target))
     }
 
+    /// 웹 화면의 window[fn](값) 부르기
+    func js(_ fn: String, _ value: Any) {
+        guard let d = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]), let j = String(data: d, encoding: .utf8) else { return }
+        view.evaluateJavaScript("window.\(fn) && window.\(fn)(\(j))", completionHandler: nil)
+    }
+
     func resumed() {
         view.evaluateJavaScript("window.onAppResume && window.onAppResume()", completionHandler: nil)
     }
@@ -74,6 +88,16 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         switch cmd {
         case "setKey":
             if let k = m["key"] as? String, k.count > 10 { KeyStore.key = k }
+        case "apple":
+            apple.start { [weak self] r in self?.js("onAppleNative", r) }
+        case "payLoad":
+            pay.load()
+        case "payBuy":
+            if let id = m["id"] as? String { pay.buy(id, account: m["acct"] as? String ?? "") }
+        case "payFinish":
+            if let t = m["tid"] as? String { pay.finish(t) }
+        case "widget":
+            if let j = m["json"] as? String, Snapshot.save(json: j) { WidgetCenter.shared.reloadAllTimelines() }
         case "shortcuts":
             if let u = URL(string: "shortcuts://") { UIApplication.shared.open(u) }
         default: break

@@ -15,8 +15,8 @@ android {
         applicationId 'app.gagyebu'
         minSdk 26
         targetSdk 36
-        versionCode 6
-        versionName '0.3.1'
+        versionCode 7
+        versionName '0.4.0'
     }
 
     signingConfigs {
@@ -41,4 +41,9 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    // 구글 Play 결제 (앱 안 구매: 숨기기 5회, AI 토큰). 확인·지급·소진은 서버가 해요 (api/_pay.js)
+    implementation 'com.android.billingclient:billing:7.1.1'
 }

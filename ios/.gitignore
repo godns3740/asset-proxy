@@ -2,3 +2,6 @@ MoneyMoney.xcodeproj/
 MoneyMoney/Info.plist
 build/
 DerivedData/
+MoneyMoney/*.entitlements
+MoneyMoneyWidget/Info.plist
+MoneyMoneyWidget/*.entitlements

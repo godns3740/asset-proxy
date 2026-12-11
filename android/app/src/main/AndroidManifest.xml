@@ -53,5 +53,18 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- 홈 화면 위젯: 이번 달 쓸 수 있는 돈 -->
+        <receiver
+            android:name=".Widget"
+            android:exported="false"
+            android:label="쓸 수 있는 돈">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
+        </receiver>
     </application>
 </manifest>

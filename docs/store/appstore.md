@@ -39,7 +39,7 @@ App Store Connect(appstoreconnect.apple.com)에 그대로 붙여 넣을 수 있�
 | 마케팅 URL | https://asset-proxy-uhid.vercel.app |
 | 개인정보 처리방침 URL | https://asset-proxy-uhid.vercel.app/privacy.html |
 | 가격 | 무료 |
-| 앱 내 구입 | 없음 (아래 6번) |
+| 앱 내 구입 | 소모품 3개 — 숨기기 5회 4,400원, AI 토큰 50만 11,000원, 150만 29,000원 (아래 6번, `payments.md`) |
 | 수출 규정 | 암호화: 표준 HTTPS 만 사용 → Info.plist 에 `ITSAppUsesNonExemptEncryption = NO` 넣어 둠 (제출 때 질문 안 나옴) |
 
 **프로모션 텍스트 (170자)**
@@ -113,8 +113,9 @@ App Store Connect(appstoreconnect.apple.com)에 그대로 붙여 넣을 수 있�
 | 금융 정보 › 기타 금융 정보 (거래내역·자산·고정지출) | 예 | 아니요 | 앱 기능 |
 | 사용자 콘텐츠 › 사진 (캡처 올리기, 읽은 뒤 저장 안 함) | 예 | 아니요 | 앱 기능 |
 | 사용자 콘텐츠 › 기타 사용자 콘텐츠 (은행 문자 내용, 채팅, 문의) | 예 | 아니요 | 앱 기능, 고객 지원 |
-| 식별자 › 사용자 ID (카카오 회원번호, 웹에서 카카오로 가입한 경우) | 예 | 아니요 | 앱 기능 |
-| 위치, 연락처, 검색 기록, 건강, 진단, 구매 내역 | 수집 안 함 | – | – |
+| 식별자 › 사용자 ID (카카오 회원번호·Apple 사용자 ID, 그걸로 로그인한 경우) | 예 | 아니요 | 앱 기능 |
+| 구매 항목 › 구매 내역 (앱 내 구입한 상품·금액) | 예 | 아니요 | 앱 기능 |
+| 위치, 연락처, 검색 기록, 건강, 진단 | 수집 안 함 | – | – |
 
 앱 안의 `PrivacyInfo.xcprivacy`(개인정보 매니페스트)도 같은 내용으로 넣어 뒀어요.
 
@@ -136,6 +137,8 @@ Native features beyond the web content:
   (Message contains "Web발신" → Run Immediately → MoneyMoney "은행 문자 기록" with Shortcut Input).
   Korean banks and card companies send a text message for every transaction, so purchases are recorded automatically.
   The app never reads the Messages database; the user chooses what to pass in the Shortcuts app.
+- Home screen / lock screen widget showing how much the user can spend today.
+- Sign in with Apple (native) is offered next to Kakao login.
 
 How to test without a Korean bank account:
 1. Log in with the demo account above.
@@ -145,7 +148,10 @@ How to test without a Korean bank account:
 4. Run it. The dialog shows "식비 -12,000원 (스타벅스)" and the transaction appears in the app's 내역 tab.
 
 Account deletion: More (더보기) → 계정 → 회원 탈퇴.
-No in-app purchases are offered in the iOS app.
+In-app purchases (consumables): 숨기기 5회 (hide5), AI 토큰 50만 (ai_m), AI 토큰 150만 (ai_l).
+- hide5: 더보기 (More) → "짝꿍 몰래 숨기기" → "더 채우기" → "4,400원 결제하기".
+- AI tokens: AI tab → "AI 토큰" chip (top right) → choose a pack → "결제하기".
+Purchases are verified on our server (signed transaction) before credits are granted.
 ```
 
 ---
@@ -155,19 +161,17 @@ No in-app purchases are offered in the iOS app.
 | 지침 | 위험 | 대비 |
 |---|---|---|
 | 4.2 최소 기능 (웹 감싸기) | 웹사이트를 그대로 보여 주는 앱은 반려될 수 있어요 | 단축어 동작(App Intent)으로 문자 자동 기록 — 웹으로는 못 하는 기능. 메모에 테스트 방법을 적어 둠 |
-| 4.8 로그인 서비스 | 카카오 로그인을 쓰면 'Sign in with Apple' 같은 대안도 있어야 해요 | 아이폰 앱 안에서는 카카오 버튼을 숨기고 이메일 로그인만 보여 줘요. **카카오로만 가입한 사람**은 웹(사파리)에서 더보기 → 계정 → '이메일로 로그인할 수 있게 만들기'를 먼저 해야 앱에서 로그인할 수 있어요 |
-| 3.1.1 앱 내 구입 | 디지털 상품(숨기기 횟수, AI 토큰)을 앱 밖 결제로 팔면 반려 | 아이폰 앱 안에서는 결제 버튼·충전 안내를 모두 숨겨요. 매달 무료분만 써요 |
-| 3.1.3 여러 플랫폼 | 웹에서 산 횟수·토큰을 앱에서 쓰는 건, 같은 상품을 앱 안 구입으로도 팔아야 허용돼요 | 결제를 열 때 결정: StoreKit 앱 내 구입을 붙이거나, 한국 'StoreKit 외부 구입 링크' 권한을 신청 |
+| 4.8 로그인 서비스 | 카카오 로그인을 쓰면 'Sign in with Apple' 같은 대안도 있어야 해요 | **Apple로 로그인**을 카카오보다 위에 둬요 (`apple-login.md`). Apple 설정 전에는 아이폰 앱에서 카카오 버튼을 숨기고 이메일 로그인만 보여 줘요 |
+| 3.1.1 앱 내 구입 | 디지털 상품(숨기기 횟수, AI 토큰)을 앱 밖 결제로 팔면 반려 | 아이폰 앱 안에서는 StoreKit 가격만 보여 주고, 웹 결제 안내·링크는 없어요. 결제를 켜기 전(`PAY_ON`)에는 버튼을 모두 숨겨요 |
+| 3.1.3 여러 플랫폼 | 웹에서 산 횟수·토큰을 앱에서 쓰는 건, 같은 상품을 앱 안 구입으로도 팔면 허용돼요 | 같은 상품 3개를 앱 내 구입으로도 팔아요 |
 | 5.1.1 계정 삭제 | 앱 안에서 탈퇴할 수 있어야 해요 | 더보기 → 계정 → 회원 탈퇴 있음 |
 | 2.1 완성도 | 심사 중 서버가 멈추거나 빈 화면 | 심사 기간엔 Vercel·Supabase 상태 확인. 웹 프로세스가 죽으면 앱이 자동으로 다시 불러와요 |
 
 ---
 
-## 6. 앱 안 결제 (결정 필요)
+## 6. 앱 안 결제
 
-지금 아이폰 앱은 결제 화면을 숨겨 두었어요. 나중에 아이폰 앱에서도 팔려면 둘 중 하나를 골라요.
-- **StoreKit 앱 내 구입** (소모품 3개: 숨기기 5회, AI 토큰 2종) — 수수료 15%(소규모 사업자 프로그램 신청 시). 서버에서 영수증 확인(App Store Server API) 추가 필요
-- **한국 외부 구입 링크 권한** (StoreKit External Purchase Link Entitlement, 한국) — 앱 안에서 PG 결제 페이지로 보낼 수 있어요. 수수료 26%, 신청·승인 필요
+**StoreKit 앱 내 구입**으로 만들어 뒀어요 (소모품 3개). 서버가 애플 서명을 확인하고 횟수·토큰을 채워요. 가격 계산, 설정 순서, 체크리스트는 [`payments.md`](payments.md) 에 있어요.
 
 ---
 
@@ -181,4 +185,6 @@ No in-app purchases are offered in the iOS app.
 - [ ] 내 아이폰에서: 로그인, 자동화 만들기, 은행 문자 한 번 받아 보기, 캡처 올리기, 탈퇴 메뉴 확인
 - [ ] 심사용 계정 (예시 내역 몇 개 넣어 두기)
 - [ ] 개인정보처리방침 〔저장 지역〕 채우기
+- [ ] Apple로 로그인 설정 (`apple-login.md`)
+- [ ] 앱 내 구입 준비 (`payments.md` 체크리스트) — 첫 버전과 같이 제출
 - [ ] 스크린샷 · 설명 · 개인정보 답변 · 심사 메모 입력 → 제출
