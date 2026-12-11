@@ -10,7 +10,7 @@ const headers = () => ({ apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE
 const enc = s => encodeURIComponent(s);
 
 export const AI_WEEKLY = 500_000;                      // 한 주(월요일~일요일) 무료 토큰
-export const AI_PACK = { tokens: 500_000, price: 4900 };  // 추가 토큰 묶음. 원가 약 2,900원 (Opus 입력 $4/MTok 기준)
+export const AI_PACK = { tokens: 500_000, price: 7900 };  // 추가 토큰 묶음. 원가 약 2,900원 (Opus 입력 $4/MTok 기준)
 export const AI_KEYS = ['aiUsage', 'aiHist', 'aiCredits'];
 
 const todayKST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);

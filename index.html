@@ -1035,6 +1035,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .ai-days .on{color:var(--text,inherit);font-weight:600}
 .ai-days .fut{opacity:.45}
 .ai-note{font-size:12px;line-height:1.6;margin-bottom:14px;word-break:keep-all}
+.ch-topup{align-self:flex-start;margin:-2px 0 0 4px}
 .chat-cost{align-self:flex-start;font-size:11px;color:var(--muted);margin:-4px 0 0 6px}
 .pair-tg .pr-ic{font-size:22px}
 /* 사람 전환: 위에서 내려오는 알림 + 화면이 살짝 줄었다 커짐 */
@@ -4446,7 +4447,7 @@ $('#c-del').addEventListener('click', deleteCat);
 const CH = { msgs: [], busy: false, proposal: null, shown: 0, pend: [] };
 function renderChat() {
   const log = $('#ch-log');
-  log.innerHTML = CH.msgs.map((m, k) => `${m.imgs && m.imgs.length ? `<div class="chat-imgs${k >= CH.shown ? ' pop' : ''}">${m.imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>` : ''}${m.text === '' ? '' : `<div class="chat-msg ${m.role === 'user' ? 'user' : 'bot'}${k >= CH.shown ? ' pop' : ''}">${esc(m.text != null ? m.text : m.content)}</div>${m.spent ? `<div class="chat-cost">${m.spent.toLocaleString()} 토큰</div>` : ''}`}`).join('')
+  log.innerHTML = CH.msgs.map((m, k) => `${m.imgs && m.imgs.length ? `<div class="chat-imgs${k >= CH.shown ? ' pop' : ''}">${m.imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>` : ''}${m.text === '' ? '' : `<div class="chat-msg ${m.role === 'user' ? 'user' : 'bot'}${k >= CH.shown ? ' pop' : ''}">${esc(m.text != null ? m.text : m.content)}</div>${m.notice ? '<button class="btn ghost small ch-topup" data-ai-open>토큰 충전하기</button>' : ''}${m.spent ? `<div class="chat-cost">${m.spent.toLocaleString()} 토큰</div>` : ''}`}`).join('')
     + (CH.proposal ? `<div class="chat-prop"><div style="font-size:13px;font-weight:600;margin-bottom:4px">바꿀 내용</div>
         ${CH.proposal.changes.map((c, k) => `<label><input type="checkbox" data-ch-pick="${k}" ${c.on !== false ? 'checked' : ''}><span>${esc(c.label || `${c.action} ${c.table}`)}</span></label>`).join('')}
         <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost small" id="ch-skip" style="flex:1">안 할래요</button><button class="btn primary small" id="ch-apply" style="flex:1">적용</button></div></div>` : '')
@@ -4573,7 +4574,7 @@ async function sendChat(text) {
   text = (text || '').trim();
   const files = CH.pend;
   if ((!text && !files.length) || CH.busy) return;
-  if (aiQuota().left <= 0) return openAi();
+  if (aiQuota().left <= 0) return aiOutNotice();
   if (files.length && readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
   if (CH.proposal) { CH.msgs.push({ role: 'assistant', content: '(제안은 적용하지 않았어요)' }); CH.proposal = null; }
   CH.pend = []; renderPend();
@@ -4604,13 +4605,18 @@ async function sendChat(text) {
     setAi(r.ai);
     CH.proposal = r.proposal && r.proposal.changes && r.proposal.changes.length ? r.proposal : null;
   } catch (e) {
-    if (e.data && e.data.needTokens) { CH.msgs.pop(); setAi(e.data.ai); openAi(); }
+    if (e.data && e.data.needTokens) {   // 보낸 말과 사진은 입력칸으로 돌려놔요
+      CH.msgs.pop(); setAi(e.data.ai);
+      if (text) $('#ch-text').value = text;
+      CH.pend = files; renderPend();
+      CH.busy = false; aiOutNotice(); openAi(); return;
+    }
     else CH.msgs.push({ role: 'assistant', content: '⚠️ ' + e.message, local: true });
   }
   CH.busy = false; renderChat();
 }
 // ─── AI 토큰: 오늘 무료분 + 산 토큰 (서버가 기록, 여기선 보여 주기만) ─────
-const AI_WEEKLY = 500000, AI_PACK = { tokens: 500000, price: 4900 };
+const AI_WEEKLY = 500000, AI_PACK = { tokens: 500000, price: 7900 };
 const weekOf = d => addDays(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7));   // 그 주 월요일
 const kTok = n => n >= 10000 ? `${(n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '')}만` : n.toLocaleString();
 function aiQuota() {
@@ -4654,6 +4660,13 @@ function renderAiSheet() {
   $('#ai-pack').classList.toggle('hidden', !out); $('#ai-buy').classList.toggle('hidden', !out);
 }
 function openAi() { renderAiSheet(); openSheet('#sh-ai'); }
+// 채팅방 안내: 무료 토큰을 다 썼어요 (같은 안내가 이어서 쌓이지 않게)
+function aiOutNotice() {
+  const last = CH.msgs[CH.msgs.length - 1];
+  if (!(last && last.notice)) CH.msgs.push({ role: 'assistant', local: true, notice: true, content: '이번 주 무료 토큰을 다 썼어요.\n매주 월요일에 다시 채워져요. 그 전에 더 쓰려면 토큰을 충전할 수 있어요.' });
+  renderChat();
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-ai-open]')) openAi(); });
 $('#ai-chip').addEventListener('click', openAi);
 $('#ai-buy').addEventListener('click', () => toast('결제는 곧 열려요. 조금만 기다려 주세요 🙏'));
 
