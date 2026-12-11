@@ -62,17 +62,17 @@ async function allRows(path, page = 1000) {
 }
 
 // 자동 기록에 실패한 알림을 남김 (14일 지나면 지워짐, 사람마다 최대 50개). 실패해도 조용히
-export async function recordMissed(owner, text, meta = {}, ownerName = '') {
+export async function recordMissed(owner, text, meta = {}, ownerName = '', opts = {}) {
   try {
     const since = new Date(Date.now() - MISSED_DAYS * 86400e3).toISOString();
     await db(`app_feedback?owner=eq.${enc(owner)}&kind=eq.missed&shared=eq.false&created_at=lt.${since}`, { method: 'DELETE' });
     const body = maskText(text, ownerName);
     // 같은 글자가 이미 있으면 다시 넣지 않음 (같은 알림이 두 번 오는 경우)
     const dup = await rows(`app_feedback?select=id&owner=eq.${enc(owner)}&kind=eq.missed&body=eq.${enc(body)}&limit=1`);
-    if (dup[0]) return;
+    if (dup[0]) { if (opts.shared) await db(`app_feedback?id=eq.${dup[0].id}`, { method: 'PATCH', body: JSON.stringify({ shared: true, status: 'open' }) }); return; }
     const old = await rows(`app_feedback?select=id&owner=eq.${enc(owner)}&kind=eq.missed&shared=eq.false&order=created_at.desc&offset=${MISSED_MAX - 1}`);
     if (old.length) await db(`app_feedback?id=in.(${old.map(o => o.id).join(',')})`, { method: 'DELETE' });
-    await db('app_feedback', { method: 'POST', body: JSON.stringify({ owner, kind: 'missed', body, meta }) });
+    await db('app_feedback', { method: 'POST', body: JSON.stringify({ owner, kind: 'missed', body, meta, ...(opts.shared ? { shared: true, status: 'open' } : {}) }) });
   } catch (e) { /* 표가 없거나 DB 오류: 기록 실패 응답은 그대로 */ }
 }
 
