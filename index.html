@@ -1033,6 +1033,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .ai-days i{width:100%;max-width:26px;min-height:2px;border-radius:6px 6px 2px 2px;background:var(--accent-dim)}
 .ai-days .on i{background:var(--accent)}
 .ai-days .on{color:var(--text,inherit);font-weight:600}
+.ai-days .fut{opacity:.45}
 .ai-note{font-size:12px;line-height:1.6;margin-bottom:14px;word-break:keep-all}
 .chat-cost{align-self:flex-start;font-size:11px;color:var(--muted);margin:-4px 0 0 6px}
 .pair-tg .pr-ic{font-size:22px}
@@ -1247,7 +1248,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 
     <!-- MORE -->
     <section id="v-chat" data-view class="hidden">
-      <div class="top"><h1>무엇을 도와드릴까요?</h1><button class="ai-chip" id="ai-chip" aria-label="오늘 AI 토큰 사용량"><span class="ai-ring"><i></i></span><b id="ai-chip-t">AI 토큰</b></button></div>
+      <div class="top"><h1>무엇을 도와드릴까요?</h1><button class="ai-chip" id="ai-chip" aria-label="이번 주 AI 토큰 사용량"><span class="ai-ring"><i></i></span><b id="ai-chip-t">AI 토큰</b></button></div>
       <div id="ch-home">
         <div class="ch-acts">
           <button data-act="add"><i>✏️</i><b>내역 직접 추가</b><span>손으로 바로 적어요</span></button>
@@ -1433,13 +1434,13 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   <div class="grab"></div>
   <h3>AI 토큰</h3>
   <div class="ai-today">
-    <div class="ai-row"><span>오늘 무료</span><b class="num" id="ai-used"></b></div>
+    <div class="ai-row"><span>이번 주 무료</span><b class="num" id="ai-used"></b></div>
     <div class="ai-bar"><i id="ai-bar"></i></div>
-    <div class="ai-row muted" style="font-size:12px"><span id="ai-reset">매일 자정에 다시 채워져요</span><span id="ai-credits"></span></div>
+    <div class="ai-row muted" style="font-size:12px"><span id="ai-reset">매주 월요일에 다시 채워져요</span><span id="ai-credits"></span></div>
   </div>
-  <div class="ai-h">최근 7일</div>
+  <div class="ai-h">이번 주 날마다 쓴 양</div>
   <div class="ai-days" id="ai-days"></div>
-  <div class="sub ai-note">AI 대화와 사진으로 내역 읽기에 토큰을 써요. 문자·알림 자동 기록은 토큰을 쓰지 않아요.<br>오늘 무료분을 다 쓰면 산 토큰에서 빠져요.</div>
+  <div class="sub ai-note">AI 대화와 사진으로 내역 읽기에 토큰을 써요. 문자·알림 자동 기록은 토큰을 쓰지 않아요.<br>이번 주 무료분을 다 쓰면 산 토큰에서 빠져요.</div>
   <div class="hb-card"><div><b id="ai-pack-n">AI 토큰 추가</b><span>다 쓸 때까지 기간 제한 없이 써요</span></div><div class="num hb-price" id="ai-pack-p"></div></div>
   <div class="sheet-actions">
     <button class="btn ghost" data-close>닫기</button>
@@ -4609,19 +4610,21 @@ async function sendChat(text) {
   CH.busy = false; renderChat();
 }
 // ─── AI 토큰: 오늘 무료분 + 산 토큰 (서버가 기록, 여기선 보여 주기만) ─────
-const AI_DAILY = 100000, AI_PACK = { tokens: 300000, price: 4900 };
+const AI_WEEKLY = 500000, AI_PACK = { tokens: 300000, price: 4900 };
+const weekOf = d => addDays(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7));   // 그 주 월요일
 const kTok = n => n >= 10000 ? `${(n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '')}만` : n.toLocaleString();
 function aiQuota() {
-  if (S.ai && S.ai.day === today()) return S.ai;
-  const st = myProf().settings || {}, d = today();
-  const used = st.aiUsage && st.aiUsage.day === d ? Math.max(0, +st.aiUsage.used || 0) : 0;
+  const d = today(), w = weekOf(d);
+  if (S.ai && S.ai.week === w) return S.ai;
+  const st = myProf().settings || {}, u = st.aiUsage || {};
+  const used = (u.week || (u.day ? weekOf(u.day) : '')) === w ? Math.max(0, +u.used || 0) : 0;
   const credits = Math.max(0, +st.aiCredits || 0);
-  return { day: d, used, limit: AI_DAILY, credits, left: Math.max(0, AI_DAILY - used) + credits, hist: { ...(st.aiHist || {}), [d]: used }, pack: AI_PACK };
+  return { day: d, week: w, used, limit: AI_WEEKLY, credits, left: Math.max(0, AI_WEEKLY - used) + credits, hist: { ...(st.aiHist || {}) }, pack: AI_PACK };
 }
 function setAi(q) {
   if (!q) return;
   S.ai = q;
-  const me = myProf(); if (me.owner) me.settings = { ...(me.settings || {}), aiUsage: { day: q.day, used: q.used }, aiCredits: q.credits, aiHist: q.hist };
+  const me = myProf(); if (me.owner) me.settings = { ...(me.settings || {}), aiUsage: { week: q.week, used: q.used }, aiCredits: q.credits, aiHist: q.hist };
   renderAiChip();
   if ($('#sh-ai').classList.contains('open')) renderAiSheet();
 }
@@ -4631,7 +4634,7 @@ function renderAiChip() {
   chip.querySelector('.ai-ring').style.setProperty('--p', pct);
   chip.classList.toggle('low', q.left <= 0 || (free < q.limit * 0.1 && !q.credits));
   $('#ai-chip-t').textContent = q.left <= 0 ? '충전' : free > 0 ? `${100 - pct}%` : kTok(q.credits);
-  chip.setAttribute('aria-label', q.left <= 0 ? '오늘 AI 토큰을 다 썼어요' : free > 0 ? `오늘 AI 토큰 ${100 - pct}% 남음` : `산 AI 토큰 ${q.credits.toLocaleString()} 남음`);
+  chip.setAttribute('aria-label', q.left <= 0 ? '이번 주 AI 토큰을 다 썼어요' : free > 0 ? `이번 주 AI 토큰 ${100 - pct}% 남음` : `산 AI 토큰 ${q.credits.toLocaleString()} 남음`);
 }
 function renderAiSheet() {
   const q = aiQuota(), over = q.used >= q.limit;
@@ -4639,9 +4642,9 @@ function renderAiSheet() {
   $('#ai-bar').style.width = Math.min(100, q.used / q.limit * 100) + '%';
   $('#ai-bar').parentElement.classList.toggle('over', over);
   $('#ai-credits').textContent = q.credits ? `산 토큰 ${q.credits.toLocaleString()} 남음` : '';
-  const days = [...Array(7)].map((_, i) => addDays(today(), i - 6)), vals = days.map(d => +((q.hist || {})[d] || 0));
-  const max = Math.max(q.limit, ...vals);
-  $('#ai-days').innerHTML = days.map((d, i) => `<div class="${i === 6 ? 'on' : ''}" title="${d} ${vals[i].toLocaleString()} 토큰"><span>${vals[i] ? kTok(vals[i]) : ''}</span><i style="height:${Math.max(2, Math.round(vals[i] / max * 64))}px"></i>${i === 6 ? '오늘' : `${+d.slice(8)}일`}</div>`).join('');
+  const days = [...Array(7)].map((_, i) => addDays(q.week, i)), vals = days.map(d => +((q.hist || {})[d] || 0)), t = today();
+  const max = Math.max(1, ...vals);
+  $('#ai-days').innerHTML = days.map((d, i) => `<div class="${d === t ? 'on' : ''}${d > t ? ' fut' : ''}" title="${d} ${vals[i].toLocaleString()} 토큰"><span>${vals[i] ? kTok(vals[i]) : ''}</span><i style="height:${Math.max(2, Math.round(vals[i] / max * 64))}px"></i>${d === t ? '오늘' : '월화수목금토일'[i]}</div>`).join('');
   const p = q.pack || AI_PACK;
   $('#ai-pack-n').textContent = `AI 토큰 ${kTok(p.tokens)}`;
   $('#ai-pack-p').textContent = `${p.price.toLocaleString()}원`;
