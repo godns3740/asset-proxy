@@ -181,7 +181,9 @@ export default async function handler(req, res) {
   const appName = fromApp ? String(body.app || '').slice(0, 40) : '';
   // 처음 보는 은행·카드 문자도 놓치지 않게: 문자 규칙으로 못 읽었지만 돈 얘기(금액 + 입금·결제 같은 단어)면 AI로 한 번 더 읽음
   const looksMoney = MONEY_AMOUNT.test(text) && MONEY_WORD.test(text);
-  if ((fromApp && !/Web\s*발신/.test(text)) || (looksMoney && (!p.ok || WEAK_MERCHANT.test(p.merchant || '')))) {
+  // 항목 이름으로 정확히 읽힌 카드 알림(하나카드 RCS 등)은 AI를 다시 부르지 않음
+  const sure = p.ok && p.labeled && !WEAK_MERCHANT.test(p.merchant || '');
+  if (!sure && ((fromApp && !/Web\s*발신/.test(text)) || (looksMoney && (!p.ok || WEAK_MERCHANT.test(p.merchant || ''))))) {
     const ai = await parsePush(text, profile.owner_name, appName);
     if (ai && (ai.ok || !p.ok)) p = ai;
   }

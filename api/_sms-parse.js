@@ -48,12 +48,41 @@ function parseCardSms(lines, text, now) {
   };
 }
 
+// 항목 이름이 붙은 카드 알림 (하나카드 RCS 문자 등):
+// "승인 / 금액 7,890원 / 카드 하나9*8* / 거래종류 신용 / 거래구분 일시불 / 사용처 쿠팡(와우멤버십) / 거래시간 12/07 11:00 / 누적금액 575,545원"
+// 줄바꿈이 있든 한 줄로 붙어 오든 항목 이름으로 읽어요.
+const CARD_LABELS = ['금액', '카드', '손님명', '고객명', '거래종류', '거래구분', '사용처', '가맹점', '거래시간', '거래일시', '누적금액', '승인번호'];
+function parseLabeledCard(text, now) {
+  if (!/(사용처|가맹점명?)/.test(text) || !/(^|\s)금액/.test(text)) return null;
+  const flat = text.replace(/\[Web\s*발신\]/g, ' ').replace(/\s+/g, ' ');
+  const lab = CARD_LABELS.join('|');
+  const field = name => { const m = flat.match(new RegExp(`(?:^|\\s)(?:${name})\\s*:?\\s+(.+?)(?=\\s+(?:${lab})(?:\\s|:|$)|$)`)); return m ? m[1].trim() : ''; };
+  const am = field('금액').match(/([\d,]+)\s*원/);
+  const amount = am ? parseInt(am[1].replace(/,/g, ''), 10) : 0;
+  if (!amount) return null;
+  const merchant = field('사용처|가맹점') || '알 수 없음';
+  const isCancel = /취소/.test(flat.slice(0, 40)) || /취소/.test(field('거래구분'));
+  const when = field('거래시간|거래일시').match(/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})/);
+  const date = when ? resolveDate(+when[1], +when[2], now) : resolveDate(kstNow().getUTCMonth() + 1, kstNow().getUTCDate(), now);
+  const time = when ? `${when[3].padStart(2, '0')}:${when[4]}` : null;
+  const kindTxt = field('거래종류') + ' ' + field('거래구분');
+  const credit = !/체크/.test(kindTxt + flat) && /신용|일시불|할부/.test(kindTxt);
+  return {
+    ok: true, kind: isCancel ? '취소' : '승인', isCancel, type: '지출', amount, date, time, merchant,
+    payment: credit ? '신용카드' : '체크카드', isSelfTransfer: false, isSafebox: false, balance: null, bank: '',
+    card: field('카드').replace(/\s.*$/, ''), isCardSms: true, labeled: true,
+  };
+}
+
 export function parseSms(text, now, opts = {}) {
   if (!text || typeof text !== 'string') return { ok: false, reason: '문자 내용이 비어 있어요' };
   const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
     .filter(s => !/^\[Web\s*발신\]$/.test(s));
 
   if (AD_SMS.test(text) && !/잔액/.test(text)) return { ok: false, reason: '광고·안내 문자라 기록하지 않았어요' };
+
+  const labeled = parseLabeledCard(text, now);
+  if (labeled) return labeled;
 
   const card = parseCardSms(lines, text, now);
   if (card) return card;
