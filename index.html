@@ -1148,12 +1148,17 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 /* 내역 상세: 문장으로 보여 주고, 단어를 누르면 고쳐요 */
 #sh-tx.detail #sh-tx-title,#sh-tx.detail #t-type{display:none}
 .t-head{display:flex;align-items:center;gap:10px;margin:2px 0 6px}
-.t-ic{flex:0 0 36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;background:var(--surface2);color:var(--sub)}
 .t-memo{flex:1;min-width:0;border:0;border-bottom:1.5px solid transparent;border-radius:0;background:none;color:var(--text);font:inherit;font-size:17px;font-weight:600;padding:6px 0;text-overflow:ellipsis;transition:border-color .15s}
 .t-memo::placeholder{color:var(--muted);font-weight:500}
 .t-memo:focus{outline:0;border-bottom-color:var(--accent)}
-.t-pen{flex:0 0 auto;border:0;background:none;color:var(--muted);font-size:15px;padding:6px 2px 6px 8px;cursor:pointer}
-.t-head:focus-within .t-pen{color:var(--accent)}
+.t-name,.t-pen{display:none}
+/* 상세: 제목은 글자로만 보이고, 연필을 눌러야 고쳐요 */
+#sh-tx.detail .t-head:not(.editing) .t-memo{display:none}
+#sh-tx.detail .t-head:not(.editing) .t-name{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:19px;font-weight:700;letter-spacing:-.02em;padding:6px 0}
+#sh-tx.detail .t-head:not(.editing) .t-name.empty{color:var(--muted);font-weight:600}
+#sh-tx.detail .t-head:not(.editing) .t-pen{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;margin-left:-2px;border:0;border-radius:50%;background:var(--surface2);color:var(--text);cursor:pointer;padding:0}
+#sh-tx.detail .t-pen:active{opacity:.6}
+.t-say .say-date{color:var(--sub);font-size:15px;font-weight:600}
 .t-amt{display:flex;align-items:center;margin-bottom:14px}
 .t-sign{font-size:32px;font-weight:700;letter-spacing:-.04em;margin-right:1px}
 .sheet .t-amt .amount-input{flex:0 1 auto;field-sizing:content;min-width:1ch;max-width:78%;border:0;background:none;box-shadow:none;padding:4px 0;font-size:32px;font-weight:700;color:var(--text);letter-spacing:-.04em}
@@ -1625,12 +1630,12 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
     <button data-t="지출" class="exp on">지출</button>
     <button data-t="수입" class="inc">수입</button>
   </div>
-  <div class="t-head"><span class="t-ic" id="t-ic"></span><input class="t-memo" id="t-memo" placeholder="어디서 썼나요?" autocomplete="off" enterkeyhint="done" aria-label="어디서 썼는지 (제목)"><button type="button" class="t-pen" id="t-pen" aria-label="제목 고치기">✎</button></div>
+  <div class="t-head" id="t-head"><input class="t-memo" id="t-memo" placeholder="어디서 썼나요?" autocomplete="off" enterkeyhint="done" aria-label="어디서 썼는지 (제목)"><span class="t-name" id="t-name"></span><button type="button" class="t-pen" id="t-pen" aria-label="제목 고치기"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button></div>
   <div class="t-amt"><span class="t-sign num" id="t-sign">-</span><input class="amount-input num" id="t-amount" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="금액"><span class="t-won">원</span></div>
   <div class="t-say" id="t-say"></div>
   <input class="t-date-in" id="t-date" type="date" tabindex="-1" aria-label="날짜">
-  <div class="field t-sec" id="t-cat-sec"><label>카테고리</label><div class="pick" id="t-cats"></div></div>
   <div class="field t-sec" id="t-pay-sec"><label>결제수단</label><div class="pick" id="t-pay"></div></div>
+  <div class="field t-sec" id="t-cat-sec"><label>카테고리</label><div class="pick" id="t-cats"></div></div>
   <div class="t-opts">
   <div class="field"><label class="check sw"><input type="checkbox" id="t-fixed"><span><b>고정지출</b><small>쓴 돈 합계에서 빼요</small></span></label></div>
   <div class="field"><label class="check sw"><input type="checkbox" id="t-except"><span><b>특별 지출</b><small>생신 선물·경조사처럼 예산에서 빼요</small></span></label></div>
@@ -4230,6 +4235,7 @@ function go(tab) {
 
 // ─── 토스식 확인 모달: ask({title, body, ok, cancel, danger, input}) → 확인 true / 입력값, 취소 null ───
 let mdResolve = null;
+let mdCancel = null;
 function ask(o) {
   if (mdResolve) mdResolve(null);
   $('#md-title').textContent = o.title || '';
@@ -4240,13 +4246,14 @@ function ask(o) {
   if (o.input) { inp.type = o.input.type || 'text'; inp.value = o.input.value || ''; inp.placeholder = o.input.placeholder || ''; inp.maxLength = o.input.maxlength || 200; }
   $('#md-ok').textContent = o.ok || '확인';
   $('#md-cancel').textContent = o.cancel || '취소';
+  mdCancel = 'cancelValue' in o ? o.cancelValue : null;
   $('#md-ok').classList.toggle('danger', !!o.danger);
   $('#modal').classList.add('open');
   setTimeout(() => (o.input ? inp : $('#md-ok')).focus(), 60);
   return new Promise(res => { mdResolve = v => { mdResolve = null; $('#modal').classList.remove('open'); res(v); }; });
 }
 $('#md-ok').addEventListener('click', () => { if (!mdResolve) return; const inp = $('#md-input'); if (!inp.classList.contains('hidden')) { if (!inp.value.trim()) return inp.focus(); mdResolve(inp.value); } else mdResolve(true); });
-$('#md-cancel').addEventListener('click', () => mdResolve && mdResolve(null));
+$('#md-cancel').addEventListener('click', () => mdResolve && mdResolve(mdCancel));
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && mdResolve) mdResolve(null); });
 $('#md-input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#md-ok').click(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && mdResolve) mdResolve(null); });
@@ -4301,19 +4308,17 @@ function paintSay() {
   const pay = txDraft.payment, cat = txDraft.category;
   const tok = (k, label, empty, extra = '') => `<button type="button" data-say="${k}" class="${empty ? 'empty' : ''}">${extra}${esc(label)}</button>`;
   const tm = /(\d{2}:\d{2})$/.exec(txDraft.memoTail || '');
-  const dateT = tok('date', sayDate($('#t-date').value) + (tm ? ' ' + tm[1] : ''), false);
+  const dateL = sayDate($('#t-date').value) + (tm ? ' ' + tm[1] : '');
+  // 상세에서는 날짜·시간을 고치지 않아요 (글자만)
+  const dateT = S.edit.tx ? `<span class="say-date">${esc(dateL)}</span>` : tok('date', dateL, false);
   const payT = tok('pay', pay || '결제수단', !pay) + (pay ? josa(pay, '로') : '으로');
   const catT = tok('cat', cat || '카테고리', !cat, c ? `<span class="dot" style="background:${esc(c.color)}"></span>` : '');
   const verbT = tok('type', inc ? '받았어요' : '썼어요', false);
   $('#t-say').innerHTML = inc
-    ? `${dateT}, ${payT} ${catT}${cat ? josa(cat, '을', '를') : '을'} ${verbT}`
-    : `${dateT}, ${payT} ${catT}에 ${verbT}`;
+    ? `${dateT}<br>${payT} ${catT}${cat ? josa(cat, '을', '를') : '을'} ${verbT}`
+    : `${dateT}<br>${payT} ${catT}에 ${verbT}`;
   $('#t-sign').textContent = inc ? '+' : '-';
   $('#t-sign').classList.toggle('inc', inc);
-  const ic = $('#t-ic');
-  // 목록과 같게: 카테고리 첫 글자 + 카테고리 색
-  ic.textContent = (cat || '?').slice(0, 1);
-  if (cat) { const cc = catColor(cat); ic.setAttribute('style', `background:${cc}22;color:${cc}`); } else ic.removeAttribute('style');
 }
 function flashSec(sel) {
   const el = $(sel); el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -4325,11 +4330,21 @@ $('#t-say').addEventListener('click', e => {
   if (k === 'date') { const d = $('#t-date'); try { d.showPicker(); } catch (err) { d.focus(); d.click(); } }
   else if (k === 'pay') flashSec('#t-pay-sec');
   else if (k === 'cat') flashSec('#t-cat-sec');
-  else if (k === 'type') { txDraft.type = txDraft.type === '수입' ? '지출' : '수입'; txDraft.category = ''; renderTxPickers(); flashSec('#t-cat-sec'); }
+  else if (k === 'type') pickTxType();
 });
 $('#t-date').addEventListener('change', paintSay);
 $('#t-memo').addEventListener('input', paintSay);
-$('#t-pen').addEventListener('click', () => { const m = $('#t-memo'); m.focus(); m.select(); });
+// '썼어요/받았어요'를 누르면 바로 바꾸지 않고 물어봐요
+async function pickTxType() {
+  const inc = txDraft.type === '수입';
+  const v = await ask({ title: inc ? '수입이 아니라 지출인가요?' : '지출이 아니라 수입인가요?', cancel: '지출', cancelValue: '지출', ok: '수입' });
+  const next = v === true ? '수입' : v;
+  if (!next || next === txDraft.type) return;
+  txDraft.type = next; txDraft.category = ''; renderTxPickers(); flashSec('#t-cat-sec');
+}
+function paintName() { const v = $('#t-memo').value.trim(); $('#t-name').textContent = v || '이름 없음'; $('#t-name').classList.toggle('empty', !v); }
+$('#t-pen').addEventListener('click', () => { $('#t-head').classList.add('editing'); const m = $('#t-memo'); m.focus(); m.select(); });
+$('#t-memo').addEventListener('blur', () => { $('#t-head').classList.remove('editing'); paintName(); });
 $('#t-memo').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.target.blur(); } });
 $('.t-amt').addEventListener('click', e => { if (e.target.id !== 't-amount') $('#t-amount').focus(); });
 function renderTxPickers() {
@@ -4384,6 +4399,7 @@ function openTx(id) {
   const mm = String((t && t.memo) || ''), cut = mm.indexOf(' · ');
   txDraft.memoTail = cut >= 0 ? mm.slice(cut) : '';
   $('#t-memo').value = cut >= 0 ? mm.slice(0, cut) : mm;
+  $('#t-head').classList.remove('editing'); paintName();
   $('#t-memo').placeholder = t && isTossUnknown(t) ? '토스 앱 결제내역에서 가게 이름을 확인해 적어 주세요' : '예: 스타벅스';
   $('#t-date').value = t ? t.date : (S.calSel || today());
   $('#t-fixed').checked = !!(t && t.is_fixed);
