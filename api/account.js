@@ -161,18 +161,20 @@ const kakaoCallback = (req, res) => socialCallback(req, res, KAKAO);
 // 환경변수 GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (구글 클라우드 콘솔 → OAuth 클라이언트 ID, 웹 애플리케이션)
 // 승인된 리디렉션 URI: https://<주소>/auth/google.  연결 기록: kind 'google', token_hash 'google:'+sha256(구글 sub), label 이메일
 // 앱 안 웹뷰에서는 구글이 로그인을 막아서, 앱에서는 카카오처럼 바깥 브라우저로 열어요
-const googleReady = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+// 복사할 때 딸려 온 공백·보이지 않는 줄바꿈(U+2028 등)을 잘라 낸다
+const GENV = (k) => (process.env[k] || '').trim();
+const googleReady = () => !!(GENV('GOOGLE_CLIENT_ID') && GENV('GOOGLE_CLIENT_SECRET'));
 const googleIdHash = id => 'google:' + hashToken('google:' + id);
 const googleRedirect = req => `https://${req.headers['x-forwarded-host'] || req.headers.host}/auth/google`;
 async function googleUser(req, code) {
-  const form = new URLSearchParams({ code, client_id: process.env.GOOGLE_CLIENT_ID, client_secret: process.env.GOOGLE_CLIENT_SECRET, redirect_uri: googleRedirect(req), grant_type: 'authorization_code' });
+  const form = new URLSearchParams({ code, client_id: GENV('GOOGLE_CLIENT_ID'), client_secret: GENV('GOOGLE_CLIENT_SECRET'), redirect_uri: googleRedirect(req), grant_type: 'authorization_code' });
   const tr = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form });
   const tk = await tr.json().catch(() => ({}));
   if (!tr.ok || !tk.id_token) throw new Error('구글 인증에 실패했어요' + (tk.error ? ` (${tk.error})` : ''));
   // 구글 토큰 주소에서 (비밀키로) 직접 받은 id_token 이라 서명 확인 없이 내용만 읽어도 돼요. 받는 사람·발급처·만료는 확인
   let c = {};
   try { c = JSON.parse(Buffer.from(tk.id_token.split('.')[1], 'base64url').toString('utf8')); } catch (e) { throw new Error('구글 정보를 읽지 못했어요'); }
-  if (c.aud !== process.env.GOOGLE_CLIENT_ID || !/^(https:\/\/)?accounts\.google\.com$/.test(c.iss || '') || !c.sub || (c.exp && c.exp * 1000 < Date.now())) throw new Error('구글 정보를 확인하지 못했어요');
+  if (c.aud !== GENV('GOOGLE_CLIENT_ID') || !/^(https:\/\/)?accounts\.google\.com$/.test(c.iss || '') || !c.sub || (c.exp && c.exp * 1000 < Date.now())) throw new Error('구글 정보를 확인하지 못했어요');
   return { id: String(c.sub), nick: String(c.given_name || c.name || '').trim().slice(0, 20), label: String(c.email || '').slice(0, 80) };
 }
 const GOOGLE = { kind: 'google', name: '구글', idHash: googleIdHash, user: googleUser };
@@ -334,7 +336,7 @@ export default async function handler(req, res) {
       const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: hashToken(state), owner, kind: 'kstate', label: mode }) });
       if (!r.ok) return fail(res, 500, '잠시 후 다시 시도해 주세요');
       const url = google
-        ? 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: googleRedirect(req), response_type: 'code', scope: 'openid email profile', prompt: 'select_account', state })
+        ? 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: GENV('GOOGLE_CLIENT_ID'), redirect_uri: googleRedirect(req), response_type: 'code', scope: 'openid email profile', prompt: 'select_account', state })
         : 'https://kauth.kakao.com/oauth/authorize?' + new URLSearchParams({ client_id: process.env.KAKAO_REST_KEY, redirect_uri: kakaoRedirect(req), response_type: 'code', state });
       return res.status(200).json({ ok: true, url, state });
     }
