@@ -1441,10 +1441,10 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   <div class="ai-h">이번 주 날마다 쓴 양</div>
   <div class="ai-days" id="ai-days"></div>
   <div class="sub ai-note">AI 대화와 사진으로 내역 읽기에 토큰을 써요. 문자·알림 자동 기록은 토큰을 쓰지 않아요.<br>이번 주 무료분을 다 쓰면 산 토큰에서 빠져요.</div>
-  <div class="hb-card"><div><b id="ai-pack-n">AI 토큰 추가</b><span>다 쓸 때까지 기간 제한 없이 써요</span></div><div class="num hb-price" id="ai-pack-p"></div></div>
+  <div class="hb-card" id="ai-pack"><div><b id="ai-pack-n">AI 토큰 추가</b><span>다 쓸 때까지 기간 제한 없이 써요</span></div><div class="num hb-price" id="ai-pack-p"></div></div>
   <div class="sheet-actions">
     <button class="btn ghost" data-close>닫기</button>
-    <button class="btn primary" id="ai-buy">결제하기</button>
+    <button class="btn primary hidden" id="ai-buy">결제하기</button>
   </div>
 </div>
 
@@ -4610,7 +4610,7 @@ async function sendChat(text) {
   CH.busy = false; renderChat();
 }
 // ─── AI 토큰: 오늘 무료분 + 산 토큰 (서버가 기록, 여기선 보여 주기만) ─────
-const AI_WEEKLY = 500000, AI_PACK = { tokens: 300000, price: 4900 };
+const AI_WEEKLY = 500000, AI_PACK = { tokens: 500000, price: 4900 };
 const weekOf = d => addDays(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7));   // 그 주 월요일
 const kTok = n => n >= 10000 ? `${(n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '')}만` : n.toLocaleString();
 function aiQuota() {
@@ -4649,6 +4649,9 @@ function renderAiSheet() {
   $('#ai-pack-n').textContent = `AI 토큰 ${kTok(p.tokens)}`;
   $('#ai-pack-p').textContent = `${p.price.toLocaleString()}원`;
   $('#ai-buy').textContent = `${p.price.toLocaleString()}원 결제하기`;
+  // 사러 가기는 토큰을 다 썼을 때만 보여요
+  const out = q.left <= 0;
+  $('#ai-pack').classList.toggle('hidden', !out); $('#ai-buy').classList.toggle('hidden', !out);
 }
 function openAi() { renderAiSheet(); openSheet('#sh-ai'); }
 $('#ai-chip').addEventListener('click', openAi);
