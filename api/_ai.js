@@ -11,7 +11,8 @@ const headers = () => ({ apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE
 const enc = s => encodeURIComponent(s);
 
 export const AI_WEEKLY = 500_000;                      // 한 주(월요일~일요일) 무료 토큰
-export const AI_PACK = { tokens: 500_000, price: 7900 };  // 추가 토큰 묶음. 원가 약 2,900원 (Opus 입력 $4/MTok 기준)
+// 추가 토큰 묶음 (원가: 50만 약 2,900원 · 150만 약 8,700원, Opus 입력 $4/MTok 기준)
+export const AI_PACKS = [{ id: 'm', tokens: 500_000, price: 9900 }, { id: 'l', tokens: 1_500_000, price: 24900 }];
 export const AI_KEYS = ['aiUsage', 'aiHist', 'aiCredits', 'aiLots'];
 export const AI_VALID_MONTHS = 12;
 
@@ -36,7 +37,7 @@ export function quotaOf(settings) {
   const used = uWeek === week ? Math.max(0, Number(u.used) || 0) : 0;
   const lots = liveLots(s, day);
   const credits = lots.reduce((n, l) => n + l.left, 0);
-  return { day, week, used, limit: AI_WEEKLY, credits, nextExp: lots.length ? lots[0].exp : null, left: Math.max(0, AI_WEEKLY - used) + credits, hist: { ...(s.aiHist || {}) }, pack: AI_PACK };
+  return { day, week, used, limit: AI_WEEKLY, credits, nextExp: lots.length ? lots[0].exp : null, left: Math.max(0, AI_WEEKLY - used) + credits, hist: { ...(s.aiHist || {}) }, packs: AI_PACKS };
 }
 // 아직 안 지난 산 토큰 묶음 (소멸일 빠른 순). 예전 숫자 aiCredits 는 소멸일 없는 묶음으로 봐요
 function liveLots(s, day) {
