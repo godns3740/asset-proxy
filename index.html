@@ -354,10 +354,15 @@ body.together .tabs,body.together .fab{display:none!important}
 /* 저금통 깨짐 */
 /* 남기기 실패: 저금통이 회색으로 식고 눈물 한 방울 */
 .pig.sad .body{filter:grayscale(1) brightness(.8) drop-shadow(0 16px 18px rgba(0,0,0,.35))}
-.pig.sad.droop .body{transform:scale(.96,.94) translateY(6px);transition:transform 1.2s ease,filter 1.4s ease}
-.pig .tear{position:absolute;left:var(--tx,31%);top:var(--ty,46%);width:14px;height:19px;margin-left:-7px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:radial-gradient(circle at 35% 30%,#fff,#bfe3ff 45%,#6fb6ff);opacity:0;z-index:3;box-shadow:0 0 12px 2px rgba(140,200,255,.9)}
-.pig .tear.go{animation:tearFall 2.6s cubic-bezier(.5,0,.8,.6) both}
-@keyframes tearFall{0%{opacity:0;transform:scale(.2)}18%{opacity:1;transform:scale(1)}50%{opacity:1;transform:translateY(6px) scale(1,1.15)}100%{opacity:0;transform:translateY(80px) scale(.85,1.25)}}
+.pig.shake .body{animation:pigShake .5s ease 2}
+@keyframes pigShake{20%{transform:translateX(-6px) rotate(-3deg)}40%{transform:translateX(5px) rotate(3deg)}60%{transform:translateX(-4px) rotate(-1deg)}80%{transform:translateX(3px)}}
+.pig .crack{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;opacity:0;transition:opacity .12s}
+.pig.cracked .crack{opacity:1}
+.pig .crack path{stroke-dasharray:60;stroke-dashoffset:60}
+.pig.cracked .crack path{animation:crackDraw .35s ease-out forwards}
+@keyframes crackDraw{to{stroke-dashoffset:0}}
+.pig .spill{position:absolute;left:var(--sx,89%);top:var(--sy,52%);width:11%;margin:-5.5% 0 0 -5.5%;z-index:3;opacity:0;pointer-events:none;animation:coinSpill 1s cubic-bezier(.25,.7,.5,1) both}
+@keyframes coinSpill{0%{opacity:0;transform:translate(0,0) rotate(0) scale(.4)}10%{opacity:1;transform:translate(calc(var(--dx)*.15),-14px) rotate(40deg) scale(1)}45%{transform:translate(calc(var(--dx)*.55),calc(var(--dy)*.25 - 10px)) rotate(160deg)}100%{opacity:1;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.95)}}
 /* 리캡 (스토리처럼 넘겨요) */
 .rc{position:fixed;inset:0;z-index:310;background:#0b0d12;display:flex;flex-direction:column;animation:mmIn .3s ease both}
 .rc-bars{display:flex;gap:4px;padding:calc(var(--safe-t, 0px) + 14px) 16px 0}
@@ -4607,14 +4612,25 @@ function showSalary(amount, recapKey) {
 }
 function showGoalFail(goal) {
   const el = document.createElement('div'); el.className = 'mm';
+  // 엉덩이 쪽에 금이 가는 선
+  const crack = '<svg class="crack" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#2b2b30" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M96 40 L90 45 L93 50 L87 54 L90 60"/><path d="M90 45 L84 43"/><path d="M87 54 L82 57 L80 63"/></g><path d="M91 49 Q88 52 90 56 Q93 54 91 49Z" fill="#1d1d22"/></svg>';
   el.innerHTML = `<div id="pb">${pigImg()}</div>
     <div class="mm-t">${W(goal)} 남기기<br>실패했어요</div><div class="mm-s">괜찮아요<br>다음 달에 다시 도전해봐요</div><button class="btn primary" id="mm-ok">확인</button>`;
   document.body.appendChild(el);
-  const pg = el.querySelector('.pig');
-  setTimeout(() => pg.classList.add('sad'), 400);
-  setTimeout(() => pg.classList.add('droop'), 900);
-  const tear = () => { const t = document.createElement('i'); t.className = 'tear go'; pg.append(t); setTimeout(() => t.remove(), 2700); };
-  setTimeout(() => { tear(); if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {} }, 1700);
+  const pg = el.querySelector('.pig'); pg.insertAdjacentHTML('beforeend', crack);
+  setTimeout(() => pg.classList.add('shake'), 300);
+  setTimeout(() => { pg.classList.remove('shake'); pg.classList.add('cracked', 'sad'); if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} }, 1350);
+  // 깨진 틈으로 동전이 주르륵
+  setTimeout(() => {
+    for (let i = 0; i < 14; i++) {
+      const c = document.createElement('img'); c.className = 'spill'; c.src = '/icons/coin.webp'; c.alt = '';
+      c.style.setProperty('--dx', Math.round(10 + Math.random() * 70) + 'px');
+      c.style.setProperty('--dy', Math.round(82 + Math.random() * 34) + 'px');
+      c.style.setProperty('--r', Math.round(200 + Math.random() * 300) + 'deg');
+      c.style.animationDelay = (i * .09) + 's';
+      pg.append(c);
+    }
+  }, 1550);
   el.querySelector('#mm-ok').addEventListener('click', () => mmClose(el));
 }
 // 앱을 열었을 때 한 번: 월급(들어온 지 10일 안) → 아니면 남기기 실패
