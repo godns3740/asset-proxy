@@ -395,7 +395,7 @@ body.together .tabs,body.together .fab{display:none!important}
 body.no-nav .tabs{display:none}
 body.no-nav{padding-bottom:calc(var(--safe-b) + 40px)}
 body.no-nav .toast{bottom:calc(var(--safe-b) + 96px)}
-body.on-setup{padding-bottom:calc(var(--safe-b) + 120px)}
+body.on-setup{padding-bottom:calc(var(--st-nav-h, 170px) + 16px)}
 body.on-setup .st-nav.st-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;margin:0;padding:36px 20px max(28px, calc(var(--safe-b) + 12px));background:linear-gradient(to bottom,transparent,var(--bg) 34px);z-index:45;pointer-events:none}
 body.on-setup .st-nav .btn{pointer-events:auto}
 .copy-row{display:flex;gap:8px;align-items:center;background:var(--surface2);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
@@ -959,7 +959,7 @@ input[type=checkbox]:checked::after{border-color:#fff}
 .start-row .chev{color:var(--muted);font-size:20px}
 .start-row .grow{flex:1;min-width:0}
 body.onb .tabs,body.onb .fab{display:none!important}
-body.onb{padding-bottom:calc(var(--safe-b) + 40px)}
+body.onb:not(.on-setup){padding-bottom:calc(var(--safe-b) + 40px)}
 body.onb .st-nav{position:sticky;bottom:0;z-index:5;margin:24px -20px 0;padding:16px 20px max(28px, calc(var(--safe-b) + 12px));background:linear-gradient(to bottom,rgba(16,16,20,0),var(--bg) 18px)}
 body.onb .st-nav .btn{padding:17px;font-size:17px}
 
@@ -4333,6 +4333,7 @@ function go(tab) {
   $('#fab').classList.toggle('hidden', ['more', 'settings', 'fixed', 'review', 'assets', 'together', 'setup', 'chat', 'cats', 'fxsetup', 'goal'].includes(tab));
   document.body.classList.toggle('on-fs', tab === 'fxsetup');
   document.body.classList.toggle('on-setup', tab === 'setup');
+  if (!window._stNavRO && window.ResizeObserver) { const nv = $('.st-nav'); if (nv) { window._stNavRO = new ResizeObserver(() => document.body.style.setProperty('--st-nav-h', nv.offsetHeight + 'px')); window._stNavRO.observe(nv); } } // 아래 고정 버튼 높이만큼 본문 여백을 잡아서 마지막 입력란이 가려지지 않게
   // 상세(뒤로 가기) 화면에서는 아래 탭을 숨겨요
   document.body.classList.toggle('no-nav', ['setup', 'fixed', 'fxsetup', 'assets', 'together', 'settings', 'cats', 'goal'].includes(tab));
   document.body.classList.toggle('onb', tab === 'setup' && !(S.profile && S.profile.setup_done));
