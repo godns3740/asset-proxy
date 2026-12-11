@@ -138,6 +138,7 @@ input,select{font:inherit;color:var(--text)}
 .filter-sum{font-size:13px;color:var(--sub);margin:4px 2px 2px}
 
 /* calendar */
+.cal-wrap{position:relative;overflow:hidden;margin:0 -4px;padding:0 4px}
 .cal-m{font-size:13px;color:var(--sub);margin:12px 2px 8px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
 .cal .h{font-size:11px;color:var(--muted);text-align:center;padding:2px 0}
@@ -1416,7 +1417,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
       </div>
       <div class="chips" id="tx-cats"></div>
       <div class="filter-sum num hidden" id="tx-sum"></div>
-      <div id="tx-cal" class="hidden"></div>
+      <div class="cal-wrap"><div id="tx-cal" class="hidden"></div></div>
       <div id="tx-list"></div>
     </section>
 
@@ -2595,6 +2596,19 @@ function noSpendDays(start, end) {
   for (let d = parseD(start > first ? start : first); ymd(d) <= end && ymd(d) < td; d.setDate(d.getDate() + 1)) if (!spent.has(ymd(d))) out.add(ymd(d));
   return out;
 }
+// 달력에서 달을 넘길 때: 이전 달력은 위(또는 아래)로 밀려나고 새 달력이 따라 올라옴
+function calSlide(dir) {
+  const el = $('#tx-cal'); if (!el || el.classList.contains('hidden') || !el.animate) return null;
+  const old = el.cloneNode(true); old.removeAttribute('id');
+  const h = el.offsetHeight, w = el.offsetWidth, left = el.offsetLeft;
+  return () => {
+    Object.assign(old.style, { position: 'absolute', top: '0', left: left + 'px', width: w + 'px', pointerEvents: 'none', zIndex: 1 });
+    el.parentNode.appendChild(old);
+    const d = Math.min(h, 420) * dir, ease = 'cubic-bezier(.3,.7,.3,1)';
+    old.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: `translateY(${-d}px)`, opacity: 0 }], { duration: 360, easing: ease, fill: 'forwards' }).onfinish = () => old.remove();
+    el.animate([{ transform: `translateY(${d}px)`, opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 380, easing: ease });
+  };
+}
 function renderCal(s, list) {
   const ns = noSpendDays(s.start, s.end);
   const exp = {}, inc = {};
@@ -2606,11 +2620,19 @@ function renderCal(s, list) {
     const y = d.getFullYear(), m = d.getMonth(), dim = new Date(y, m + 1, 0).getDate();
     const nsN = [...ns].filter(x => x.startsWith(`${y}-${pad(m + 1)}`)).length;
     html += `<div class="cal-m">${y}년 ${m + 1}월${nsN ? `<span class="cal-ns">🌱 무지출데이 ${nsN}일</span>` : ''}</div><div class="cal">` + DOW.map(x => `<div class="h">${x}</div>`).join('');
-    for (let i = 0; i < new Date(y, m, 1).getDay(); i++) html += '<div></div>';
-    for (let day = 1; day <= dim; day++) {
-      const ds = `${y}-${pad(m + 1)}-${pad(day)}`, inR = ds >= s.start && ds <= s.end, has = inR && (exp[ds] || inc[ds]);
+    const lead = new Date(y, m, 1).getDay();
+    const cells = [...Array(lead).fill(0), ...Array.from({ length: dim }, (_, i) => i + 1)];
+    while (cells.length % 7) cells.push(0);
+    for (let w = 0; w < cells.length; w += 7) {
+      const week = cells.slice(w, w + 7);
+      const inWeek = week.some(day => { if (!day) return false; const ds = `${y}-${pad(m + 1)}-${pad(day)}`; return ds >= s.start && ds <= s.end; });
+      if (!inWeek) continue;
+      for (const day of week) {
+      const ds = day ? `${y}-${pad(m + 1)}-${pad(day)}` : '', inR = !!day && ds >= s.start && ds <= s.end, has = inR && (exp[ds] || inc[ds]);
+      if (!inR) { html += '<div></div>'; continue; }
       html += `<button class="d ${inR ? '' : 'out'} ${has ? 'has' : ''} ${S.calSel === ds ? 'sel' : ''} ${ds === td ? 'today' : ''}" ${inR ? `data-day="${ds}"` : 'disabled'}>
         <span class="n">${day}</span>${inR && inc[ds] ? `<span class="i">+${short(inc[ds])}</span>` : ''}${inR && exp[ds] ? `<span class="e">-${short(exp[ds])}</span>` : ''}${inR && ns.has(ds) ? '<span class="ns">🌱</span><span class="ns-t">무지출</span>' : ''}</button>`;
+      }
     }
     html += '</div>';
     d = new Date(y, m + 1, 1);
@@ -5030,7 +5052,9 @@ document.addEventListener('click', e => {
   if (t.dataset.cycle && !t.disabled) {
     if (S.tab === 'together') S.tgMonth = ymShift(S.tgMonth, +t.dataset.cycle);
     else S.cycle = ymShift(S.cycle, +t.dataset.cycle);
-    S.calSel = null; render();
+    S.calSel = null;
+    const slide = S.tab === 'tx' && S.txView === 'cal' ? calSlide(+t.dataset.cycle) : null;
+    render(); slide && slide();
   }
   else if (t.dataset.go) go(t.dataset.go);
   else if (t.dataset.tx) openTx(+t.dataset.tx);
