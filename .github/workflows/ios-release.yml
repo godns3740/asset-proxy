@@ -15,12 +15,18 @@ permissions:
 
 jobs:
   upload:
-    runs-on: macos-15
+    # 앱스토어는 Xcode 26 이상으로 빌드한 앱만 받아요 (iOS 26 SDK)
+    runs-on: macos-26
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v5
+      - name: 가장 최신 Xcode 고르기
+        working-directory: .
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          echo "Xcode: $X"; sudo xcode-select -s "$X"; xcodebuild -version
       - name: API 키 준비
         env:
           P8: ${{ secrets.APPSTORE_API_KEY_P8_BASE64 }}
