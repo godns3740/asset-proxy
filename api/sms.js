@@ -4,6 +4,7 @@ import { parsePush } from './_push-parse.js';
 import { recordMissed } from './_support.js';
 import { instOf, cardOf, applyMyCards, billPaidText } from './_inst.js';
 import { findSettleTarget, SETTLE_CAT } from './_settle.js';
+import { expectedPayday, addDays, ymShift } from './_budget.js';
 
 // 아이폰 단축어가 은행 문자를, 안드로이드 '가계부 연결' 앱이 은행·카드 앱 알림을 보내면 거래내역에 저장합니다.
 // 안드로이드 앱은 본문에 {"source":"android","app":"앱 이름"} 을 같이 보냄.
@@ -48,6 +49,33 @@ async function noteBillPaid(base, owner, issuer, date, amount) {
   return r.ok;
 }
 const enc = s => encodeURIComponent(s);
+// 들어온 돈이 월급처럼 보이는지 (회사 이름만 찍혀 '급여' 같은 말이 없을 때)
+const bankKey = s => norm(s).replace(/은행$/, '');
+function guessSalary(p, text, appName, profile) {
+  const name = String(p.merchant || '').trim();
+  if (name.length < 2) return false;
+  if (profile.owner_name && norm(name).includes(norm(profile.owner_name))) return false;   // 내 통장끼리 옮긴 돈
+  if (/^[가-힣]{2,3}$/.test(name)) return false;   // 사람 이름으로 보이면 (보낸 사람)
+  if (/이자|환급|환불|캐시백|정산|취소|예금|적금|보험금|대출|카드|입금|출금|이체|알 ?수 ?없음|^은행|\*/.test(name)) return false;   // 보낸 곳을 모르거나 가려진 이름
+  const bank = profile.settings.salaryBank;
+  const src = instOf(text, appName) || p.bank || '';
+  if (bank && src && bankKey(src) !== bankKey(bank)) return false;   // 고른 월급 통장이 아닌 곳으로 들어온 돈
+  const day = Number(profile.payday) || 25, rule = profile.payday_rule || 'before', key = String(p.date || '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(key)) return false;
+  return [-1, 0, 1].some(k => { const pd = expectedPayday(ymShift(key, k), day, rule); return p.date >= addDays(pd, -3) && p.date <= addDays(pd, 3); });
+}
+// 월급으로 넣은 이름을 '월급 문자에 찍히는 이름'에 더해 두면, 다음부터는 날짜와 상관없이 월급으로 분류돼요
+async function rememberSalaryName(base, owner, name) {
+  try {
+    const r = await fetch(`${base}/profiles?select=settings&owner=eq.${enc(owner)}&limit=1`, { headers: headers() });
+    const row = (await r.json())[0];
+    if (!row) return;
+    const st = row.settings || {}, list = (st.salaryNames || []).filter(Boolean);
+    if (list.some(n => name.includes(n))) return;
+    await fetch(`${base}/profiles?owner=eq.${enc(owner)}`, { method: 'PATCH', headers: headers(), body: JSON.stringify({ settings: { ...st, salaryNames: [...list, name].slice(-10) } }) });
+  } catch (e) { /* 기억 못 해도 이번 기록은 그대로 */ }
+}
+
 async function loadProfile(base, owner) {
   const fallback = owner === (process.env.APP_OWNER || '규원')
     ? { owner_name: process.env.OWNER_NAME, settings: { balanceAssets: { '카카오뱅크': '카카오뱅크 주거래', '신한': '신한은행 통장' }, safeboxAsset: '카카오뱅크 세이프박스' } }
@@ -219,6 +247,11 @@ export default async function handler(req, res) {
       const learned = await lr.json().catch(() => []);
       if (Array.isArray(learned) && learned[0] && names.includes(learned[0].category)) category = learned[0].category;
     }
+    // 월급 추정: 회사 이름만 찍혀서 월급인지 모를 때, 월급 통장으로 월급날 앞뒤 3일 안에 100만 원 넘게 들어오면 월급으로 넣고 그 이름을 기억해요
+    let salaryLearn = '';
+    const salCat = names.find(n => n === '월급') || names.find(n => n === '급여');
+    if (p.type === '수입' && salCat && !fixedHit && ['기타수입', '기타'].includes(category) && p.amount >= 1000000 && !profile.settings.noSalary
+      && guessSalary(p, text, appName, profile)) { category = salCat; salaryLearn = p.merchant.trim(); }
     // 문자 이름에 고정지출 이름이 없으면 앞에 붙여서, 앱이 이름으로 고정지출을 찾을 수 있게 (예: 쿠팡와우 (쿠팡 주식회사))
     const shown = fixedHit && !norm(p.merchant).includes(norm(fixedHit.name)) ? `${fixedHit.name} (${p.merchant})` : p.merchant;
     const memo = p.time ? `${shown} · ${p.time}` : shown;
@@ -246,6 +279,7 @@ export default async function handler(req, res) {
     if (selfHit) Object.assign(tx, { type: '지출', category: selfHit.category || category, payment: '계좌이체', is_fixed: true, memo: `${selfHit.name} (내 계좌로 이체)${p.time ? ' · ' + p.time : ''}` });
 
     if (req.query?.dryRun) return res.status(200).json({ ok: true, dryRun: true, parsed: p, transaction: tx });
+    if (salaryLearn) await rememberSalaryName(base, me, salaryLearn);
 
     const q = s => encodeURIComponent(s);
 
