@@ -4224,15 +4224,17 @@ function readSetupInputs() {
   $$('#st-body [data-oc-payday]').forEach(el => { d.cardList[+el.dataset.ocPayday].payDay = el.value.replace(/\D/g, '').slice(0, 2); });
 }
 
+// 화면 전체를 덮는 로딩 (몇 초 걸리는 저장·삭제 동안). 돌려받은 요소를 .remove() 하면 걷혀요
+function showLoading(title, sub) {
+  const el = document.createElement('div'); el.className = 'st-loading';
+  el.innerHTML = `<div class="ld-ring"></div><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`;
+  document.body.appendChild(el);
+  return el;
+}
 async function saveSetup() {
   const d = S.setup, btn = $('#st-next'); btn.disabled = true;
   // 온보딩을 마칠 땐 저장·불러오기에 몇 초 걸려서 로딩 화면을 덮어 둬요
-  let ld = null;
-  if (!S.profile.setup_done) {
-    ld = document.createElement('div'); ld.className = 'st-loading';
-    ld.innerHTML = '<div class="ld-ring"></div><b>가계부를 준비하고 있어요</b><span>잠깐이면 돼요</span>';
-    document.body.appendChild(ld);
-  }
+  const ld = !S.profile.setup_done ? showLoading('가계부를 준비하고 있어요', '잠깐이면 돼요') : null;
   try {
     const payday = Math.min(31, Math.max(1, parseInt(d.payday, 10) || 25));
     const settings = { ...(S.profile.settings || {}) };
@@ -5182,8 +5184,10 @@ function paintAccount(a) {
 $('#ac-delete').addEventListener('click', async () => {
   const kakaoOnly = S.account && !S.account.email;
   const v = (await ask({ title: '정말 탈퇴할까요?', body: '내역·고정지출·자산·설정이 모두 지워지고 되돌릴 수 없어요.\n' + (kakaoOnly ? "확인을 위해 '탈퇴'라고 입력해 주세요." : '확인을 위해 비밀번호를 입력해 주세요.'), ok: '탈퇴하기', danger: true, input: kakaoOnly ? { type: 'text', placeholder: '탈퇴' } : { type: 'password', placeholder: '비밀번호' } })) || ''; if (!v) return;
+  const ld = showLoading('안전하게 정보를 지우고 있어요', '창을 닫지 말고 잠시만 기다려 주세요');
   try { await api('account?action=delete', { method: 'POST', body: kakaoOnly ? { confirm: v } : { password: v } }); setToken(''); toast('탈퇴했어요. 그동안 고마웠어요'); showLock(false); }
   catch (e) { toast(e.message); }
+  finally { ld.remove(); }
 });
 $('#ac-kakao').addEventListener('click', async () => {
   const a = S.account || {};
