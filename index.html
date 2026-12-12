@@ -1017,6 +1017,24 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 .allow-ok{background:rgba(47,202,115,.14);color:#2fca73;border-radius:18px;padding:18px;font-size:18px;font-weight:700;text-align:center}
 
 /* 아이폰 단축어 단계 */
+.sg{background:var(--surface);border-radius:22px;padding:16px 0 14px;margin-bottom:12px}
+.sg-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.sg-track::-webkit-scrollbar{display:none}
+.sg-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;padding:0 16px;box-sizing:border-box}
+.sg-shot{position:relative;height:min(46vh,400px);aspect-ratio:46/100;border-radius:18px;overflow:hidden;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+.sg-shot.s01{aspect-ratio:1206/2455}
+.sg-shot img{width:100%;height:100%;display:block;object-fit:cover}
+.sg-ring{position:absolute;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;border:3px solid #ffd43b;box-shadow:0 0 0 4px rgba(255,212,59,.25);animation:sgp 1.3s ease-in-out infinite;pointer-events:none}
+@keyframes sgp{0%,100%{transform:scale(.85);opacity:1}50%{transform:scale(1.2);opacity:.6}}
+.sg-cap{width:100%;margin-top:14px;text-align:left}
+.sg-cap > b{display:block;font-size:18px;font-weight:700;letter-spacing:-.02em;word-break:keep-all}
+.sg-cap > b i{font-style:normal;color:var(--accent);margin-right:6px}
+.sg-cap span{display:block;font-size:14px;color:var(--sub);line-height:1.55;margin-top:6px;word-break:keep-all}
+.sg-cap .warn{color:#ffb547;font-weight:600}
+.sg-nav{display:flex;align-items:center;gap:10px;padding:14px 16px 0}
+.sg-nav .btn{flex:1;padding:14px;font-size:16px}
+.sg-nav .sg-n{min-width:52px;text-align:center;color:var(--sub);font-size:14px;font-variant-numeric:tabular-nums}
+.sg-old{display:block;margin:2px auto 12px;color:var(--sub);font-size:13px;text-decoration:underline;text-underline-offset:3px;background:none;border:0}
 .ios-steps{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
 .ios-step{display:flex;gap:14px;background:var(--surface);border-radius:20px;padding:18px}
 .ios-step > div{flex:1;min-width:0}
@@ -3934,6 +3952,48 @@ function setupDraft() {
 const stLine = (k, v) => `<div style="display:flex;justify-content:space-between;padding:4px 0"><span>${k}</span><b>${v}</b></div>`;
 const copyRow = v => `<div class="copy-row"><code>${esc(v)}</code><button class="btn ghost small" data-copy="${esc(v)}">복사</button></div>`;
 
+// 아이폰 단축어 자동화 따라하기 (화면 캡처 + 누를 곳 표시). x·y 는 캡처 안 위치(%)
+const SG_STEPS = [
+  ['01', 9.2, 3.6, '단축어 앱을 열어요', '<b>모든 단축어</b> 화면이 나오면 왼쪽 위 <b>&lt;</b> 를 눌러요.'],
+  ['02', 22, 46.1, '자동화를 눌러요', '<b>보관함</b> 목록 맨 아래에 있어요.'],
+  ['03', 50, 92.2, '아래 가운데 ＋를 눌러요', ''],
+  ['04', 88, 9.6, '오른쪽 위 편집을 눌러요', '"어떤 동작을 실행하겠습니까?"는 입력하지 않고 넘어가요.'],
+  ['05', 17.4, 60, '자동화를 눌러요', '검색창 바로 아래 파란 버튼이에요.'],
+  ['06', 50, 85.1, '메시지를 눌러요', '<b>통신</b> 아래에 있어요. 안 보이면 살짝 내려 보세요.'],
+  ['07', 18, 32.6, '파란 \'보낸 사람\'을 눌러요', '왼쪽에 있는 걸 눌러요.'],
+  ['08', 18, 43.1, '메시지로 바꿔요', '가운데가 <b>다음을 포함</b>으로 바뀌어요.'],
+  ['09', 58, 32.6, '\'텍스트\'를 누르고 입력해요', 'CHIP <span class="warn">띄어쓰기 없이 붙여서</span> 넣어 주세요. 복사해서 붙여넣으면 정확해요.'],
+  ['10', 87, 89.4, '맞게 들어갔는지 보고 ✓', '<b>Web발신</b> 처럼 붙어 있어야 해요. "Web 발신"이면 문자가 와도 실행되지 않아요.'],
+  ['11', 50, 88, '아래 검색창을 눌러요', 'CHIP2 를 검색해요.'],
+  ['12', 50, 34.9, '은행 문자 기록을 눌러요', '머니머니 앱 아이콘이 붙은 동작이에요.'],
+  ['13', 27, 41.2, '흐린 \'문자 내용\'을 눌러요', '받은 문자를 이 동작에 넘겨 줄 거예요.'],
+  ['14', 37.5, 60.9, '키보드 위 \'단축어 입력\'을 골라요', '안 보이면 그 줄을 옆으로 밀어 보세요. 위에 블록이 하나 더 생겨도 그대로 두면 돼요.'],
+  ['15', 9.3, 9.6, '왼쪽 위 < 를 눌러 저장해요', ''],
+  ['16', null, null, '이렇게 나오면 끝이에요 🎉', '이제 은행·카드 문자가 오면 알아서 가계부에 기록돼요. 기록될 때 잠깐 알림이 떠요.'],
+];
+function shortcutGuide(chip) {
+  const n = SG_STEPS.length;
+  requestAnimationFrame(() => { const tr = document.querySelector('.sg-track'); if (tr) { if (S.setup && S.setup.sgIdx) tr.scrollLeft = S.setup.sgIdx * tr.clientWidth; sgSync(tr); } });
+  return `<div class="sg"><div class="sg-track">${SG_STEPS.map(([img, x, y, t, sub], i) => `<div class="sg-slide">
+    <div class="sg-shot s${img}"><img src="/guide/ios/${img}.webp" alt="" ${i > 1 ? 'loading="lazy"' : ''} decoding="async">${x == null ? '' : `<i class="sg-ring" style="left:${x}%;top:${y}%"></i>`}</div>
+    <div class="sg-cap"><b><i>${i + 1}</i>${esc(t)}</b>${sub ? `<span>${sub.replace('CHIP2', chip('머니머니')).replace('CHIP', chip('Web발신'))}</span>` : ''}</div></div>`).join('')}</div>
+    <div class="sg-nav"><button class="btn ghost" data-sg="-1">이전</button><span class="sg-n">1 / ${n}</span><button class="btn primary" data-sg="1">다음</button></div></div>`;
+}
+function sgSync(tr) {
+  const i = Math.round(tr.scrollLeft / tr.clientWidth), n = SG_STEPS.length, box = tr.closest('.sg');
+  if (S.setup) S.setup.sgIdx = i;
+  box.querySelector('.sg-n').textContent = `${i + 1} / ${n}`;
+  box.querySelector('[data-sg="-1"]').disabled = i === 0;
+  box.querySelector('[data-sg="1"]').textContent = i === n - 1 ? '처음으로' : '다음';
+}
+document.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('sg-track')) sgSync(e.target); }, true);
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-sg]'); if (!b) return;
+  const tr = b.closest('.sg').querySelector('.sg-track'), n = SG_STEPS.length;
+  let i = Math.round(tr.scrollLeft / tr.clientWidth) + (+b.dataset.sg);
+  if (i >= n) i = 0;
+  tr.scrollTo({ left: Math.max(0, i) * tr.clientWidth, behavior: 'smooth' });
+});
 function renderSetup() {
   const d = setupDraft(), i = d.step;
   const onb = !S.profile.setup_done;
@@ -4102,13 +4162,16 @@ function renderSetup() {
         : d.linking ? '<span class="ios-linked wait">이 기기 연결 중…</span>'
         : `<button class="btn primary small ios-btn" id="st-ios-link">🔗 이 기기 연결하기</button>`;
       b.innerHTML = `<div class="st-title">${ok ? '자동 기록이<br>연결됐어요 🎉' : onb ? '문자가 오면<br>알아서 기록되게 해요' : '자동 기록 연결'}</div>
-      <div class="st-desc">${ok ? '이제 은행·카드 문자가 오면 알아서 가계부에 기록돼요.' : '단축어 앱에서 자동화를 한 번만 만들면 돼요.'}</div>
+      <div class="st-desc">${ok ? '이제 은행·카드 문자가 오면 알아서 가계부에 기록돼요.' : '단축어 앱에서 자동화를 한 번만 만들면 돼요. 화면을 넘기면서 <b>노란 동그라미</b>를 차례로 눌러 주세요.'}</div>
       ${ok ? '<div class="allow-ok">✓ 연결 확인됐어요</div>' : `
       ${onb && linked ? '' : `<div class="ios-link-row">${link}</div>`}
-      <div class="ios-steps">
+      ${shortcutGuide(chip)}
+      <button class="btn primary ios-btn" id="st-ios-open" style="width:100%;margin:0 0 10px">단축어 앱 열기</button>
+      <button class="sg-old" data-how="iosOld">화면이 이 안내와 달라요</button>
+      ${onb ? '' : '<div class="ios-wait" style="justify-content:center;margin:0 0 12px"><span class="typing"><i></i><i></i><i></i></span> 첫 문자가 오면 여기에 바로 표시돼요</div>'}
+      <div class="ios-steps${d.howOpen && d.howOpen.iosOld ? '' : ' hidden'}">
         <div class="ios-step"><span class="and-n">1</span><div><b>단축어 앱에서 자동화 ＋</b>
-          <span>아래 <b>자동화</b> 탭 → 오른쪽 위 <b>＋</b></span>
-          <button class="btn primary small ios-btn" id="st-ios-open">단축어 앱 열기</button></div></div>
+          <span>아래 <b>자동화</b> 탭 → 오른쪽 위 <b>＋</b></span></div></div>
         <div class="ios-step"><span class="and-n">2</span><div><b>은행 문자일 때 바로 실행</b>
           <span><b>메시지</b> → <b>메시지 포함</b>에 ${chip('Web발신')} → <b>즉시 실행</b> → <b>다음</b></span></div></div>
         <div class="ios-step"><span class="and-n">3</span><div><b>머니머니 동작 넣기</b>
