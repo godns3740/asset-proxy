@@ -6259,7 +6259,7 @@ $('#st-body').addEventListener('change', e => {
 function openCatAdd(type) {
   S.setup.catAdding = type;
   $('#ca-title').textContent = `${type} 카테고리 추가`;
-  $('#ca-name').value = ''; $('#ca-ok').disabled = true;
+  $('#ca-name').value = ''; $('#ca-name').placeholder = type === '수입' ? '예: 부업' : '예: 반려동물'; $('#ca-ok').disabled = true;
   openSheet('#sh-catadd'); setTimeout(() => $('#ca-name').focus(), 250);
 }
 function stCatAdd() {
