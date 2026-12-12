@@ -5252,7 +5252,8 @@ function kakaoWait() {
     kakaoBusy = true; const r = await kakaoPoll(); kakaoBusy = false;
     if (r === 'pending') return;
     clearInterval(kakaoTimer); kakaoTimer = null; kakaoBtn();
-    if (r === 'login') boot(); else if (r === 'linked') renderAccount();
+    if (r === 'login') { const ld = showLoading('로그인하고 있어요', '잠깐이면 돼요'); try { await boot(); } finally { ld.remove(); } }
+    else if (r === 'linked') renderAccount();
   }, 2500);
   kakaoBtn();
 }
@@ -5271,6 +5272,8 @@ window.onAppleNative = async r => {
   if (r.cancelled) return;
   if (r.error || !r.idToken) return toast(r.error || 'Apple 로그인에 실패했어요');
   const linking = appleMode === 'link';
+  // 애플 확인 → 가계부 불러오기까지 몇 초 걸려서 로딩을 덮어 둬요
+  const ld = linking ? null : showLoading('로그인하고 있어요', '잠깐이면 돼요');
   try {
     const headers = { 'Content-Type': 'application/json' };
     if (linking) headers['x-app-token'] = getToken() || '';
@@ -5278,8 +5281,9 @@ window.onAppleNative = async r => {
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.message || 'Apple 로그인에 실패했어요');
     if (d.linked) { toast('Apple을 연결했어요. 이제 Apple로도 로그인할 수 있어요'); renderAccount(); return; }
-    setToken(d.token); toast(d.isNew ? '가입했어요! 반가워요 👋' : 'Apple로 로그인했어요'); boot();
+    setToken(d.token); toast(d.isNew ? '가입했어요! 반가워요 👋' : 'Apple로 로그인했어요'); await boot();
   } catch (e) { toast(e.message); }
+  finally { ld?.remove(); }
 };
 $('#au-apple').addEventListener('click', () => appleStart('login'));
 $('#ac-apple').addEventListener('click', async () => {
