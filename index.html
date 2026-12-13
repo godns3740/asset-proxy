@@ -1018,7 +1018,7 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 
 /* 아이폰 단축어 단계 */
 .sg{background:var(--surface);border-radius:22px;padding:16px 0 14px;margin-bottom:12px}
-.sg-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.sg-track{display:flex;align-items:flex-start;transition:height .2s;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .sg-track::-webkit-scrollbar{display:none}
 .sg-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;padding:0 16px;box-sizing:border-box}
 .sg-shot{position:relative;height:min(46vh,400px);aspect-ratio:46/100;border-radius:18px;overflow:hidden;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
@@ -1034,7 +1034,7 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 .sg-cap .copy-row code{font-family:inherit;font-weight:700;letter-spacing:.02em}
 .sg-cap span{display:block;font-size:14px;color:var(--sub);line-height:1.55;margin-top:6px;word-break:keep-all}
 .sg-cap .warn{color:#ffb547;font-weight:600}
-.sg-nav{display:flex;align-items:center;gap:10px;padding:14px 16px 0}
+.sg-nav{display:flex;align-items:center;gap:10px;padding:16px 16px 0}
 .sg-nav .btn{flex:1;padding:14px;font-size:16px}
 .sg-nav .sg-n{min-width:52px;text-align:center;color:var(--sub);font-size:14px;font-variant-numeric:tabular-nums}
 .sg-old{display:block;margin:2px auto 12px;color:var(--sub);font-size:13px;text-decoration:underline;text-underline-offset:3px;background:none;border:0}
@@ -3993,6 +3993,7 @@ const shortcutGuide = () => guideCarousel('sc', SG_STEPS);
 function sgSync(tr) {
   const box = tr.closest('.sg'), i = Math.round(tr.scrollLeft / tr.clientWidth), n = +box.dataset.n;
   if (S.setup) S.setup['sgIdx_' + box.dataset.id] = i;
+  const sl = tr.children[i]; if (sl) tr.style.height = sl.offsetHeight + 'px';   // 지금 보이는 장 높이에 맞춰 버튼을 안내글 바로 아래로
   box.querySelector('.sg-n').textContent = `${i + 1} / ${n}`;
   box.querySelector('[data-sg="-1"]').disabled = i === 0;
   box.querySelector('[data-sg="1"]').textContent = i === n - 1 ? '처음으로' : '다음';
