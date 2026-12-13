@@ -165,7 +165,9 @@ input,select{font:inherit;color:var(--text)}
 .link-row{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid var(--border);color:var(--text);text-decoration:none;font-size:15px}
 .link-row:first-of-type{border-top:0}
 .link-row span{color:var(--muted)}
-.link-row span.lr-t{color:inherit}
+.link-row span.lr-t{color:inherit;text-align:left;flex:1;min-width:0}
+.lr-t .lr-on{display:inline-block;font-style:normal;margin-left:6px;padding:2px 7px;border-radius:6px;background:rgba(49,130,246,.16);color:var(--accent);font-size:12px;font-weight:600;vertical-align:1px}
+.lr-t small{display:block;margin-top:3px;font-size:13px;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gear-btn{position:relative;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--sub);background:none;border:0;cursor:pointer}
 .gear-dot{position:absolute;top:7px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--red)}
 .pair-in .pair-row{padding:14px 0 0;margin-top:14px;border-top:1px solid var(--border)}
@@ -473,6 +475,7 @@ input[type=date].input::-webkit-date-and-time-value{text-align:left;min-width:0}
 .loading{display:flex;justify-content:center;padding:60px 0;color:var(--muted)}
 .lock{max-width:360px;margin:0 auto;padding:24px 24px calc(24px + 6vh);text-align:center;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center}
 .lock>img{align-self:center}
+body:has(> #lock:not(.hidden)){padding-bottom:0!important;padding-top:0!important}   /* 로그인 화면엔 아래 탭바 자리 없음: 불필요한 스크롤 방지 */
 .lock h1{font-size:22px;margin-bottom:6px}
 .lock p{color:var(--sub);font-size:14px;margin-bottom:20px}
 .lock .input{text-align:center;margin-bottom:10px}
@@ -5258,11 +5261,13 @@ function paintAccount(a) {
   $('#ac-email').textContent = a.email ? a.email : a.kakao ? '카카오로 로그인 중' : a.apple ? 'Apple로 로그인 중' : '예전 비밀번호로 들어와 있어요';
   $('#ac-link').classList.toggle('hidden', !!a.email);
   $('#ac-kakao').classList.remove('hidden');
-  $('#ac-kakao-t').textContent = a.kakao ? `카카오 연결됨 · ${a.kakao}` : '카카오로 로그인할 수 있게 연결하기';
+  // 연결된 계정: '카카오 [연결됨]' 아래 회색 작은 글씨로 계정 주소
+  const acRow = (id, name, v, off) => { $(id).innerHTML = v ? `${name}<em class="lr-on">연결됨</em>${v !== name ? `<small>${esc(v)}</small>` : ''}` : off; };
+  acRow('#ac-kakao-t', '카카오', a.kakao, '카카오로 로그인할 수 있게 연결하기');
   $('#ac-apple').classList.toggle('hidden', !a.apple && !(appleNative() || (!IN_IOS_APP && CFG.apple.web)));
-  $('#ac-apple-t').textContent = a.apple ? `Apple 연결됨${a.apple !== 'Apple' ? ' · ' + a.apple : ''}` : 'Apple로 로그인할 수 있게 연결하기';
+  acRow('#ac-apple-t', 'Apple', a.apple, 'Apple로 로그인할 수 있게 연결하기');
   $('#ac-google').classList.toggle('hidden', !a.google && !CFG.google);
-  $('#ac-google-t').textContent = a.google ? `구글 연결됨${a.google !== '구글' ? ' · ' + a.google : ''}` : '구글로 로그인할 수 있게 연결하기';
+  acRow('#ac-google-t', '구글', a.google, '구글로 로그인할 수 있게 연결하기');
   $('#ac-delete').classList.toggle('hidden', !!a.legacy || !(a.email || a.kakao || a.apple || a.google));
   $('#hp-admin').classList.toggle('hidden', !a.admin);
 }
