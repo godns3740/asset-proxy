@@ -765,7 +765,7 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 .pick.st-cats{gap:10px 8px}
 .pick.st-cats button{padding:10px 16px;font-size:15px}
 .pick.st-cats .cat-plus{padding:0}
-#st-body.st-intro{min-height:calc(100svh - 190px);display:flex;flex-direction:column;justify-content:center}
+#st-body.st-intro{display:flex;flex-direction:column;justify-content:center}
 .sm-done{text-align:center;padding:26px 8px 18px}
 .sm-done-ic{width:64px;height:64px;margin:0 auto 16px;border-radius:50%;background:rgba(47,202,115,.15);color:#2fca73;font-size:30px;font-weight:700;display:flex;align-items:center;justify-content:center}
 .sm-done b{display:block;font-size:20px;letter-spacing:-.03em;margin-bottom:10px}
@@ -935,6 +935,8 @@ input[type=checkbox]:checked::after{border-color:#fff}
 .onb-ic{font-size:34px}
 .onb-slide b{font-size:19px;font-weight:700;letter-spacing:-.03em}
 .onb-slide span{font-size:14px;color:var(--sub);line-height:1.6;word-break:keep-all}
+@media (max-height:700px){.onb-hero{padding:4px 0 16px}.onb-hero img{width:56px;height:56px}.onb-title{font-size:23px;margin-top:14px}.onb-slide{min-height:0;padding:20px 20px}}
+@media (max-height:600px){.onb-hero{padding:0 0 12px}.onb-hero img{display:none}.onb-title{margin-top:0;font-size:22px}.onb-sub{font-size:14px;margin-top:6px}.onb-slide{padding:16px 18px;gap:6px}.onb-slide b{font-size:17px}.onb-slide span{font-size:13px;line-height:1.5}.onb-ic{font-size:22px;line-height:1}}
 .pay-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .pay-grid button{aspect-ratio:1;border-radius:12px;background:var(--surface);color:var(--text);font-size:16px;font-weight:600}
 .pay-grid button.on{background:var(--accent);color:#fff}
@@ -1018,7 +1020,8 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 
 /* 아이폰 단축어 단계 */
 .sg{background:var(--surface);border-radius:22px;padding:16px 0 14px;margin-bottom:12px}
-.sg-track{display:flex;align-items:flex-start;transition:height .2s;overflow:hidden;touch-action:pan-y;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.sg-track{display:flex;align-items:flex-start;transition:height .2s;overflow:hidden;touch-action:pan-y}
+.sg-track > .sg-slide{transition:transform .3s ease}
 .sg-track::-webkit-scrollbar{display:none}
 .sg-slide{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;flex-direction:column;align-items:center;padding:0 16px;box-sizing:border-box}
 .sg-shot{position:relative;height:min(46vh,400px);aspect-ratio:46/100;border-radius:18px;overflow:hidden;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
@@ -3983,29 +3986,39 @@ const SG_TEST = [
 ];
 function guideCarousel(id, steps) {
   const n = steps.length;
-  requestAnimationFrame(() => { const tr = document.querySelector(`.sg[data-id="${id}"] .sg-track`); if (tr) { const k = S.setup && S.setup['sgIdx_' + id]; if (k) tr.scrollLeft = k * tr.clientWidth; sgSync(tr); } });
+  requestAnimationFrame(() => { const box = document.querySelector(`.sg[data-id="${id}"]`); if (box) sgGo(box, (S.setup && S.setup['sgIdx_' + id]) || 0, true); });
   return `<div class="sg" data-id="${id}" data-n="${n}"><div class="sg-track">${steps.map(([img, x, y, t, sub], i) => `<div class="sg-slide">
     <div class="sg-shot s${img}"><img src="/guide/ios/${img}.webp" alt="" ${i > 1 ? 'loading="lazy"' : ''} decoding="async">${x == null ? '' : `<i class="sg-ring" style="left:${x}%;top:${y}%"></i>`}</div>
     <div class="sg-cap"><b><i>${i + 1}</i>${esc(t)}</b>${sub === 'COPY1' ? copyRow('Web발신') : sub === 'COPY2' ? copyRow('머니머니') : sub ? `<span>${sub}</span>` : ''}</div></div>`).join('')}</div>
     <div class="sg-nav"><button class="btn ghost" data-sg="-1">이전</button><span class="sg-n">1 / ${n}</span><button class="btn primary" data-sg="1">다음</button></div></div>`;
 }
 const shortcutGuide = () => guideCarousel('sc', SG_STEPS);
-function sgSync(tr) {
-  const box = tr.closest('.sg'), i = Math.round(tr.scrollLeft / tr.clientWidth), n = +box.dataset.n;
+// 장 넘김은 스크롤이 아니라 transform으로: 스냅이 넘어가다 되돌아가는 문제 없음
+function sgGo(box, i, instant) {
+  const tr = box.querySelector('.sg-track'), n = +box.dataset.n;
+  i = Math.max(0, Math.min(n - 1, i)); box.dataset.i = i;
   if (S.setup) S.setup['sgIdx_' + box.dataset.id] = i;
+  [...tr.children].forEach(sl => { if (instant) sl.style.transition = 'none'; sl.style.transform = `translateX(${-i * 100}%)`; });
+  if (instant) { tr.offsetWidth; [...tr.children].forEach(sl => sl.style.transition = ''); }
   const sl = tr.children[i]; if (sl) tr.style.height = sl.offsetHeight + 'px';   // 지금 보이는 장 높이에 맞춰 버튼을 안내글 바로 아래로
   box.querySelector('.sg-n').textContent = `${i + 1} / ${n}`;
   box.querySelector('[data-sg="-1"]').disabled = i === 0;
   box.querySelector('[data-sg="1"]').textContent = i === n - 1 ? '처음으로' : '다음';
 }
-document.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('sg-track')) sgSync(e.target); }, true);
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-sg]'); if (!b) return;
-  const box = b.closest('.sg'), tr = box.querySelector('.sg-track'), n = +box.dataset.n;
-  let i = Math.round(tr.scrollLeft / tr.clientWidth) + (+b.dataset.sg);
-  if (i >= n) i = 0;
-  tr.scrollTo({ left: Math.max(0, i) * tr.clientWidth, behavior: 'smooth' });
+  const box = b.closest('.sg'), n = +box.dataset.n;
+  let i = (+box.dataset.i || 0) + (+b.dataset.sg);
+  sgGo(box, i >= n ? 0 : i);
 });
+// 첫 화면(반가워요)은 스크롤 없이 화면 가운데: 아래 버튼 막대를 뺀 남은 높이에 딱 맞춤
+function fitIntro() {
+  const b = $('#st-body'); if (!b || !b.classList.contains('st-intro')) return;
+  const nav = $('.st-nav'), navH = nav ? nav.offsetHeight : 0, top = b.getBoundingClientRect().top + scrollY;
+  const pb = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+  b.style.minHeight = Math.max(0, innerHeight - top - pb) + 'px';
+}
+addEventListener('resize', () => fitIntro());
 function renderSetup() {
   const d = setupDraft(), i = d.step;
   const onb = !S.profile.setup_done;
@@ -4024,6 +4037,7 @@ function renderSetup() {
   $('#st-next').textContent = i === 1 && d.cardEdit ? '확인' : midSub ? '다음' : d.pos === d.flow.length - 1 ? (onb ? '시작하기' : '저장하기') : i === 'intro' ? '3분 만에 시작하기' : i === 2 && d.sgTest ? '다음' : i === 2 && IN_IOS_APP && !(((S.profile.settings || {}).smsOk) && !(d.howOpen && d.howOpen.redo)) ? '다 만들었어요' : i === 2 && onb && !((S.profile.settings || {}).smsOk) ? '다 만들었어요' : i === -1 && !d.scanTx.length && !d.scanAssets.length ? '건너뛰기' : '다음';
   const b = $('#st-body');
   b.classList.toggle('st-intro', i === 'intro');
+  if (i !== 'intro') b.style.minHeight = '';
   const picked = stPicked(d);
 
   const laterLink = onb && i === 'android' ? `<button class="st-skip" data-st-skip="end">나중에 할게요</button>` : '';
@@ -4056,6 +4070,7 @@ function renderSetup() {
     sl.addEventListener('pointerleave', () => { x0 = null; });
     sl.addEventListener('touchstart', stop, { passive: true });
     $('#onb-dots').addEventListener('click', e => { const k = [...$$('#onb-dots i')].indexOf(e.target); if (k >= 0) { stop(); go(k); } });
+    fitIntro(); requestAnimationFrame(fitIntro);
   }
   if (i === 'pay') {
     const sal = d.scanTx.length ? scanSalary(d.scanTx) : null;
