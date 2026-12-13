@@ -203,6 +203,14 @@ export default async function handler(req, res) {
       if (Array.isArray(raw) && raw[0]) await fetch(`${base}/profiles?owner=eq.${enc(me)}`, { method: 'PATCH', headers: { ...headers(), 'Content-Type': 'application/json' }, body: JSON.stringify({ settings: { ...(raw[0].settings || {}), smsOk: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) } }) });
     } catch (e) { /* 표시는 못 해도 기록은 계속 */ }
   }
+  // 앱 설정 화면의 '연결 테스트' 문자: 가계부에 남기지 않고 받은 시각만 표시 (앱이 이걸 보고 '잘 연결됐어요')
+  if (/머니머니\s*연결\s*테스트/.test(text)) {
+    if (!req.query?.dryRun) try {
+      const raw = await fetch(`${base}/profiles?select=settings&owner=eq.${enc(me)}&limit=1`, { headers: headers() }).then(r => r.json());
+      if (Array.isArray(raw) && raw[0]) await fetch(`${base}/profiles?owner=eq.${enc(me)}`, { method: 'PATCH', headers: { ...headers(), 'Content-Type': 'application/json' }, body: JSON.stringify({ settings: { ...(raw[0].settings || {}), smsTestAt: new Date().toISOString() } }) });
+    } catch (e) { /* 표시를 못 해도 응답은 */ }
+    return res.status(200).json({ ok: true, test: true, message: '연결 테스트 문자를 받았어요' });
+  }
   let p = parseSms(text, undefined, { ownerName: profile.owner_name });
   // 안드로이드 연결 앱이 보낸 은행·카드 앱 푸시: 문구가 앱마다 달라서 AI로 읽음 (은행 문자 [Web발신]은 문자 규칙 그대로)
   const fromApp = body && typeof body === 'object' && body.source === 'android';

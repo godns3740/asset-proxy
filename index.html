@@ -1029,6 +1029,9 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 .sg-cap{width:100%;margin-top:14px;text-align:left}
 .sg-cap > b{display:block;font-size:18px;font-weight:700;letter-spacing:-.02em;word-break:keep-all}
 .sg-cap > b i{font-style:normal;color:var(--accent);margin-right:6px}
+.sg-cap .copy-row{margin-top:10px;font-size:16px;padding:12px 14px}
+.ios-step .copy-row code{font-family:inherit;font-weight:600}
+.sg-cap .copy-row code{font-family:inherit;font-weight:700;letter-spacing:.02em}
 .sg-cap span{display:block;font-size:14px;color:var(--sub);line-height:1.55;margin-top:6px;word-break:keep-all}
 .sg-cap .warn{color:#ffb547;font-weight:600}
 .sg-nav{display:flex;align-items:center;gap:10px;padding:14px 16px 0}
@@ -2407,7 +2410,7 @@ function startItems() {
   return [
     // 안드로이드에서 앱 설치·알림 허용을 '나중에' 한 사람만
     ...(PLATFORM === 'android' && !st.smsOk && !(IN_APP && appStatus().listener) ? [{ k: 'sms', ic: '⚡', t: '자동 기록 켜기', d: IN_APP ? '버튼 하나로 켜요' : '머니머니 앱을 설치하면 알아서 기록돼요', done: false }] : []),
-    ...(PLATFORM === 'pc' ? [] : [{ k: 'sample', ic: '💬', t: SAMPLE_T(), d: '더 정확한 자동 기록을 할 수 있어요', done: !!st.samplesAt }]),
+    ...(PLATFORM === 'pc' || IN_IOS_APP ? [] : [{ k: 'sample', ic: '💬', t: SAMPLE_T(), d: '더 정확한 자동 기록을 할 수 있어요', done: !!st.samplesAt }]),
     { k: 'fixed', ic: '📅', t: '고정지출 등록', d: '매달 나가는 돈도 관리해요', done: S.fixed.length > 0 },
     { k: 'assets', ic: '🏦', t: '전체 자산 등록하기', d: '계좌 목록 캡처로 쉽게 등록해요', done: (S.assets || []).length > 0 },
     { k: 'pair', ic: '💑', t: '짝꿍 연결', d: '서로의 내역을 함께 봐요', done: S.profiles.length > 1, extra: true },
@@ -3949,6 +3952,7 @@ function setupDraft() {
   };
   return S.setup;
 }
+const SMS_TEST = '[Web발신] 머니머니 연결 테스트';   // 단축어 연결 테스트 문자 (서버가 알아보고 기록하지 않음)
 const stLine = (k, v) => `<div style="display:flex;justify-content:space-between;padding:4px 0"><span>${k}</span><b>${v}</b></div>`;
 const copyRow = v => `<div class="copy-row"><code>${esc(v)}</code><button class="btn ghost small" data-copy="${esc(v)}">복사</button></div>`;
 
@@ -3962,21 +3966,21 @@ const SG_STEPS = [
   ['06', 50, 85.1, '메시지를 눌러요', '<b>통신</b> 아래에 있어요. 안 보이면 살짝 내려 보세요.'],
   ['07', 18, 32.6, '파란 \'보낸 사람\'을 눌러요', '왼쪽에 있는 걸 눌러요.'],
   ['08', 18, 43.1, '메시지로 바꿔요', '가운데가 <b>다음을 포함</b>으로 바뀌어요.'],
-  ['09', 58, 32.6, '\'텍스트\'를 누르고 입력해요', 'CHIP <span class="warn">띄어쓰기 없이 붙여서</span> 넣어 주세요. 복사해서 붙여넣으면 정확해요.'],
-  ['10', 87, 89.4, '맞게 들어갔는지 보고 ✓', '<b>Web발신</b> 처럼 붙어 있어야 해요. "Web 발신"이면 문자가 와도 실행되지 않아요.'],
-  ['11', 50, 88, '아래 검색창을 눌러요', 'CHIP2 를 검색해요.'],
+  ['09', 58, 32.6, '\'텍스트\'를 누르고 아래 내용을 복사해서 넣어 주세요', 'COPY1'],
+  ['10', 87, 89.4, 'Web발신이 맞게 들어갔는지 보고 ✓를 눌러요', '<span class="warn">띄어쓰기가 있으면 안 돼요.</span>'],
+  ['11', 50, 88, '검색창을 누르고 아래 내용을 복사해서 넣어 주세요', 'COPY2'],
   ['12', 50, 34.9, '은행 문자 기록을 눌러요', '머니머니 앱 아이콘이 붙은 동작이에요.'],
   ['13', 27, 41.2, '흐린 \'문자 내용\'을 눌러요', '받은 문자를 이 동작에 넘겨 줄 거예요.'],
   ['14', 37.5, 60.9, '키보드 위 \'단축어 입력\'을 골라요', '안 보이면 그 줄을 옆으로 밀어 보세요. 위에 블록이 하나 더 생겨도 그대로 두면 돼요.'],
   ['15', 9.3, 9.6, '왼쪽 위 < 를 눌러 저장해요', ''],
-  ['16', null, null, '이렇게 나오면 끝이에요 🎉', '이제 은행·카드 문자가 오면 따로 누를 것 없이 알아서 가계부에 기록돼요.'],
+  ['16', null, null, '이렇게 나오면 다 만들었어요', '아래 <b>다 만들었어요</b>를 누르면 잘 되는지 바로 확인해 볼게요.'],
 ];
 function shortcutGuide(chip) {
   const n = SG_STEPS.length;
   requestAnimationFrame(() => { const tr = document.querySelector('.sg-track'); if (tr) { if (S.setup && S.setup.sgIdx) tr.scrollLeft = S.setup.sgIdx * tr.clientWidth; sgSync(tr); } });
   return `<div class="sg"><div class="sg-track">${SG_STEPS.map(([img, x, y, t, sub], i) => `<div class="sg-slide">
     <div class="sg-shot s${img}"><img src="/guide/ios/${img}.webp" alt="" ${i > 1 ? 'loading="lazy"' : ''} decoding="async">${x == null ? '' : `<i class="sg-ring" style="left:${x}%;top:${y}%"></i>`}</div>
-    <div class="sg-cap"><b><i>${i + 1}</i>${esc(t)}</b>${sub ? `<span>${sub.replace('CHIP2', chip('머니머니')).replace('CHIP', chip('Web발신'))}</span>` : ''}</div></div>`).join('')}</div>
+    <div class="sg-cap"><b><i>${i + 1}</i>${esc(t)}</b>${sub === 'COPY1' ? copyRow('Web발신') : sub === 'COPY2' ? copyRow('머니머니') : sub ? `<span>${sub}</span>` : ''}</div></div>`).join('')}</div>
     <div class="sg-nav"><button class="btn ghost" data-sg="-1">이전</button><span class="sg-n">1 / ${n}</span><button class="btn primary" data-sg="1">다음</button></div></div>`;
 }
 function sgSync(tr) {
@@ -4001,7 +4005,7 @@ function renderSetup() {
   $('#v-setup').classList.toggle('onb', onb);
   $('#st-later').classList.toggle('hidden', onb);   // 처음 설정은 건너뛸 수 없어요
   $('#st-nosal').classList.toggle('hidden', !(onb && i === 'pay'));
-  $('#st-dots').innerHTML = d.flow.map((_, k) => `<i class="${k <= d.pos ? 'on' : ''}"></i>`).join('');
+  $('#st-dots').innerHTML = d.flow.map((x, k) => x === 'intro' ? '' : `<i class="${k <= d.pos ? 'on' : ''}"></i>`).join('');   // 소개 화면은 단계로 안 셈
   $('#st-dots').classList.toggle('hidden', i === 'intro');
   $('#st-prev').classList.toggle('hidden', (d.pos === 0 && !(i === 1 && (d.sub || 0) > 0)) || (i === 1 && !!d.cardEdit));
   // 앱 안 자동 기록 단계: 허용 전에는 '허용하러 가기' 버튼 하나만 (다음 버튼 숨김)
@@ -4009,7 +4013,7 @@ function renderSetup() {
   // 이전·다음이 둘 다 숨겨지면 아래 막대도 숨김 (본문 버튼을 가리지 않게)
   $('.st-nav').classList.toggle('hidden', $('#st-prev').classList.contains('hidden') && $('#st-next').classList.contains('hidden'));
   const midSub = i === 1 && (d.sub || 0) < stSubs(d).length - 1;   // 은행·카드 단계의 중간 화면
-  $('#st-next').textContent = i === 1 && d.cardEdit ? '확인' : midSub ? '다음' : d.pos === d.flow.length - 1 ? (onb ? '시작하기' : '저장하기') : i === 'intro' ? '3분 만에 시작하기' : i === 2 && onb && !((S.profile.settings || {}).smsOk) ? '다 만들었어요' : i === -1 && !d.scanTx.length && !d.scanAssets.length ? '건너뛰기' : '다음';
+  $('#st-next').textContent = i === 1 && d.cardEdit ? '확인' : midSub ? '다음' : d.pos === d.flow.length - 1 ? (onb ? '시작하기' : '저장하기') : i === 'intro' ? '3분 만에 시작하기' : i === 2 && d.sgTest ? (d.sgTestOk ? '다음' : '나중에 할게요') : i === 2 && IN_IOS_APP && !(((S.profile.settings || {}).smsOk) && !(d.howOpen && d.howOpen.redo)) ? '다 만들었어요' : i === 2 && onb && !((S.profile.settings || {}).smsOk) ? '다 만들었어요' : i === -1 && !d.scanTx.length && !d.scanAssets.length ? '건너뛰기' : '다음';
   const b = $('#st-body');
   b.classList.toggle('st-intro', i === 'intro');
   const picked = stPicked(d);
@@ -4162,28 +4166,26 @@ function renderSetup() {
       const link = linked ? '<span class="ios-linked">✓ 이 기기 연결됨</span>'
         : d.linking ? '<span class="ios-linked wait">이 기기 연결 중…</span>'
         : `<button class="btn primary small ios-btn" id="st-ios-link">🔗 이 기기 연결하기</button>`;
+      if (d.sgTest) {
+        const got = !!d.sgTestOk;
+        b.innerHTML = `<div class="st-title">${got ? '잘 연결됐어요 🎉' : '단축어 설정이 잘 됐는지<br>확인해 볼게요'}</div>
+        <div class="st-desc">${got ? '이제 은행·카드 문자가 오면 따로 누를 것 없이 알아서 가계부에 기록돼요.' : '나에게 아래 문자를 보내 보세요. 자동화가 잘 만들어졌으면 몇 초 안에 여기에 표시돼요.'}</div>
+        ${got ? '<div class="allow-ok">✓ 테스트 문자를 받았어요</div>' : `
+        <div class="ios-steps">
+          <div class="ios-step"><span class="and-n">1</span><div><b>아래 내용을 복사해요</b>${copyRow(SMS_TEST)}</div></div>
+          <div class="ios-step"><span class="and-n">2</span><div><b>나에게 문자 보내기</b>
+            <span>메시지 앱에서 받는 사람에 <b>내 이름(또는 내 번호)</b>을 넣고, 복사한 내용을 붙여 넣어 보내요.</span>
+            <a class="btn ghost small ios-btn" href="sms:&body=${encodeURIComponent(SMS_TEST)}">메시지 앱 열기</a></div></div>
+        </div>
+        <div class="ios-wait" style="justify-content:center;margin:0 0 12px"><span class="typing"><i></i><i></i><i></i></span> 테스트 문자를 기다리고 있어요</div>
+        <div class="sub" style="font-size:12px;text-align:center">1분이 지나도 안 되면 '이전'을 눌러 단계를 다시 확인해 주세요.<br>테스트 문자는 가계부에 기록되지 않아요.</div>`}`;
+      } else
       b.innerHTML = `<div class="st-title">${done ? '자동 기록이<br>연결됐어요 🎉' : onb ? '문자가 오면<br>알아서 기록되게 해요' : '자동 기록 연결'}</div>
       <div class="st-desc">${done ? '이제 은행·카드 문자가 오면 알아서 가계부에 기록돼요.' : '단축어 앱에서 자동화를 한 번만 만들면 돼요. 화면을 넘기면서 <b>노란 동그라미</b>를 차례로 눌러 주세요.'}</div>
       ${done ? '<div class="allow-ok">✓ 연결 확인됐어요</div><button class="sg-old" data-how="redo" style="margin-top:14px">자동화를 지웠거나 휴대폰을 바꿨다면 다시 설정하기</button>' : `
+      <button class="btn ghost small ios-btn" id="st-ios-open" style="margin:0 0 16px">단축어 앱 열기</button>
       ${onb && linked ? '' : `<div class="ios-link-row">${link}</div>`}
-      ${shortcutGuide(chip)}
-      <button class="btn primary ios-btn" id="st-ios-open" style="width:100%;margin:0 0 10px">단축어 앱 열기</button>
-      <button class="sg-old" data-how="iosOld">화면이 이 안내와 달라요</button>
-      ${onb ? '' : '<div class="ios-wait" style="justify-content:center;margin:0 0 12px"><span class="typing"><i></i><i></i><i></i></span> 첫 문자가 오면 여기에 바로 표시돼요</div>'}
-      <div class="ios-steps${d.howOpen && d.howOpen.iosOld ? '' : ' hidden'}">
-        <div class="ios-step"><span class="and-n">1</span><div><b>단축어 앱에서 자동화 ＋</b>
-          <span>아래 <b>자동화</b> 탭 → 오른쪽 위 <b>＋</b></span></div></div>
-        <div class="ios-step"><span class="and-n">2</span><div><b>은행 문자일 때 바로 실행</b>
-          <span><b>메시지</b> → <b>메시지 포함</b>에 ${chip('Web발신')} → <b>즉시 실행</b> → <b>다음</b></span></div></div>
-        <div class="ios-step"><span class="and-n">3</span><div><b>머니머니 동작 넣기</b>
-          <span><b>새로운 빈 자동화</b> → 검색에 ${chip('머니머니')} → <b>은행 문자 기록</b></span></div></div>
-        <div class="ios-step"><span class="and-n">4</span><div><b>문자 내용 연결하고 완료</b>
-          <span>파란 글씨 <b>문자 내용</b> → <b>단축어 입력</b> → 오른쪽 위 <b>완료</b></span></div></div>
-        ${onb ? '' : `<div class="ios-step"><span class="and-n">5</span><div><b>연결 확인</b>
-          <span>은행·카드 문자가 한 번 오면 여기에 바로 표시돼요.</span>
-          <div class="ios-wait"><span class="typing"><i></i><i></i><i></i></span> 연결을 기다리고 있어요</div></div></div>`}
-      </div>
-      <div class="sub" style="font-size:12px">은행·카드 문자에는 모두 'Web발신'이 들어 있어요. 광고 문자는 알아서 걸러요.</div>`}`;
+      ${shortcutGuide(chip)}`}`;
     } else
     b.innerHTML = `<div class="st-title">${ok ? '자동 기록이<br>연결됐어요 🎉' : onb ? '단축어로<br>자동 기록을 연결해요' : '단축어 연결'}</div>
     <div class="st-desc">${ok ? '이제 은행·카드 문자가 오면 알아서 가계부에 기록돼요.' : '문자가 오면 아이폰 단축어가 가계부로 보내 줘요. 처음 한 번만 하면 돼요. 순서대로 따라 해 주세요.'}</div>
@@ -5465,9 +5467,16 @@ async function copyText(v) {
 }
 // 단축어 단계에서는 연결됐는지 4초마다 확인 (첫 문자·첫 실행이 오면 서버가 smsOk 표시)
 setInterval(async () => {
-  if (S.tab !== 'setup' || !S.setup || S.setup.step !== 2 || (S.profile.settings || {}).smsOk || document.hidden) return;
+  if (S.tab !== 'setup' || !S.setup || S.setup.step !== 2 || document.hidden) return;
+  const d = S.setup, testing = d.sgTest && !d.sgTestOk;
+  if (!testing && (S.profile.settings || {}).smsOk) return;
   try {
     const r = await api('profiles'); const me = (r.profiles || []).find(p => p.owner === S.me);
+    if (testing) {
+      const at = me && me.settings && me.settings.smsTestAt;
+      if (at && Date.parse(at) >= d.sgTestFrom - 60e3) { d.sgTestOk = true; S.profile.settings = { ...(S.profile.settings || {}), ...me.settings }; if (d.howOpen) d.howOpen.redo = false; renderSetup(); toast('잘 연결됐어요! 🎉'); }
+      return;
+    }
     if (me && me.settings && me.settings.smsOk) { S.profile.settings = { ...(S.profile.settings || {}), smsOk: me.settings.smsOk }; renderSetup(); toast('연결됐어요! 🎉'); }
   } catch (e) {}
 }, 4000);
@@ -6310,6 +6319,8 @@ $('#st-next').addEventListener('click', () => {
     if (bad) return toast(`${bad.issuer} 카드값 나가는 날을 1~31 사이로 적어 주세요`);
     if (subs.indexOf(sub) < subs.length - 1) { d.sub = subs.indexOf(sub) + 1; renderSetup(); window.scrollTo(0, 0); return; }
   }
+  // 아이폰 앱: 단축어를 다 만들면 나에게 문자를 보내 잘 되는지 확인 (테스트 화면)
+  if (d.step === 2 && IN_IOS_APP && !d.sgTest && !(((S.profile.settings || {}).smsOk) && !(d.howOpen && d.howOpen.redo))) { d.sgTest = true; d.sgTestOk = false; d.sgTestFrom = Date.now(); renderSetup(); window.scrollTo(0, 0); return; }
   if (d.pos === d.flow.length - 1) return saveSetup();
   if (d.step === -1) applyScanToSetup(d);
   stGo(d.pos + 1);
@@ -6344,6 +6355,7 @@ $('#st-body').addEventListener('input', e => {
 $('#st-prev').addEventListener('click', () => {
   readSetupInputs(); const d = S.setup;
   if (d.step === 1 && (d.sub || 0) > 0) { d.sub = Math.min(d.sub, stSubs(d).length - 1) - 1; renderSetup(); window.scrollTo(0, 0); return; }
+  if (d.step === 2 && d.sgTest) { d.sgTest = false; renderSetup(); window.scrollTo(0, 0); return; }
   stGo(d.pos - 1);
 });
 // 아이폰 앱: 이 기기에 문자 기록 키 넣기 (단축어 '은행 문자 기록' 동작이 씀)
