@@ -3867,12 +3867,12 @@ const ST_PICK = ['카카오뱅크', '토스뱅크', '신한카드', '현대카�
 const isCardCo = k => (ST_BANKS.find(x => x.k === k) || {}).kind === 'card';
 function stCardsFrom(st) {
   const conf = st.cards || {}, out = [], seen = new Set();
-  const keys = [...new Set([...Object.keys(conf).filter(k => !conf[k].same), ...myTx().map(t => t.card).filter(Boolean)])];
+  const keys = Object.keys(conf).filter(k => !conf[k].same);   // 내가 저장한 카드만 (내역에서 찾은 카드는 미리 고르지 않음)
   keys.forEach(k => {
     if ((conf[k] || {}).same) return;
     const info = cardInfo(k), c = conf[k] || {};
     if (!info.issuer) return;
-    out.push({ key: k, issuer: info.issuer, kind: c.kind || cardKind(k), last4: info.last4 || '', payDay: c.payDay || '', found: !conf[k] });
+    out.push({ key: k, issuer: info.issuer, kind: c.kind || cardKind(k), last4: info.last4 || '', payDay: c.payDay || '' });
     seen.add(info.issuer);
   });
   (st.banks || []).filter(b => isCardCo(b) && !seen.has(b)).forEach(b => out.push({ issuer: b, kind: null, last4: '', payDay: '' }));
@@ -4149,7 +4149,7 @@ function renderSetup() {
       const n = k => d.cardList.filter(c => c.issuer === k).length;
       b.innerHTML = `${mini}
       <div class="st-title">결제할 때 쓰는 카드를<br>모두 골라 주세요</div>
-      <div class="st-desc">${d.cardList.some(c => c.found) ? `내역에서 찾은 <b>${esc([...new Set(d.cardList.filter(c => c.found).map(c => c.issuer))].join(', '))}</b>는 미리 골라 뒀어요. 안 쓰는 카드면 눌러서 빼 주세요.` : '카드를 안 쓰면 그냥 다음을 눌러요.'}</div>
+      <div class="st-desc">카드를 안 쓰면 그냥 다음을 눌러요.</div>
       <div class="ic-grid">${ST_PICK.map(k => `<button data-oc-open="${esc(k)}" class="${n(k) ? 'on' : ''}">${n(k) ? `<i class="ic-n">${n(k)}</i>` : ''}${brandIc(k)}<span>${esc(k)}</span></button>`).join('')}</div>${laterLink}`;
     }
     if (sub === 'sms' && !d.cardEdit) {
@@ -5897,8 +5897,8 @@ function applyScanToSetup(d) {
   if (!tx.length && !d.scanAssets.length) return;
   d.scanApplied = true;
   scanBanks(d).forEach(k => {
-    if (isCardCo(k)) { if (!d.cardList.some(c => c.issuer === k)) d.cardList.push({ issuer: k, kind: null, last4: '', payDay: '', found: true }); }
-    else if (!d.banks[k]) d.banks[k] = { on: true, done: false };
+    if (isCardCo(k)) return;   // 카드는 사용자가 직접 고르게 (미리 누르지 않음)
+    if (!d.banks[k]) d.banks[k] = { on: true, done: false };
   });
   const sal = scanSalary(tx);
   if (sal) { d.payday = sal.day; if (!/급여|월급|상여/.test(sal.name) && !d.salaryNames.includes(sal.name)) d.salaryNames = [d.salaryNames, sal.name].filter(Boolean).join(', '); }
