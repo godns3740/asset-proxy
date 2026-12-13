@@ -14,27 +14,32 @@ struct RecordBankMessage: AppIntent {
 
     static var parameterSummary: some ParameterSummary { Summary("\(\.$text) 머니머니에 기록") }
 
-    func perform() async throws -> some IntentResult & ProvidesDialog {
+    /// 결제마다 '완료'를 눌러야 하는 창이 뜨지 않게, 잘 되면 아무것도 띄우지 않고 끝낸다.
+    /// 다시 연결해야 하는 경우에만 알려 준다 (사용자가 고칠 수 있는 문제라서).
+    func perform() async throws -> some IntentResult {
         let key = KeyStore.key
-        guard key.count > 10 else {
-            return .result(dialog: "머니머니 앱에서 먼저 자동 기록을 연결해 주세요.")
-        }
+        guard key.count > 10 else { throw RecordError.notLinked }
         var c = URLComponents(url: Server.base.appendingPathComponent("api/sms"), resolvingAgainstBaseURL: false)!
         c.queryItems = [URLQueryItem(name: "k", value: key)]
         var req = URLRequest(url: c.url!, timeoutInterval: 25)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONSerialization.data(withJSONObject: ["text": text, "source": "ios-intent"])
-        do {
-            let (data, res) = try await URLSession.shared.data(for: req)
-            let code = (res as? HTTPURLResponse)?.statusCode ?? 0
-            let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            let msg = (obj?["message"] as? String) ?? (obj?["error"] as? String)
-            if code == 201, let tx = obj?["transaction"] as? [String: Any] { Snapshot.spend(tx); WidgetCenter.shared.reloadAllTimelines() }
-            if code == 401 || code == 403 { return .result(dialog: "연결이 끊겼어요. 머니머니 앱에서 다시 연결해 주세요.") }
-            return .result(dialog: IntentDialog(stringLiteral: msg ?? (code < 300 ? "기록했어요" : "기록하지 못했어요")))
-        } catch {
-            return .result(dialog: "인터넷 연결을 확인해 주세요.")
+        guard let (data, res) = try? await URLSession.shared.data(for: req) else { return .result() }
+        let code = (res as? HTTPURLResponse)?.statusCode ?? 0
+        let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        if code == 201, let tx = obj?["transaction"] as? [String: Any] { Snapshot.spend(tx); WidgetCenter.shared.reloadAllTimelines() }
+        if code == 401 || code == 403 { throw RecordError.unlinked }
+        return .result()
+    }
+}
+
+enum RecordError: Error, CustomLocalizedStringResourceConvertible {
+    case notLinked, unlinked
+    var localizedStringResource: LocalizedStringResource {
+        switch self {
+        case .notLinked: return "머니머니 앱에서 먼저 자동 기록을 연결해 주세요."
+        case .unlinked: return "연결이 끊겼어요. 머니머니 앱에서 다시 연결해 주세요."
         }
     }
 }
