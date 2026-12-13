@@ -4156,14 +4156,15 @@ function renderSetup() {
     const chip = v => `<button class="cp-chip" data-copy="${esc(v)}">${esc(v)} <i>복사</i></button>`;
     if (IN_IOS_APP) {
       const linked = !!appStatus().linked;
+      const redo = ok && !!(d.howOpen && d.howOpen.redo), done = ok && !redo;   // 자동화를 지웠거나 폰을 바꾼 경우 다시 보기
       // 처음 설정이면 이 기기 연결(문자 키 저장)은 버튼 없이 바로
       if (!linked && !ok && onb && !d.linking && !d.linkFail) iosLink(false);
       const link = linked ? '<span class="ios-linked">✓ 이 기기 연결됨</span>'
         : d.linking ? '<span class="ios-linked wait">이 기기 연결 중…</span>'
         : `<button class="btn primary small ios-btn" id="st-ios-link">🔗 이 기기 연결하기</button>`;
-      b.innerHTML = `<div class="st-title">${ok ? '자동 기록이<br>연결됐어요 🎉' : onb ? '문자가 오면<br>알아서 기록되게 해요' : '자동 기록 연결'}</div>
-      <div class="st-desc">${ok ? '이제 은행·카드 문자가 오면 알아서 가계부에 기록돼요.' : '단축어 앱에서 자동화를 한 번만 만들면 돼요. 화면을 넘기면서 <b>노란 동그라미</b>를 차례로 눌러 주세요.'}</div>
-      ${ok ? '<div class="allow-ok">✓ 연결 확인됐어요</div>' : `
+      b.innerHTML = `<div class="st-title">${done ? '자동 기록이<br>연결됐어요 🎉' : onb ? '문자가 오면<br>알아서 기록되게 해요' : '자동 기록 연결'}</div>
+      <div class="st-desc">${done ? '이제 은행·카드 문자가 오면 알아서 가계부에 기록돼요.' : '단축어 앱에서 자동화를 한 번만 만들면 돼요. 화면을 넘기면서 <b>노란 동그라미</b>를 차례로 눌러 주세요.'}</div>
+      ${done ? '<div class="allow-ok">✓ 연결 확인됐어요</div><button class="sg-old" data-how="redo" style="margin-top:14px">자동화를 지웠거나 휴대폰을 바꿨다면 다시 설정하기</button>' : `
       ${onb && linked ? '' : `<div class="ios-link-row">${link}</div>`}
       ${shortcutGuide(chip)}
       <button class="btn primary ios-btn" id="st-ios-open" style="width:100%;margin:0 0 10px">단축어 앱 열기</button>
