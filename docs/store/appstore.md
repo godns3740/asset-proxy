@@ -84,7 +84,7 @@ App Store Connect(appstoreconnect.apple.com)에 그대로 붙여 넣을 수 있�
 - 회원 탈퇴하면 모든 데이터를 바로 지워요.
 ```
 
-**이번 버전의 새로운 기능**
+**이번 버전의 새로운 기능** (첫 버전은 입력하지 않아도 돼요)
 ```
 머니머니 아이폰 앱이 나왔어요.
 ```
@@ -126,6 +126,8 @@ App Store Connect(appstoreconnect.apple.com)에 그대로 붙여 넣을 수 있�
 - 로그인 필요: 예 → 심사용 계정
   - 사용자 이름: 〔심사용 이메일〕
   - 암호: 〔심사용 비밀번호〕
+  - 앱 로그인 화면 아래 작은 **이메일로 로그인** 링크로 들어가요 (카카오·Apple 계정은 심사자에게 줄 수 없어서 이메일 계정을 씀)
+  - 계정에 예시 내역·고정지출 몇 개를 넣어 두고, 온보딩은 끝낸 상태로 두세요
 - 연락처: 〔이름〕 · 〔전화번호〕 · moneymoney.support@gmail.com
 - **메모** (영어로 써 두면 심사가 빨라요)
 
@@ -140,14 +142,22 @@ Native features beyond the web content:
 - Home screen / lock screen widget showing how much the user can spend today.
 - Sign in with Apple (native) is offered next to Kakao login.
 
+Login:
+- On the login screen, tap the small "이메일로 로그인" (Log in with email) link under the buttons,
+  then enter the demo account above. Sign in with Apple also works and creates a new empty account.
+
 How to test without a Korean bank account:
-1. Log in with the demo account above.
-2. More (더보기) → 가계부 설정 → 문자 연결 → tap "연결하기".
+1. Log in with the demo account above (it already has sample transactions).
+2. More (더보기) → 가계부 설정 → "월급날 · 통장 · 문자 연결" → go to the "단축어 연결" step.
+   The device is linked automatically ("이 기기 연결됨"). If it says already connected, tap "다시 설정하기".
 3. Open Shortcuts → + → search "머니머니" → "은행 문자 기록" → set text to:
    [Web발신] 신한카드(1234)승인 12,000원 일시불 12/11 12:30 스타벅스
-4. Run it. The dialog shows "식비 -12,000원 (스타벅스)" and the transaction appears in the app's 내역 tab.
+4. Run it. It runs silently (no dialog) and the transaction appears in the app's 내역 tab within a few seconds.
+   For the real setup, the app shows a 16-step picture guide and a connection test
+   (send "[Web발신] 머니머니 연결 테스트" to yourself; this test message is not recorded).
 
 Account deletion: More (더보기) → 계정 → 회원 탈퇴.
+(아래 앱 내 구입 4줄은 상품을 이번 버전과 같이 제출할 때만 넣으세요. 결제를 아직 안 열면 지우고 보내요.)
 In-app purchases (consumables): 숨기기 5회 (hide5), AI 토큰 50만 (ai_m), AI 토큰 150만 (ai_l).
 - hide5: 더보기 (More) → "짝꿍 몰래 숨기기" → "더 채우기" → "4,400원 결제하기".
 - AI tokens: AI tab → "AI 토큰" chip (top right) → choose a pack → "결제하기".
