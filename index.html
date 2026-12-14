@@ -489,6 +489,7 @@ body:has(> #lock:not(.hidden)){padding-bottom:0!important;padding-top:0!importan
 .google-btn:active{transform:scale(.98)}
 #lock .kakao-btn{margin-top:22px}
 .lock-terms{font-size:12px;color:var(--sub);line-height:1.6;margin-top:16px;word-break:keep-all}
+.lock-email{margin-top:14px;align-self:center;background:none;border:0;color:var(--muted);font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:6px}
 .lock-wait{display:none;font-size:14px;color:var(--sub);margin-top:22px}
 .ios-app.no-apple .lock-wait{display:block}
 .ios-app.no-apple .lock-terms{display:none}
@@ -1385,6 +1386,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   <button type="button" class="apple-btn hidden" id="au-apple"><svg width="17" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.37 1.43c0 1.14-.49 2.27-1.18 3.08-.74.9-1.99 1.57-2.99 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.57-2.27 1.21-2.98.8-.94 2.14-1.64 3.25-1.68.03.13.05.28.05.43zm4.56 15.71c-.03.07-.46 1.58-1.52 3.12-.94 1.34-1.94 2.71-3.43 2.71-1.52 0-1.9-.88-3.63-.88-1.7 0-2.3.91-3.67.91-1.38 0-2.33-1.26-3.43-2.8C3.96 18.38 2.92 15.57 2.92 12.92c0-4.28 2.8-6.55 5.55-6.55 1.45 0 2.68.95 3.6.95.87 0 2.22-1.01 3.9-1.01.61 0 2.89.06 4.37 2.19-.13.09-2.38 1.37-2.38 4.19 0 3.26 2.85 4.42 2.96 4.45z"/></svg><span id="au-apple-t">Apple로 계속하기</span></button>
   <button type="button" class="google-btn hidden" id="au-google"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg><span id="au-google-t">구글로 시작하기</span></button>
   <p class="lock-terms">시작하면 <a href="/terms.html" class="lk">이용약관</a>과 <a href="/privacy.html" class="lk">개인정보처리방침</a>에 동의하는 거예요.</p>
+  <button type="button" class="lock-email" id="lock-email">이메일로 로그인</button>
   <p class="lock-wait">로그인을 준비하고 있어요. 잠시 뒤에 다시 열어 주세요.</p>
   <form id="lock-form" class="hidden">
     <input id="lock-input" class="input" type="password" autocomplete="current-password" inputmode="text" placeholder="비밀번호">
@@ -5093,6 +5095,11 @@ $('#lock-legacy').addEventListener('click', () => {
   $('#lock-legacy').textContent = legacy ? '이메일로 로그인하기' : '예전 비밀번호로 들어가기';
   $('#lock-err').classList.add('hidden');
   setTimeout(() => (legacy ? $('#lock-input') : $('#au-email')).focus(), 50);
+});
+// 이메일 로그인(심사용 계정·예전 이메일 가입자): 평소엔 접어 두고 작은 링크로 열기
+$('#lock-email').addEventListener('click', () => {
+  setAuthMode('login'); $('#auth-form').classList.remove('hidden'); $('#au-or').classList.remove('hidden'); $('#lock-email').classList.add('hidden');
+  setTimeout(() => $('#au-email').focus(), 50);
 });
 $('#auth-form').addEventListener('submit', async e => {
   e.preventDefault();
