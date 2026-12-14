@@ -7,6 +7,7 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     let view: WKWebView
     private var loaded = false
     private let apple = AppleLogin()
+    private let webLogin = WebLogin()
     private lazy var pay = Pay { [weak self] fn, v in self?.js(fn, v) }
 
     override init() {
@@ -41,6 +42,8 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
             platform: function(){ return 'ios'; },
             status: function(){ return JSON.stringify({ linked: linked, platform: 'ios' }); },
             appleSignIn: function(mode){ post({ cmd: 'apple', mode: String(mode || 'login') }); },
+            openAuth: function(u){ post({ cmd: 'auth', url: String(u) }); },
+            closeAuth: function(){ post({ cmd: 'authClose' }); },
             payLoad: function(){ post({ cmd: 'payLoad' }); },
             payBuy: function(id, acct){ post({ cmd: 'payBuy', id: String(id), acct: String(acct || '') }); },
             payFinish: function(tid){ post({ cmd: 'payFinish', tid: String(tid) }); },
@@ -97,6 +100,12 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         switch cmd {
         case "setKey":
             if let k = m["key"] as? String, k.count > 10 { KeyStore.key = k }
+        case "auth":
+            if let s = m["url"] as? String, let u = URL(string: s), u.scheme == "https" {
+                webLogin.start(u) { [weak self] in self?.view.evaluateJavaScript("window.onAuthDone && window.onAuthDone()", completionHandler: nil) }
+            }
+        case "authClose":
+            webLogin.close()
         case "apple":
             apple.start { [weak self] r in self?.js("onAppleNative", r) }
         case "payLoad":

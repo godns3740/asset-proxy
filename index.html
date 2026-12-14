@@ -5324,6 +5324,7 @@ async function kakaoStart(mode, prov = 'kakao') {
   kakaoSave({ state: d.state, mode, ext, p: prov, t: Date.now() });
   if (!ext) { location.href = d.url; return; }
   kakaoWait();
+  if (IN_IOS_APP && window.GagyebuApp.openAuth) return window.GagyebuApp.openAuth(d.url);   // 아이폰 앱: 앱 안 로그인 창 (끝나면 저절로 닫힘)
   if (IN_APP || IN_IOS_APP) location.href = d.url;   // 앱은 다른 사이트를 브라우저로 열어 줌
   else if (!window.open(d.url, '_blank')) location.href = d.url;
   toast(`${provName(prov)} 로그인을 마치고 머니머니로 돌아와 주세요`);
@@ -5349,11 +5350,21 @@ function kakaoWait() {
     kakaoBusy = true; const r = await kakaoPoll(); kakaoBusy = false;
     if (r === 'pending') return;
     clearInterval(kakaoTimer); kakaoTimer = null; kakaoBtn();
+    if (window.GagyebuApp && window.GagyebuApp.closeAuth) window.GagyebuApp.closeAuth();   // 앱 안 로그인 창이 떠 있으면 닫기
     if (r === 'login') { const ld = showLoading('로그인하고 있어요', '잠깐이면 돼요'); try { await boot(); } finally { ld.remove(); } }
     else if (r === 'linked') renderAccount();
   }, 2500);
   kakaoBtn();
 }
+// 앱 안 로그인 창이 닫히면(돌아가기 버튼·취소) 바로 결과 확인
+window.onAuthDone = async () => {
+  if (!kakaoTimer || kakaoBusy) return;
+  kakaoBusy = true; const r = await kakaoPoll(); kakaoBusy = false;
+  if (r === 'pending') return;
+  clearInterval(kakaoTimer); kakaoTimer = null; kakaoBtn();
+  if (r === 'login') { const ld = showLoading('로그인하고 있어요', '잠깐이면 돼요'); try { await boot(); } finally { ld.remove(); } }
+  else if (r === 'linked') renderAccount();
+};
 $('#au-kakao').addEventListener('click', () => kakaoStart('login'));
 $('#au-google').addEventListener('click', () => kakaoStart('login', 'google'));
 // ─── Apple 로그인 ───
