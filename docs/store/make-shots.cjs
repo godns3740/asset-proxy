@@ -49,7 +49,7 @@ async function appShots(b, platform) {
     if (u.pathname === '/') return r.fulfill({ contentType: 'text/html', body: html });
     if (u.pathname === '/api/account') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ owner: 'a', household: 'h', members: ['a', 'b'], email: 'demo@example.com' }) });
     if (u.pathname === '/api/profiles' && r.request().method() === 'GET') return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ me: 'a', household: 'h', profiles: [me, sj], people: { a: { tx, fixed, cats, assets: [] }, b: { tx: [], fixed: [], cats, assets: [] } } }) });
-    if (/^\/(icons|fonts)\//.test(u.pathname) && fs.existsSync(fp)) return r.fulfill({ path: fp });
+    if (/^\/(icons|fonts|guide)\//.test(u.pathname) && fs.existsSync(fp)) return r.fulfill({ path: fp });
     return r.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
   });
   await p.goto('http://app.test/'); await p.evaluate(() => localStorage.setItem('gw_app_token', 'T'));
@@ -59,7 +59,7 @@ async function appShots(b, platform) {
   const snap = async (k, fn) => { await fn(); await p.waitForTimeout(900); await clean(); await p.waitForTimeout(150); out[k] = await p.screenshot(); };
   await snap('home', () => p.evaluate(() => go('home')));
   await snap('auto', async () => {
-    await p.evaluate(pl => { S.profile.settings = { ...(S.profile.settings || {}), smsOk: false }; openSetupFlow(pl === 'ios' ? [2] : ['android']); }, platform);
+    await p.evaluate(pl => { S.profile.settings = { ...(S.profile.settings || {}), smsOk: false }; openSetupFlow(pl === 'ios' ? [2] : ['android']); if (pl === 'ios') setTimeout(() => { S.setup.sgIdx_sc = 15; renderSetup(); }, 300); }, platform);
   });
   await p.evaluate(() => { S.profile.settings = { ...(S.profile.settings || {}), smsOk: true }; S.setup = null; });
   await snap('tx', () => p.evaluate(() => go('tx')));
