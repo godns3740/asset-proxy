@@ -128,7 +128,7 @@ App Store Connect(appstoreconnect.apple.com)에 그대로 붙여 넣을 수 있�
   - 암호: 〔심사용 비밀번호〕
   - 앱 로그인 화면 아래 작은 **이메일로 로그인** 링크로 들어가요 (카카오·Apple 계정은 심사자에게 줄 수 없어서 이메일 계정을 씀)
   - 계정에 예시 내역·고정지출 몇 개를 넣어 두고, 온보딩은 끝낸 상태로 두세요
-- 연락처: 〔이름〕 · 〔전화번호〕 · moneymoney.support@gmail.com
+- 연락처: 〔이름〕 · 〔전화번호〕 · dialab.official@gmail.com
 - **메모** (영어로 써 두면 심사가 빨라요)
 
 ```
