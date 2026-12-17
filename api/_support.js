@@ -179,6 +179,7 @@ export async function adminAction(req, res, action, body, helpers) {
       const tickets = (fb || []).filter(f => f.kind === 'ask' || f.shared).map(f => ({ ...f, name: (byOwner.get(f.owner) || {}).name || f.owner }));
       return res.status(200).json({ ready: fb !== null, statsReady: stats !== null, now: new Date().toISOString(), users: [...byOwner.values()], tickets, missed: missedStats });
     }
+    if (action === 'admin-review') return reviewAccount(res, body);
     if (action === 'admin-user') {
       const owner = String(q.owner || '');
       const [p, u, toks, st, fb] = await Promise.all([
@@ -238,7 +239,6 @@ export async function adminAction(req, res, action, body, helpers) {
       await helpers.sendReset(req, owner, u.email);
       return res.status(200).json({ ok: true, email: u.email.replace(/^(.{2}).*(@.*)$/, '$1***$2') });
     }
-    if (action === 'admin-review') return reviewAccount(res, body);
     if (action === 'admin-delete') {
       if (isLegacyUser(owner) || isAdmin(owner)) return fail(res, 403, '처음 쓰던 계정·운영자 계정은 여기서 지울 수 없어요');
       if (String(body.confirm || '') !== owner) return fail(res, 400, '확인을 위해 회원 이름을 그대로 입력해 주세요');
