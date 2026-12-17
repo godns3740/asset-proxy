@@ -13,7 +13,7 @@
 | 패키지 | `app.gagyebu` |
 | 카테고리 | 금융 |
 | 태그 | 가계부, 예산, 지출 관리 |
-| 연락처 이메일 | moneymoney.support@gmail.com |
+| 연락처 이메일 | dialab.official@gmail.com |
 | 웹사이트 | https://asset-proxy-uhid.vercel.app |
 | 개인정보처리방침 | https://asset-proxy-uhid.vercel.app/privacy.html |
 | 광고 | 없음 |
