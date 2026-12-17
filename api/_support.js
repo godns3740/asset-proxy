@@ -1,4 +1,5 @@
-import { dbHeaders, DB, isLegacyUser, primaryOwner } from './_auth.js';
+import { randomBytes } from 'crypto';
+import { dbHeaders, DB, isLegacyUser, primaryOwner, hashPassword } from './_auth.js';
 import { sendMail } from './_mail.js';
 
 // 문의하기 · 기록 못 한 알림 · 운영자 화면 (api/account.js 의 action 으로 연결)
@@ -17,6 +18,8 @@ import { sendMail } from './_mail.js';
 //  POST ?action=admin-logout { owner }         모든 기기에서 로그아웃 (자동 기록 키는 그대로)
 //  POST ?action=admin-reset  { owner }         비밀번호 재설정 메일 보내기
 //  POST ?action=admin-delete { owner, confirm } 회원 삭제 (confirm 에 회원 이름을 그대로)
+//  POST ?action=admin-review { email }         앱 심사용 계정 만들기 (예시 내역 포함, 처음 설정 끝난 상태)
+//                                              이미 심사용 계정이면 비밀번호만 새로. 비밀번호는 응답으로 한 번만 보여 줌
 
 const enc = encodeURIComponent;
 const db = (path, opts = {}) => fetch(`${DB()}/${path}`, { ...opts, headers: { ...dbHeaders(), ...(opts.headers || {}) } });
@@ -235,6 +238,7 @@ export async function adminAction(req, res, action, body, helpers) {
       await helpers.sendReset(req, owner, u.email);
       return res.status(200).json({ ok: true, email: u.email.replace(/^(.{2}).*(@.*)$/, '$1***$2') });
     }
+    if (action === 'admin-review') return reviewAccount(res, body);
     if (action === 'admin-delete') {
       if (isLegacyUser(owner) || isAdmin(owner)) return fail(res, 403, '처음 쓰던 계정·운영자 계정은 여기서 지울 수 없어요');
       if (String(body.confirm || '') !== owner) return fail(res, 400, '확인을 위해 회원 이름을 그대로 입력해 주세요');
@@ -248,3 +252,58 @@ export async function adminAction(req, res, action, body, helpers) {
   }
 }
 
+
+// ── 앱 심사용 계정: 이메일 로그인 + 예시 내역 (실제 사람 데이터 아님)
+const REVIEW_CATS = { 지출: ['식비', '커피/간식', '생활비', '교통', '쇼핑', '의료', '구독', '주거', '통신', '기타'], 수입: ['월급', '부수입', '기타수입'] };
+const REVIEW_COLORS = ['#4c8dff', '#22d3ee', '#38bdf8', '#818cf8', '#a78bfa', '#c084fc', '#f472b6', '#fb7185', '#f87171', '#fb923c', '#f59e0b', '#fbbf24', '#a3e635'];
+const REVIEW_FIXED = [['월세', 550000, '주거', '계좌이체', 26], ['휴대폰 요금', 65000, '통신', '신용카드', 10], ['넷플릭스', 13500, '구독', '신용카드', 28]];
+const REVIEW_DAILY = [
+  ['스타벅스', 5600, '커피/간식', '체크카드'], ['김밥천국', 8500, '식비', '체크카드'], ['지하철', 1550, '교통', '체크카드'],
+  ['GS25', 3200, '커피/간식', '카카오페이'], ['쿠팡', 32900, '쇼핑', '신용카드'], ['배달의민족', 23000, '식비', '토스'],
+  ['이마트', 54300, '생활비', '신용카드'], ['올리브영', 18700, '쇼핑', '체크카드'], ['메가커피', 2000, '커피/간식', '체크카드'],
+  ['버스', 1500, '교통', '체크카드'], ['온누리약국', 6000, '의료', '현금'], ['맘스터치', 9800, '식비', '카카오페이'],
+];
+function reviewTx(now = new Date()) {
+  // 오늘까지 최근 40일: 25일 월급, 고정지출은 정한 날, 나머지 날은 하루 1~2건
+  const kst = new Date(now.getTime() + 9 * 3600e3);
+  const today = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate());
+  const out = [];
+  for (let n = 39, k = 0; n >= 0; n--) {
+    const d = new Date(today - n * 86400e3), date = d.toISOString().slice(0, 10), dom = d.getUTCDate();
+    if (dom === 25) out.push({ date, type: '수입', category: '월급', payment: '계좌이체', amount: 3200000, memo: '월급', is_fixed: false });
+    for (const [name, amount, category, payment, day] of REVIEW_FIXED) if (dom === day) out.push({ date, type: '지출', category, payment, amount, memo: name, is_fixed: true });
+    for (let j = 0; j < (n % 3 === 0 ? 1 : 2); j++, k++) {
+      const [memo, amount, category, payment] = REVIEW_DAILY[k % REVIEW_DAILY.length];
+      out.push({ date, type: '지출', category, payment, amount, memo, is_fixed: false });
+    }
+  }
+  return out;
+}
+async function reviewAccount(res, body) {
+  const email = String(body.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail(res, 400, '이메일 형식을 확인해 주세요');
+  const password = randomBytes(9).toString('base64').replace(/[+/=]/g, '').slice(0, 10) + '7a';
+  const have = (await rows(`app_users?select=owner&email=eq.${enc(email)}&limit=1`))[0];
+  if (have) {
+    const p = (await rows(`profiles?select=settings&owner=eq.${enc(have.owner)}&limit=1`))[0];
+    if (!p || !(p.settings || {}).review) return fail(res, 409, '이미 다른 회원이 쓰는 이메일이에요');
+    const r = await db(`app_users?owner=eq.${enc(have.owner)}`, { method: 'PATCH', body: JSON.stringify({ pw_hash: hashPassword(password) }) });
+    if (!r.ok) return fail(res, 500, '비밀번호를 바꾸지 못했어요');
+    return res.status(200).json({ ok: true, email, password, owner: have.owner, created: false });
+  }
+  const owner = 'u_' + randomBytes(6).toString('hex');
+  const must = async (path, data) => { const r = await db(path, { method: 'POST', body: JSON.stringify(data) }); if (!r.ok) throw new Error(`${path.split('?')[0]}: ${(await r.text()).slice(0, 200)}`); };
+  await must('app_users', { email, pw_hash: hashPassword(password), owner });
+  try {
+    await must('profiles', { owner, display_name: '심사', payday: 25, payday_rule: 'before', settings: { review: true }, setup_done: true, household: 'h-' + owner });
+    const cats = Object.entries(REVIEW_CATS).flatMap(([type, names]) => names.map(name => ({ owner, type, name })));
+    await must('categories', cats.map((c, k) => ({ ...c, color: REVIEW_COLORS[k % REVIEW_COLORS.length] })));
+    await must('fixed_expenses', REVIEW_FIXED.map(([name, amount, category]) => ({ owner, name, amount, category, is_active: true })));
+    await must('transactions', reviewTx().map(t => ({ ...t, owner })));
+  } catch (e) {
+    await deleteOwnerData(owner).catch(() => {});
+    await db(`app_users?owner=eq.${enc(owner)}`, { method: 'DELETE' }).catch(() => {});
+    throw e;
+  }
+  return res.status(201).json({ ok: true, email, password, owner, created: true });
+}
