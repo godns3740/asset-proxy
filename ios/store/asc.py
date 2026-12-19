@@ -42,13 +42,24 @@ def get(path):
     return call('GET', path)
 
 
-def patch_drop_unknown(path, typ, rid, attrs):
+def patch_drop_unknown(path, typ, rid, attrs, fill_required=False):
     """모르는 속성이 있으면 빼고 다시 (애플이 속성을 바꾸는 일이 잦아서)"""
     attrs = dict(attrs)
-    for _ in range(25):
+    for _ in range(40):
         r = S.patch(API + path, json={'data': {'type': typ, 'id': rid, 'attributes': attrs}})
         if r.status_code in (200, 204):
             return attrs
+        need = re.findall(r"provide a value for the attribute '([A-Za-z]+)'", r.text)
+        if need and fill_required:
+            for n in need:
+                # 필수 항목이 새로 생기면: 예/아니요면 아니요, 아니면 '없음' (그래도 안 되면 다음 시도에서 바꿈)
+                attrs[n] = 'NONE' if attrs.get(n) is False else False
+            continue
+        wrong = re.findall(r'"/data/attributes/([A-Za-z]+)"', r.text) if 'INVALID' in r.text or 'not valid' in r.text else []
+        if wrong and fill_required and all(w in attrs for w in wrong):
+            for w in wrong:
+                attrs[w] = 'NONE' if attrs[w] is False else False
+            continue
         bad = re.findall(r"'([A-Za-z]+)' is not (?:a |an )?(?:valid|allowed|relationship|attribute)", r.text) or \
             re.findall(r'"/data/attributes/([A-Za-z]+)"', r.text)
         bad = [b for b in bad if b in attrs]
@@ -105,8 +116,8 @@ def main():
         'violenceRealisticProlongedGraphicOrSadistic': NONE,
         'gambling': False, 'lootBox': False, 'unrestrictedWebAccess': False, 'messagingAndChat': False,
         'userGeneratedContent': False, 'advertising': False, 'parentalControls': False, 'ageAssurance': False,
-        'healthOrWellnessTopics': False, 'kidsAgeBand': None,
-    })
+        'healthOrWellnessTopics': False, 'socialMedia': False, 'kidsAgeBand': None,
+    }, fill_required=True)
     say(f'✓ 나이 등급 설문: 모두 없음 ({len(kept)}개 항목)')
 
     # ── 앱: 제3자 콘텐츠 없음
