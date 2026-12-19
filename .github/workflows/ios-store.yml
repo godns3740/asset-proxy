@@ -1,0 +1,52 @@
+# App Store Connect 등록 정보 채우기 (설명·키워드·스크린샷·빌드·가격·나이 등급) / 심사 제출
+# Actions 탭 → "iOS store listing" → Run workflow. mode: fill(채우기만) / submit(채우고 심사 제출)
+# 앱 개인정보(데이터 수집) 답변은 API가 없어서 App Store Connect 화면에서 직접 해요.
+name: iOS store listing
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'fill = 채우기만, submit = 채우고 심사 제출'
+        required: true
+        default: fill
+      build:
+        description: '빌드 번호 (비우면 가장 최근 빌드)'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q pyjwt cryptography requests
+      - name: App Store Connect
+        env:
+          P8: ${{ secrets.APPSTORE_API_KEY_P8_BASE64 }}
+          KID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISS: ${{ secrets.APPSTORE_ISSUER_ID }}
+          BUILD: ${{ inputs.build }}
+        run: python ios/store/asc.py "${{ inputs.mode }}"
+      - name: DB 저장 지역 확인 (개인정보처리방침용)
+        if: always()
+        run: |
+          python - <<'PY'
+          import ipaddress, json, socket, urllib.request
+          host = 'db.warnzdrbovqmegwekicn.supabase.co'
+          try:
+              ips = sorted({a[4][0] for a in socket.getaddrinfo(host, 5432)})
+          except Exception as e:
+              print('조회 실패', e); raise SystemExit
+          r = json.load(urllib.request.urlopen('https://ip-ranges.amazonaws.com/ip-ranges.json'))
+          nets = [(ipaddress.ip_network(p.get('ip_prefix') or p.get('ipv6_prefix')), p['region']) for p in r['prefixes'] + r['ipv6_prefixes']]
+          for ip in ips:
+              a = ipaddress.ip_address(ip)
+              regions = sorted({reg for n, reg in nets if a.version == n.version and a in n})
+              print('DB REGION', ip, regions)
+          PY
