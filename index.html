@@ -1413,6 +1413,23 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
   .mo-morph,.mo-morph.mo-busy,.mo-morph.mo-done{clip-path:none}
   .mo-sk i::after{animation:none;opacity:0}
 }
+
+/* 금액 키패드 (앱이 직접 그림) */
+.kp{margin:-4px 0 18px;animation:kpIn 260ms var(--mo-ease)}
+@keyframes kpIn{from{opacity:0;transform:translateY(10px)}}
+.kp-quick{display:flex;gap:6px;margin-bottom:8px}
+.kp-quick button{flex:1;padding:10px 0;border-radius:12px;background:var(--field);color:var(--text);font-size:14px;font-weight:600}
+.kp-quick .kp-ok{background:var(--accent);color:#fff}
+.kp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.kp-grid button{height:54px;border-radius:14px;background:transparent;color:var(--text);font-size:24px;font-weight:600;display:grid;place-items:center;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.kp button{transition:transform 320ms var(--mo-back),background-color 120ms}
+.kp button.kp-down{transform:scale(.92);background:var(--field);transition-duration:70ms;transition-timing-function:var(--mo-ease)}
+.kp-quick button.kp-down{transform:scale(.95)}
+#sh-tx.kp-on :is(.t-say,.t-sec,.t-opts,.t-del,.sheet-actions,#t-sms-box){display:none!important}
+#sh-tx.kp-back :is(.t-say,.t-sec,.t-opts,.sheet-actions){animation:moFade 260ms var(--mo-ease)}
+@media (max-height:700px){.kp-grid button{height:46px;font-size:22px}.kp-quick button{padding:8px 0}.kp-quick{margin-bottom:4px}}
+@media (prefers-reduced-motion:reduce){.kp{animation:kpFade 200ms var(--mo-ease)}.kp button.kp-down{transform:none}}
+@keyframes kpFade{from{opacity:0}}
 </style>
 </head>
 <body>
@@ -1774,7 +1791,11 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
     <button data-t="수입" class="inc">수입</button>
   </div>
   <div class="t-head" id="t-head"><input class="t-memo" id="t-memo" placeholder="어디서 썼나요?" autocomplete="off" enterkeyhint="done" aria-label="어디서 썼는지 (제목)"><span class="t-name" id="t-name"></span><button type="button" class="t-pen" id="t-pen" aria-label="제목 고치기"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button></div>
-  <div class="t-amt"><span class="t-sign num" id="t-sign">-</span><input class="amount-input num" id="t-amount" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="금액"><span class="t-won">원</span></div>
+  <div class="t-amt"><span class="t-sign num" id="t-sign">-</span><input class="amount-input num" id="t-amount" inputmode="numeric" data-kp="t-kp" placeholder="0" autocomplete="off" aria-label="금액"><span class="t-won">원</span></div>
+  <div class="kp hidden" id="t-kp" role="group" aria-label="금액 키패드">
+    <div class="kp-quick"><button type="button" data-add="10000">+1만</button><button type="button" data-add="50000">+5만</button><button type="button" data-add="100000">+10만</button><button type="button" class="kp-ok" data-k="ok">완료</button></div>
+    <div class="kp-grid"><button type="button" class="num" data-k="1">1</button><button type="button" class="num" data-k="2">2</button><button type="button" class="num" data-k="3">3</button><button type="button" class="num" data-k="4">4</button><button type="button" class="num" data-k="5">5</button><button type="button" class="num" data-k="6">6</button><button type="button" class="num" data-k="7">7</button><button type="button" class="num" data-k="8">8</button><button type="button" class="num" data-k="9">9</button><button type="button" class="num" data-k="00">00</button><button type="button" class="num" data-k="0">0</button><button type="button" data-k="del" aria-label="지우기 (길게 누르면 전부)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1Z"/><path d="m17 9-5 6M12 9l5 6"/></svg></button></div>
+  </div>
   <div class="t-say" id="t-say"></div>
   <input class="t-date-in" id="t-date" type="date" tabindex="-1" aria-label="날짜">
   <div class="field t-sec" id="t-pay-sec"><label>결제수단</label><div class="pick" id="t-pay"></div></div>
@@ -4641,7 +4662,43 @@ const MO = (() => {
 })();
 MO.watchToggle($('#t-type'));
 $('#t-amount').addEventListener('input', () => { const a = $('.t-amt'); if (!a || MO.reduce()) return; a.classList.remove('mo-tap'); void a.offsetWidth; a.classList.add('mo-tap'); });
-function closeSheets() { $('#scrim').classList.remove('open'); $$('.sheet').forEach(s => s.classList.remove('open')); if (document.activeElement) document.activeElement.blur(); }
+// ─── 금액 키패드: 아이폰·안드로이드 기본 키보드 대신. 누르는 순간(pointerdown) 바로 반응 ───
+(function keypad() {
+  const kp = $('#t-kp'), inp = $('#t-amount'), box = $('.t-amt');
+  if (!kp || !inp) return;
+  const touch = matchMedia('(pointer: coarse)').matches;
+  if (touch) inp.setAttribute('inputmode', 'none');   // 휴대폰에선 기본 키보드를 띄우지 않아요 (컴퓨터는 그대로 타자 가능)
+  const set = n => { n = Math.max(0, Math.min(9999999999, n)); inp.value = n ? n.toLocaleString('ko-KR') : ''; inp.dispatchEvent(new Event('input', { bubbles: true })); };
+  const sh = $('#sh-tx');
+  // 키패드가 열려 있는 동안엔 금액만 보이게 (날짜·카테고리 문장과 저장 버튼은 '완료' 뒤에)
+  const show = () => { if (!kp.classList.contains('hidden')) return; kp.classList.remove('hidden'); sh.classList.remove('kp-back'); sh.classList.add('kp-on'); };
+  const hide = () => { if (kp.classList.contains('hidden')) return; kp.classList.add('hidden'); sh.classList.remove('kp-on'); sh.classList.add('kp-back'); setTimeout(() => sh.classList.remove('kp-back'), 300); };
+  window.kpOpen = () => { if (touch) show(); }; window.kpHide = hide;
+  box.addEventListener('click', show);
+  let hold = null;
+  kp.addEventListener('pointerdown', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    e.preventDefault();   // 입력칸 포커스 유지
+    b.classList.add('kp-down');
+    const up = () => { b.classList.remove('kp-down'); clearTimeout(hold); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
+    window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    const cur = digits(inp.value) || 0, k = b.dataset.k;
+    if (k === 'ok') return;   // 접기는 손을 뗀 뒤(click)에: 화면이 움직여 다른 걸 누르지 않게
+    if (b.dataset.add) set(cur + Number(b.dataset.add));
+    else if (k === 'del') { set(Math.floor(cur / 10)); hold = setTimeout(() => { set(0); haptic(); }, 500); }
+    else if (k) { const t = String(cur || '') + k; if (t.replace(/^0+/, '').length <= 10) set(Number(t)); }
+    haptic();
+  });
+  // 키패드·금액 밖을 누르면 접어요 (제목 입력, 결제수단 고르기 등)
+  kp.addEventListener('click', e => { if (e.target.closest('[data-k="ok"]')) { haptic(); hide(); } });
+  document.addEventListener('click', e => {
+    if (kp.classList.contains('hidden')) return;
+    if (e.target.closest('#t-kp, .t-amt')) return;
+    hide();
+  }, true);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') hide(); });
+})();
+function closeSheets() { window.kpHide && window.kpHide(); $('#scrim').classList.remove('open'); $$('.sheet').forEach(s => s.classList.remove('open')); if (document.activeElement) document.activeElement.blur(); }
 
 function amountInput(el) { el.addEventListener('input', () => { const n = digits(el.value); el.value = n ? n.toLocaleString('ko-KR') : ''; }); }
 
@@ -4763,7 +4820,7 @@ function openTx(id) {
   $('#t-sms-box').classList.toggle('hidden', !!t);
   $('#t-sms-area').classList.add('hidden'); $('#t-sms-text').value = '';
   openSheet('#sh-tx');
-  if (!t) setTimeout(() => $('#t-amount').focus(), 250);
+  if (!t) { window.kpOpen && window.kpOpen(); setTimeout(() => $('#t-amount').focus(), 250); }
 }
 // 짝꿍에게 숨기기: 달마다 1건 무료, 더 숨기려면 산 횟수 사용 (서버가 확인). 운영자는 제한 없음
 const isBoss = () => !!((S.account || (moreCache() || {}).account || {}).admin);
