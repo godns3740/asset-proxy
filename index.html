@@ -12,7 +12,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="/fonts/pretendard/pretendardvariable-dynamic-subset.css">
 <style>
 :root{
   --bg:#0c0f16; --surface:#141923; --surface2:#1b2130; --surface3:#242b3b;
@@ -515,7 +515,7 @@ body:has(> #lock:not(.hidden)){padding-bottom:0!important;padding-top:0!importan
 /* ═══ 토스 스타일 (Pretendard · 테두리 없는 카드 · 큰 숫자 · 토스 블루) ═══ */
 :root{
   --bg:#101014; --surface:#1c1c22; --surface2:#26262e; --surface3:#33333d;
-  --border:rgba(255,255,255,.06); --text:#f2f4f6; --sub:#8b95a1; --muted:#6b7684;
+  --border:rgba(255,255,255,.06); --text:#f2f4f6; --sub:#8b95a1; --muted:#808a97;
   --accent:#3182f6; --accent-dim:rgba(49,130,246,.16);
   --red:#f04452; --red-dim:rgba(240,68,82,.14); --yellow:#ffc342;
   --radius:22px;
@@ -884,10 +884,10 @@ body.kb .fs-bar{bottom:0}
 .sheet .field{margin-bottom:24px}
 .sheet .field > label{font-size:14px;font-weight:500;color:var(--sub);margin-bottom:10px}
 .sheet .input{background:var(--field);border-radius:14px;padding:15px 16px;font-size:16px;font-weight:500}
-.sheet .input::placeholder{color:#5e6470;-webkit-text-fill-color:#5e6470}
+.sheet .input::placeholder{color:#6b7684;-webkit-text-fill-color:#6b7684}
 .sheet .amount-input{background:transparent;border-radius:0;padding:6px 0 12px;font-size:34px;font-weight:700;letter-spacing:-.045em;box-shadow:inset 0 -2px 0 var(--field2)}
 .sheet .amount-input:focus{box-shadow:inset 0 -2px 0 var(--accent)}
-.sheet .amount-input::placeholder{color:#4b505b;-webkit-text-fill-color:#4b505b}
+.sheet .amount-input::placeholder{color:#6b7684;-webkit-text-fill-color:#6b7684}
 .type-toggle{display:flex;gap:0;background:var(--field);border-radius:14px;padding:4px;margin-bottom:26px}
 .type-toggle button{flex:1;padding:11px 0;border-radius:11px;background:transparent;color:var(--sub);font-size:15px;font-weight:600}
 .type-toggle button.on.exp,.type-toggle button.on.inc,.type-toggle button.on{background:var(--field2);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.25)}
@@ -1430,6 +1430,13 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 @media (max-height:700px){.kp-grid button{height:46px;font-size:22px}.kp-quick button{padding:8px 0}.kp-quick{margin-bottom:4px}}
 @media (prefers-reduced-motion:reduce){.kp{animation:kpFade 200ms var(--mo-ease)}.kp button.kp-down{transform:none}}
 @keyframes kpFade{from{opacity:0}}
+
+/* 키보드로 이동할 때 지금 위치가 보이게 */
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:inherit}
+.sheet:focus-visible,.md-box:focus-visible{outline:0}
+/* 사업자 정보 (더보기 아래) */
+.biz-info{font-size:11.5px;line-height:1.7;color:var(--muted);text-align:center;margin:-12px 8px 28px;word-break:keep-all}
+.biz-info a{color:var(--sub);text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
@@ -1450,14 +1457,14 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
     <input id="au-email" class="input" type="email" autocomplete="email" inputmode="email" placeholder="이메일">
     <input id="au-pw" class="input" type="password" autocomplete="current-password" placeholder="비밀번호 (8자 이상)">
     <button class="btn primary" type="submit" id="au-go">로그인</button>
-    <p class="sub hidden" id="au-terms" style="font-size:12px;margin-top:10px;line-height:1.6">가입하면 <a href="/terms.html" class="lk">이용약관</a>과 <a href="/privacy.html" class="lk">개인정보처리방침</a>에 동의하는 거예요. 내 가계부 데이터는 나와 내가 초대한 사람만 볼 수 있어요.</p>
+    <p class="sub hidden" id="au-terms" style="font-size:12px;margin-top:10px;line-height:1.6">가입하면 <a href="/terms.html" class="lk">이용약관</a>과 <a href="/privacy.html" class="lk">개인정보처리방침</a>에 동의하는 거예요. 만 14세 이상만 가입할 수 있어요. 내 가계부 데이터는 나와 내가 초대한 사람만 볼 수 있어요.</p>
     <button type="button" class="au-forgot" id="au-forgot">비밀번호를 잊었어요</button>
   </form>
   <div class="or-line hidden" id="au-or"><span>또는</span></div>
   <button type="button" class="kakao-btn" id="au-kakao"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#000" d="M12 3C6.48 3 2 6.48 2 10.78c0 2.77 1.86 5.2 4.65 6.57l-.95 3.48c-.08.3.26.54.52.37l4.15-2.75c.53.07 1.07.11 1.63.11 5.52 0 10-3.48 10-7.78S17.52 3 12 3z"/></svg><span id="au-kakao-t">카카오로 시작하기</span></button>
   <button type="button" class="apple-btn hidden" id="au-apple"><svg width="17" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.37 1.43c0 1.14-.49 2.27-1.18 3.08-.74.9-1.99 1.57-2.99 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.57-2.27 1.21-2.98.8-.94 2.14-1.64 3.25-1.68.03.13.05.28.05.43zm4.56 15.71c-.03.07-.46 1.58-1.52 3.12-.94 1.34-1.94 2.71-3.43 2.71-1.52 0-1.9-.88-3.63-.88-1.7 0-2.3.91-3.67.91-1.38 0-2.33-1.26-3.43-2.8C3.96 18.38 2.92 15.57 2.92 12.92c0-4.28 2.8-6.55 5.55-6.55 1.45 0 2.68.95 3.6.95.87 0 2.22-1.01 3.9-1.01.61 0 2.89.06 4.37 2.19-.13.09-2.38 1.37-2.38 4.19 0 3.26 2.85 4.42 2.96 4.45z"/></svg><span id="au-apple-t">Apple로 계속하기</span></button>
   <button type="button" class="google-btn hidden" id="au-google"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg><span id="au-google-t">구글로 시작하기</span></button>
-  <p class="lock-terms">시작하면 <a href="/terms.html" class="lk">이용약관</a>과 <a href="/privacy.html" class="lk">개인정보처리방침</a>에 동의하는 거예요.</p>
+  <p class="lock-terms">시작하면 <a href="/terms.html" class="lk">이용약관</a>과 <a href="/privacy.html" class="lk">개인정보처리방침</a>에 동의하는 거예요. 만 14세 이상만 쓸 수 있어요.</p>
   <button type="button" class="lock-email" id="lock-email">이메일로 로그인</button>
   <p class="lock-wait">로그인을 준비하고 있어요. 잠시 뒤에 다시 열어 주세요.</p>
   <form id="lock-form" class="hidden">
@@ -1758,6 +1765,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
         <button class="link-row hidden" id="ac-delete" style="width:100%;color:var(--red)">회원 탈퇴 (데이터 전부 삭제) <span>›</span></button>
       </div>
       <div class="legal-links"><a href="/terms.html">이용약관</a><span>·</span><a href="/privacy.html"><b>개인정보처리방침</b></a></div>
+      <p class="biz-info">디아랩(DIA LAB) · 대표 박규원 · 사업자등록번호 746-12-03130<br>경기도 용인시 수지구 신수로 767, B동 2219호<br>통신판매업 신고번호 신고 예정 · 문의 <a href="mailto:dialab.official@gmail.com">dialab.official@gmail.com</a></p>
     </section>
 
   </div>
@@ -4070,7 +4078,7 @@ function guideCarousel(id, steps) {
   const n = steps.length;
   requestAnimationFrame(() => { const box = document.querySelector(`.sg[data-id="${id}"]`); if (box) sgGo(box, (S.setup && S.setup['sgIdx_' + id]) || 0, true); });
   return `<div class="sg" data-id="${id}" data-n="${n}"><div class="sg-track">${steps.map(([img, x, y, t, sub], i) => `<div class="sg-slide">
-    <div class="sg-shot s${img}"><img src="/guide/ios/${img}.webp" alt="" ${i > 1 ? 'loading="lazy"' : ''} decoding="async">${x == null ? '' : `<i class="sg-ring" style="left:${x}%;top:${y}%"></i>`}</div>
+    <div class="sg-shot s${img}"><img src="/guide/ios/${img}.webp" alt="${esc(String(t).replace(/<[^>]*>/g, ''))} 화면" ${i > 1 ? 'loading="lazy"' : ''} decoding="async">${x == null ? '' : `<i class="sg-ring" style="left:${x}%;top:${y}%"></i>`}</div>
     <div class="sg-cap"><b><i>${i + 1}</i>${esc(t)}</b>${sub === 'COPY1' ? copyRow('Web발신') : sub === 'COPY2' ? copyRow('머니머니') : sub ? `<span>${sub}</span>` : ''}</div></div>`).join('')}</div>
     <div class="sg-nav"><button class="btn ghost" data-sg="-1">이전</button><span class="sg-n">1 / ${n}</span><button class="btn primary" data-sg="1">다음</button></div></div>`;
 }
@@ -4202,7 +4210,7 @@ function renderSetup() {
     b.innerHTML = `
     <div class="st-title">지난 한 달 거래내역을<br>캡처해서 올려 주세요</div>
     <div class="st-desc">은행·카드 앱의 거래내역 화면이면 돼요.<br>여러 장을 한 번에 골라도 괜찮아요.</div>
-    <div class="ph-grid">${d.scanShots.map(u => `<div class="ph"><img src="${u}" alt=""></div>`).join('')}
+    <div class="ph-grid">${d.scanShots.map(u => `<div class="ph"><img src="${u}" alt="올린 캡처"></div>`).join('')}
       <label class="ph-add"><input type="file" accept="image/*" multiple hidden data-scan-file="tx"><b>+</b><span>사진 추가하기</span></label></div>
     ${nTx ? `<div class="card ph-found"><div class="ph-ok">✓ 내역 <b>${nTx}건</b>을 읽었어요</div>${setupFound(d).map(([k, v]) => stLine(esc(k), esc(v))).join('')}<div class="sub" style="font-size:12px;margin-top:6px">다음 화면에 미리 채워 둘게요.</div></div>` : ''}
     <div class="sub" style="font-size:12px;margin-top:10px">캡처는 내용을 읽는 데만 쓰고 저장하지 않아요.</div>`;
@@ -4558,7 +4566,12 @@ $('#md-input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.is
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && mdResolve) mdResolve(null); });
 
 // ─── 시트 ────────────────────────────────────────────────────
-function openSheet(id) { $('#scrim').classList.add('open'); $(id).classList.add('open'); }
+let sheetOpener = null;
+function openSheet(id) {
+  const sh = $(id), kb = document.activeElement && document.activeElement !== document.body && document.activeElement.matches(':focus-visible');
+  sheetOpener = document.activeElement; $('#scrim').classList.add('open'); sh.classList.add('open');
+  if (kb) { sh.setAttribute('tabindex', '-1'); setTimeout(() => sh.focus({ preventScroll: true }), 50); }   // 키보드로 열었으면 시트 안으로
+}
 // 시트를 아래로 끌어서 닫기: 손잡이·제목에서, 또는 시트가 맨 위까지 스크롤된 상태에서 아래로 끌면 따라 내려오고, 충분히 내리면 닫힘
 (function sheetDrag() {
   let sheet = null, y0 = 0, dy = 0, t0 = 0, active = false;
@@ -4698,7 +4711,7 @@ $('#t-amount').addEventListener('input', () => { const a = $('.t-amt'); if (!a |
   }, true);
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') hide(); });
 })();
-function closeSheets() { window.kpHide && window.kpHide(); $('#scrim').classList.remove('open'); $$('.sheet').forEach(s => s.classList.remove('open')); if (document.activeElement) document.activeElement.blur(); }
+function closeSheets() { window.kpHide && window.kpHide(); $('#scrim').classList.remove('open'); $$('.sheet').forEach(s => s.classList.remove('open')); const back = sheetOpener; sheetOpener = null; const ae = document.activeElement; if (ae && ae.closest && (ae.closest('.sheet') || ae === document.body || !back)) ae.blur(); if (back && back.matches && document.contains(back) && back.matches('button, a, [tabindex]') && document.documentElement.dataset.kb) setTimeout(() => { if (!document.querySelector('.sheet.open')) back.focus({ preventScroll: true }); }, 320); }
 
 function amountInput(el) { el.addEventListener('input', () => { const n = digits(el.value); el.value = n ? n.toLocaleString('ko-KR') : ''; }); }
 
@@ -5695,7 +5708,7 @@ function payGranted(d) {
   }
 }
 $('#ac-link').addEventListener('click', async () => {
-  const email = ((await ask({ title: '이메일 로그인 만들기', body: '로그인에 쓸 이메일을 입력해 주세요.', ok: '다음', input: { type: 'email', placeholder: 'name@example.com' } })) || '').trim(); if (!email) return;
+  const email = ((await ask({ title: '이메일 로그인 만들기', body: '로그인에 쓸 이메일을 입력해 주세요.\n이 이메일은 로그인, 비밀번호 재설정, 문의 답변·리포트 메일을 보내는 데만 써요. 광고 메일은 보내지 않아요. 자세한 건 개인정보처리방침에 있어요.', ok: '다음', input: { type: 'email', placeholder: 'name@example.com' } })) || '').trim(); if (!email) return;
   const password = (await ask({ title: '비밀번호 정하기', body: '8자 이상으로 정해 주세요.', ok: '만들기', input: { type: 'password', placeholder: '새 비밀번호' } })) || ''; if (!password) return;
   try { await api('account?action=link', { method: 'POST', body: { email, password } }); toast('이제 이메일로도 로그인할 수 있어요'); renderAccount(); }
   catch (e) { toast(e.message); }
@@ -5806,7 +5819,7 @@ $('#c-del').addEventListener('click', deleteCat);
 const CH = { msgs: [], busy: false, proposal: null, shown: 0, pend: [] };
 function renderChat() {
   const log = $('#ch-log');
-  log.innerHTML = CH.msgs.map((m, k) => `${m.imgs && m.imgs.length ? `<div class="chat-imgs${k >= CH.shown ? ' pop' : ''}">${m.imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>` : ''}${m.text === '' ? '' : `<div class="chat-msg ${m.role === 'user' ? 'user' : 'bot'}${k >= CH.shown ? ' pop' : ''}">${esc(m.text != null ? m.text : m.content)}</div>${m.notice ? '<button class="btn ghost small ch-topup" data-ai-open>토큰 충전하기</button>' : ''}${m.spent ? `<div class="chat-cost">${m.spent.toLocaleString()} 토큰</div>` : ''}`}`).join('')
+  log.innerHTML = CH.msgs.map((m, k) => `${m.imgs && m.imgs.length ? `<div class="chat-imgs${k >= CH.shown ? ' pop' : ''}">${m.imgs.map(u => `<img src="${u}" alt="보낸 사진">`).join('')}</div>` : ''}${m.text === '' ? '' : `<div class="chat-msg ${m.role === 'user' ? 'user' : 'bot'}${k >= CH.shown ? ' pop' : ''}">${esc(m.text != null ? m.text : m.content)}</div>${m.notice ? '<button class="btn ghost small ch-topup" data-ai-open>토큰 충전하기</button>' : ''}${m.spent ? `<div class="chat-cost">${m.spent.toLocaleString()} 토큰</div>` : ''}`}`).join('')
     + (CH.proposal ? `<div class="chat-prop"><div style="font-size:13px;font-weight:600;margin-bottom:4px">바꿀 내용</div>
         ${CH.proposal.changes.map((c, k) => `<label><input type="checkbox" data-ch-pick="${k}" ${c.on !== false ? 'checked' : ''}><span>${esc(c.label || `${c.action} ${c.table}`)}</span></label>`).join('')}
         <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost small" id="ch-skip" style="flex:1">안 할래요</button><button class="btn primary small" id="ch-apply" style="flex:1">적용</button></div></div>` : '')
@@ -5916,7 +5929,7 @@ function chatImages(files) {
 function renderPend() {
   const box = $('#ch-pend');
   box.classList.toggle('hidden', !CH.pend.length);
-  box.innerHTML = CH.pend.map((f, i) => `<span class="pd"><img src="${URL.createObjectURL(f)}" alt=""><button data-pend-x="${i}" aria-label="빼기">×</button></span>`).join('');
+  box.innerHTML = CH.pend.map((f, i) => `<span class="pd"><img src="${URL.createObjectURL(f)}" alt="보낼 사진"><button data-pend-x="${i}" aria-label="빼기">×</button></span>`).join('');
   $('#ch-text').placeholder = CH.pend.length ? '사진과 같이 보낼 말 (비우면 내역으로 읽어요)' : '무엇이든 말해 주세요';
 }
 document.addEventListener('click', e => { const x = e.target.closest('[data-pend-x]'); if (!x) return; CH.pend.splice(+x.dataset.pendX, 1); renderPend(); });
@@ -6167,7 +6180,7 @@ function openSample() {
   closeSheets(); openSheet('#sh-sample');
 }
 function paintSample() {
-  $('#sm-grid').innerHTML = SM.urls.map((u, k) => `<div class="ph"><img src="${u}" alt="">${SM.busy || SM.done ? '' : `<button class="ph-x" data-sm-del="${k}" aria-label="빼기">✕</button>`}</div>`).join('')
+  $('#sm-grid').innerHTML = SM.urls.map((u, k) => `<div class="ph"><img src="${u}" alt="올린 캡처 ${k + 1}">${SM.busy || SM.done ? '' : `<button class="ph-x" data-sm-del="${k}" aria-label="빼기">✕</button>`}</div>`).join('')
     + (SM.busy || SM.done ? '' : '<label class="ph-add"><input type="file" accept="image/*" multiple hidden id="sm-file"><b>+</b><span>사진 추가하기</span></label>');
   const go = $('#sm-go'); go.disabled = SM.busy || (!SM.done && !SM.files.length);
   go.textContent = SM.done ? '확인' : SM.busy ? '읽는 중…' : SM.files.length ? `${SM.files.length}장 보내기` : '보내기';
@@ -6234,7 +6247,7 @@ async function runScan(files) {
   if (SC.mode !== 'setup' && aiQuota().left <= 0) return openAi();   // 처음 설정할 때 읽기는 막지 않아요
   SC.busy = true; SC.files = [...(SC.files || []), ...files]; $('#sc-save').disabled = true; $('#sc-save').textContent = '읽는 중…'; scanError('');
   // 고른 사진 미리보기
-  $('#sc-thumbs').innerHTML = files.slice(0, 8).map(f => `<img src="${URL.createObjectURL(f)}" alt="">`).join('') + (files.length > 8 ? `<span>+${files.length - 8}</span>` : '');
+  $('#sc-thumbs').innerHTML = files.slice(0, 8).map((f, k) => `<img src="${URL.createObjectURL(f)}" alt="올린 캡처 ${k + 1}">`).join('') + (files.length > 8 ? `<span>+${files.length - 8}</span>` : '');
   $('#sc-thumbs').classList.remove('hidden'); $('#sc-status').textContent = '';
   scanProgress(true, `사진 ${files.length}장을 준비하고 있어요`, '한 장에 10~30초 걸려요. 이 화면을 닫지 말아 주세요.', 3);
   const slices = [];   // [base64, 새 파일의 첫 조각인지]
@@ -6525,7 +6538,8 @@ $('#g-quick').addEventListener('click', e => {
   $('#g-amount').value = Number(b.dataset.gq).toLocaleString('ko-KR'); goalHint(); pigLast = -1; paintGoalPig();
 });
 amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amount')); amountInput($('#a-amount')); amountInput($('#f-actual'));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
+document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
 document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && getToken() && !$('#app').classList.contains('hidden')) { try { await loadAll(); render(); } catch (e) {} } });
 
