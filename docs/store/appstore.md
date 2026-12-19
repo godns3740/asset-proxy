@@ -34,7 +34,7 @@ App Store Connect(appstoreconnect.apple.com)에 그대로 붙여 넣을 수 있�
 | 부제 (30자) | 월급날 기준, 이번 달 쓸 돈 알려 줘요 |
 | 카테고리 | 금융 (보조: 라이프스타일) |
 | 연령 등급 | 4+ (설문 모두 '없음', 도박·의료 아님) |
-| 저작권 | 2026 머니머니 |
+| 저작권 | 2026 디아랩 |
 | 지원 URL | https://asset-proxy-uhid.vercel.app/terms.html |
 | 마케팅 URL | https://asset-proxy-uhid.vercel.app |
 | 개인정보 처리방침 URL | https://asset-proxy-uhid.vercel.app/privacy.html |
