@@ -92,6 +92,10 @@ export function verifyAppleJws(jws) {
   if (fp(root) !== APPLE_ROOT_G3) throw new Error('애플 인증서가 아니에요');
   if (!mid.verify(root.publicKey) || !leaf.verify(mid.publicKey)) throw new Error('구매 인증서가 맞지 않아요');
   if (!leaf.checkIssued(mid) || !mid.checkIssued(root)) throw new Error('구매 인증서가 맞지 않아요');
+  // 애플 루트 아래 다른 용도 인증서(개발자 인증서 등)로 서명한 가짜를 막아요: App Store 영수증 서명용 표시(OID)가 있어야 해요
+  //  leaf 1.2.840.113635.100.6.11.1, 중간 1.2.840.113635.100.6.2.1
+  const oid = last => Buffer.from([0x06, 0x0a, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x63, 0x64, 0x06, last, 0x01]);
+  if (!leaf.raw.includes(oid(0x0b)) || !mid.raw.includes(oid(0x02))) throw new Error('App Store 구매 인증서가 아니에요');
   const ok = verify('sha256', Buffer.from(`${h}.${p}`), { key: leaf.publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url'));
   if (!ok) throw new Error('구매 서명이 맞지 않아요');
   return JSON.parse(Buffer.from(p, 'base64url'));
