@@ -129,12 +129,10 @@ def main():
 
     # ── 가격: 무료
     try:
-        have = S.get(f'{API}/v1/apps/{aid}/appPriceSchedule')
-        if have.status_code == 200 and have.json().get('data'):
-            sid = have.json()['data']['id']
-            pr = get(f'/v1/appPriceSchedules/{sid}/manualPrices?include=appPricePoint&limit=5')
-            cp = [x['attributes'].get('customerPrice') for x in pr.get('included', []) if x['type'] == 'appPricePoints']
-            say(f'✓ 가격: 이미 정해져 있음 (판매가 {", ".join(cp) or "?"})')
+        cur = S.get(f'{API}/v1/apps/{aid}/appPriceSchedule/manualPrices?include=appPricePoint&limit=5')
+        cp = [x['attributes'].get('customerPrice') for x in (cur.json().get('included') or []) if x['type'] == 'appPricePoints'] if cur.status_code == 200 else []
+        if cp:
+            say(f'✓ 가격: 이미 정해져 있음 (판매가 {", ".join(cp)})')
         else:
             pts = get(f'/v1/apps/{aid}/appPricePoints?filter[territory]=KOR&limit=200')['data']
             free = next(p for p in pts if float(p['attributes']['customerPrice']) == 0)
