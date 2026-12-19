@@ -131,7 +131,10 @@ def main():
     try:
         have = S.get(f'{API}/v1/apps/{aid}/appPriceSchedule')
         if have.status_code == 200 and have.json().get('data'):
-            say('✓ 가격: 이미 정해져 있음 (그대로 둠)')
+            sid = have.json()['data']['id']
+            pr = get(f'/v1/appPriceSchedules/{sid}/manualPrices?include=appPricePoint&limit=5')
+            cp = [x['attributes'].get('customerPrice') for x in pr.get('included', []) if x['type'] == 'appPricePoints']
+            say(f'✓ 가격: 이미 정해져 있음 (판매가 {", ".join(cp) or "?"})')
         else:
             pts = get(f'/v1/apps/{aid}/appPricePoints?filter[territory]=KOR&limit=200')['data']
             free = next(p for p in pts if float(p['attributes']['customerPrice']) == 0)
@@ -152,12 +155,18 @@ def main():
         if have.status_code == 200 and have.json().get('data'):
             say('✓ 판매 국가: 이미 정해져 있음 (그대로 둠)')
         else:
+            ters = []
+            url = '/v1/territories?limit=200'
+            while url:
+                page = get(url)
+                ters += [t['id'] for t in page['data']]
+                url = page.get('links', {}).get('next')
             call('POST', '/v2/appAvailabilities', {
                 'data': {'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': False}, 'relationships': {
                     'app': {'data': {'type': 'apps', 'id': aid}},
-                    'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': '${kor}'}]}}},
-                'included': [{'type': 'territoryAvailabilities', 'id': '${kor}', 'attributes': {'available': True},
-                              'relationships': {'territory': {'data': {'type': 'territories', 'id': 'KOR'}}}}]})
+                    'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': '${t%s}' % t} for t in ters]}}},
+                'included': [{'type': 'territoryAvailabilities', 'id': '${t%s}' % t, 'attributes': {'available': t == 'KOR'},
+                              'relationships': {'territory': {'data': {'type': 'territories', 'id': t}}}} for t in ters]})
             say('✓ 판매 국가: 대한민국')
     except Exception as e:
         say(f'△ 판매 국가: {e}')
