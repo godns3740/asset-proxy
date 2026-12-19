@@ -32,9 +32,15 @@ async function load(owner, viewer) {
   return { budget: makeBudget({ tx, fixed, assets, payday: pr.payday || 25, paydayRule: pr.payday_rule || 'before' }), cats };
 }
 
-async function sendMail(report, pdf) {
-  const to = process.env.REPORT_EMAIL;
-  if (!to) throw new Error('받는 메일 설정이 없어요 (REPORT_EMAIL)');
+// 받는 사람: 운영자 본인(APP_OWNER)은 REPORT_EMAIL, 나머지 회원은 자기 로그인 이메일 (다른 사람 메일로 가지 않게)
+async function mailTo(requester) {
+  if (!requester || requester === (process.env.APP_OWNER || '규원')) return process.env.REPORT_EMAIL || null;
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/app_users?select=email&owner=eq.${encodeURIComponent(requester)}&limit=1`, { headers: sbHeaders() });
+  const d = await r.json().catch(() => []);
+  return (Array.isArray(d) && d[0] && d[0].email) || null;
+}
+async function sendMail(report, pdf, to) {
+  if (!to) { const e = new Error('리포트를 받을 이메일이 없어요. 설정 → 계정에서 이메일 로그인을 먼저 연결해 주세요'); e.status = 400; throw e; }
   const res = report.remain >= 0 ? `${Math.round(report.remain / 10000)}만원 남김` : `${Math.round(-report.remain / 10000)}만원 초과`;
   await send({
     to,
@@ -69,7 +75,7 @@ export default async function handler(req, res) {
     if (cron || q.cron) {
       if (!paydayKey) return res.status(200).json({ ok: true, sent: false, reason: `오늘(${today})은 월급날이 아니에요` });
       const r = buildReport(budget, paydayKey, cats);
-      await sendMail(r, await renderPdf(r));
+      await sendMail(r, await renderPdf(r), await mailTo(cron ? null : req.owner));
       return res.status(200).json({ ok: true, sent: true, cycle: paydayKey, message: notifyText(r) });
     }
 
@@ -78,7 +84,7 @@ export default async function handler(req, res) {
     const key = /^\d{4}-\d{2}$/.test(q.cycle || '') ? q.cycle : prevKey;
     const r = buildReport(budget, key, cats);
     if (q.send) {
-      await sendMail(r, await renderPdf(r));
+      await sendMail(r, await renderPdf(r), await mailTo(req.owner));
       return res.status(200).json({ ok: true, sent: true, cycle: key, message: `${r.title} 리포트를 메일로 보냈어요` });
     }
     if (q.pdf) {
@@ -89,7 +95,7 @@ export default async function handler(req, res) {
     }
     return res.status(200).json({ ok: true, report: r, message: notifyText(r) });
   } catch (e) {
-    return res.status(500).json({ ok: false, message: `리포트 실패: ${e.message}` });
+    return res.status(e.status || 500).json({ ok: false, message: e.status ? e.message : `리포트 실패: ${e.message}` });
   }
 }
 

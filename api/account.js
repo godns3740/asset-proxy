@@ -1,6 +1,6 @@
 import { randomBytes } from 'crypto';
 import { sendMail } from './_mail.js';
-import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPassword, isLegacyUser } from './_auth.js';
+import { requireAuth, dbHeaders, DB, hashToken, newToken, hashPassword, checkPassword, isLegacyUser, tooMany, failed, passed, clientIp } from './_auth.js';
 import { supportAction, adminAction, deleteOwnerData, isAdmin } from './_support.js';
 import { appleReady, verifyIdToken, exchangeCode, revoke as appleRevoke, seal, unseal, SERVICES_ID, BUNDLE_ID } from './_apple.js';
 import { payConfig, payAccount, payUuid, confirmApple, confirmGoogle, appleNotify } from './_pay.js';
@@ -100,12 +100,12 @@ function authPage(res, title, msg, state) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).send(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>머니머니</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="/fonts/pretendard/pretendardvariable-dynamic-subset.css">
 <style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#101014;color:#f2f4f6;font-family:'Pretendard Variable',Pretendard,-apple-system,system-ui,sans-serif;letter-spacing:-.012em;text-align:center;padding:24px;box-sizing:border-box}
 img{width:72px;height:72px;border-radius:18px;margin-bottom:18px}h1{font-size:22px;margin:0 0 10px}p{color:#8b95a1;font-size:15px;line-height:1.6;margin:0 0 24px;word-break:keep-all}h1{word-break:keep-all}
 a{display:inline-block;background:#3182f6;color:#fff;text-decoration:none;padding:14px 22px;border-radius:14px;font-weight:600;margin:4px}</style></head>
 <body><img src="/icons/icon-192.png" alt=""><h1>${esc(title)}</h1><p>${esc(msg).replace(/\n/g, '<br>')}</p><div id="act"></div>
-<script>(function(){var st=${JSON.stringify(state || '')},k=null;try{k=JSON.parse(localStorage.getItem('mm_kakao')||'null')}catch(e){}
+<script>(function(){var st=${JSON.stringify(state || '').replace(/</g, '\\u003c')},k=null;try{k=JSON.parse(localStorage.getItem('mm_kakao')||'null')}catch(e){}
 if(st&&k&&k.state===st&&!k.ext){location.replace('/#kakao='+encodeURIComponent(st));return}
 var a=document.getElementById('act');if(/Android/i.test(navigator.userAgent))a.innerHTML='<a href="intent://open#Intent;scheme=gagyebu;package=app.gagyebu;end">머니머니 앱으로 돌아가기</a>';
 else if(/iPhone|iPad/.test(navigator.userAgent))a.innerHTML='<a href="gagyebu://open">머니머니 앱으로 돌아가기</a><a href="/" style="background:#2b2b33">웹에서 열기</a>';
@@ -284,8 +284,12 @@ export default async function handler(req, res) {
       return res.status(201).json({ ok: true, token: await issueToken(owner) });
     }
     if (req.method === 'POST' && action === 'login') {
+      // 같은 이메일로 15분에 5번, 같은 곳(IP)에서 15분에 30번 틀리면 잠시 막아요
+      const kE = 'login:' + email, kI = 'ip:' + clientIp(req);
+      if (await tooMany(kE, 5, 15) || await tooMany(kI, 30, 15)) { await sleep(600); return fail(res, 429, '비밀번호를 여러 번 틀렸어요. 15분 뒤에 다시 시도하거나 비밀번호 찾기를 해 주세요'); }
       const u = EMAIL_RE.test(email) ? await findUser(email) : null;
-      if (!u || !checkPassword(password, u.pw_hash)) { await sleep(600); return fail(res, 401, '이메일 또는 비밀번호가 맞지 않아요'); }
+      if (!u || !checkPassword(password, u.pw_hash)) { await Promise.all([failed(kE), failed(kI)]); await sleep(600); return fail(res, 401, '이메일 또는 비밀번호가 맞지 않아요'); }
+      await passed(kE);
       return res.status(200).json({ ok: true, token: await issueToken(u.owner) });
     }
 
@@ -353,6 +357,10 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST' && action === 'reset-request') {
       // 가입 여부를 알 수 없게 항상 같은 답. 메일 보내기 실패도 밖으로 드러내지 않음
+      // 메일 폭탄 막기: 같은 이메일은 1시간에 3번, 같은 곳(IP)은 1시간에 10번까지
+      const kR = 'reset:' + email, kRI = 'resetip:' + clientIp(req);
+      if (await tooMany(kR, 3, 60) || await tooMany(kRI, 10, 60)) return res.status(200).json({ ok: true });
+      await Promise.all([failed(kR), failed(kRI)]);
       const u = EMAIL_RE.test(email) ? await findUser(email) : null;
       if (u) {
         try { await sendReset(req, u.owner, u.email); } catch (e) { console.error('reset mail', e.message); }
@@ -427,9 +435,11 @@ export default async function handler(req, res) {
     }
     if (action === 'join') {
       const code = String(body.code || '').trim().toUpperCase();
+      // 코드 찍기 막기: 틀린 코드는 1시간에 10번까지
+      if (await tooMany('join:' + me, 10, 60)) return fail(res, 429, '코드를 여러 번 틀렸어요. 1시간 뒤에 다시 해 주세요');
       const rows = await db(`app_invites?code=eq.${enc(code)}&limit=1`).then(r => r.json());
       const inv = rows && rows[0];
-      if (!inv || inv.used_by || Date.parse(inv.expires_at) < Date.now()) { await sleep(600); return fail(res, 400, '코드가 맞지 않거나 만료됐어요'); }
+      if (!inv || inv.used_by || Date.parse(inv.expires_at) < Date.now()) { await failed('join:' + me); await sleep(600); return fail(res, 400, '코드가 맞지 않거나 만료됐어요'); }
       if (inv.created_by === me) return fail(res, 400, '내가 만든 코드예요. 함께 쓸 사람에게 보내 주세요');
       if (req.members.length > 1 && req.household !== inv.household) return fail(res, 409, '이미 다른 사람과 함께 쓰고 있어요. 먼저 그룹에서 나가 주세요');
       const mr = await db(`profiles?select=owner&household=eq.${enc(inv.household)}`).then(r => r.json());
@@ -451,7 +461,8 @@ export default async function handler(req, res) {
       // 회원 탈퇴: 비밀번호 확인 후 내 데이터 전부 삭제. 예전 비밀번호(환경변수) 사용자는 실수 방지를 위해 막음
       if (req.authKind === 'legacy' || isLegacyUser(me)) return fail(res, 403, '이 계정은 앱에서 탈퇴할 수 없어요');
       const u = await db(`app_users?select=pw_hash&owner=eq.${enc(me)}&limit=1`).then(r => r.json());
-      if (u[0]) { if (!checkPassword(password, u[0].pw_hash)) { await sleep(600); return fail(res, 401, '비밀번호가 맞지 않아요'); } }
+      if (await tooMany('del:' + me, 5, 15)) return fail(res, 429, '비밀번호를 여러 번 틀렸어요. 15분 뒤에 다시 해 주세요');
+      if (u[0]) { if (!checkPassword(password, u[0].pw_hash)) { await failed('del:' + me); await sleep(600); return fail(res, 401, '비밀번호가 맞지 않아요'); } }
       else {
         // 카카오·애플·구글로만 가입한 사람: 비밀번호 대신 '탈퇴' 입력으로 확인
         const kk = await db(`app_tokens?select=owner&owner=eq.${enc(me)}&kind=in.(kakao,apple,google)&limit=1`).then(r => r.json());

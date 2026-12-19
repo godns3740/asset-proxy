@@ -96,6 +96,32 @@ export async function requireAuth(req, res, opts = {}) {
   return true;
 }
 
+// ── 시도 횟수 제한 ──
+//  실패할 때마다 app_tokens 에 kind 'rl', label 키(해시) 로 한 줄. 정한 시간 안에 max 번 넘게 실패하면 막아요
+//  키 예: 'login:'+해시(이메일), 'ip:'+해시(IP), 'join:'+회원
+const rlKey = k => 'rl:' + hashToken('rl:' + k).slice(0, 40);
+export async function tooMany(key, max, minutes) {
+  if (!SUPABASE_URL) return false;
+  try {
+    const since = new Date(Date.now() - minutes * 60e3).toISOString();
+    const r = await fetch(`${DB()}/app_tokens?select=token_hash&kind=eq.rl&label=eq.${rlKey(key)}&created_at=gt.${encodeURIComponent(since)}&limit=${max}`, { headers: dbHeaders() });
+    const rows = await r.json();
+    return r.ok && Array.isArray(rows) && rows.length >= max;
+  } catch (e) { return false; }
+}
+export async function failed(key) {
+  if (!SUPABASE_URL) return;
+  try {
+    await fetch(`${DB()}/app_tokens`, { method: 'POST', headers: dbHeaders(), body: JSON.stringify({ token_hash: 'rl:' + newToken(), owner: '-', kind: 'rl', label: rlKey(key) }) });
+    if (Math.random() < 0.05) await fetch(`${DB()}/app_tokens?kind=eq.rl&created_at=lt.${encodeURIComponent(new Date(Date.now() - 86400e3).toISOString())}`, { method: 'DELETE', headers: dbHeaders() });
+  } catch (e) { /* 기록 실패해도 요청은 그대로 */ }
+}
+export async function passed(key) {
+  if (!SUPABASE_URL) return;
+  await fetch(`${DB()}/app_tokens?kind=eq.rl&label=eq.${rlKey(key)}`, { method: 'DELETE', headers: dbHeaders() }).catch(() => {});
+}
+export const clientIp = req => String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || '').trim() || '-';
+
 export const canSee = (req, owner) => owner === req.owner || (req.members || []).includes(owner);
 
 // ?as=이름 : 첫 번째 사용자만, 같은 그룹 사람 데이터를 대신 고칠 수 있음. 아니면 403 을 보내고 null
