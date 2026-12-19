@@ -1358,6 +1358,61 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .stat .st-chev{font-style:normal;opacity:.5;margin-left:2px}
 .stat:disabled .st-chev,.stat.empty .st-chev{display:none}
 .stat .st-btn{display:inline-block;margin-top:2px;padding:5px 10px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-size:13px;font-weight:700;letter-spacing:0}
+
+/* ── 모션 시스템: 전환 250~350ms · 터치 100ms 안 · transform/opacity만 · 동작 줄이기면 페이드 ── */
+:root{--mo-ease:cubic-bezier(0,1,.3,1);--mo-back:cubic-bezier(.34,1.56,.64,1)}
+.scrim{transition:opacity 280ms var(--mo-ease)}
+.sheet{transition:transform 280ms var(--mo-ease),visibility 0s 280ms;box-shadow:0 -12px 40px rgba(0,0,0,.35),0 28px 0 0 var(--sheet)}
+.sheet.open{transition:transform 300ms var(--mo-ease),visibility 0s;animation:moSheetIn 420ms}
+@keyframes moSheetIn{0%{transform:translateY(100%);animation-timing-function:var(--mo-ease)}70%{transform:translateY(-5px);animation-timing-function:cubic-bezier(.45,0,.55,1)}100%{transform:none}}
+.modal{transition:opacity 250ms var(--mo-ease)}
+.md-box{transform:scale(.94);transition:transform 320ms var(--mo-ease)}
+.modal.open .md-box{transform:none}
+.mo-view-in{animation:moViewIn 300ms var(--mo-ease)}
+@keyframes moViewIn{from{opacity:0;transform:translateY(8px)}}
+/* 누르면 0.95로 살짝, 떼면 스프링으로 */
+:is(.btn,.fab,.tx,.pick button,.type-toggle button,.tabs button,.catbar,.stat,.link-row,.cycle-nav button,.chips button,.seg button,.h-recap){transition:transform 320ms var(--mo-back),filter .15s,background-color .25s,color .25s,border-color .25s,box-shadow .25s,opacity .25s}
+:is(.btn,.fab,.tx,.pick button,.type-toggle button,.tabs button,.catbar,.stat,.link-row,.cycle-nav button,.chips button,.seg button,.h-recap):active:not(:disabled){transform:scale(.95);transition-duration:90ms;transition-timing-function:var(--mo-ease)}
+.t-amt.mo-tap{animation:moTap 140ms var(--mo-ease)}
+@keyframes moTap{40%{transform:scale(.97)}}
+/* 지출/수입 토글: 선택 표시가 미끄러져 이동 */
+#t-type{position:relative;isolation:isolate}
+#t-type::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:11px;background:var(--field2);box-shadow:0 2px 8px rgba(0,0,0,.25);transition:transform 300ms var(--mo-ease);z-index:-1}
+#t-type.mo-2::before{transform:translateX(100%)}
+#t-type button.on{background:transparent!important;box-shadow:none!important}
+/* 저장 버튼: 줄어들며 스피너 → 체크 → 원래대로 */
+.mo-morph{position:relative;clip-path:inset(0 0 0 0 round var(--mo-r,16px));transition:clip-path 300ms var(--mo-ease),transform 320ms var(--mo-back),filter .15s}
+.mo-morph.mo-busy,.mo-morph.mo-done{clip-path:inset(0 calc(50% - var(--mo-h,52px) / 2) 0 calc(50% - var(--mo-h,52px) / 2) round 999px)}
+.mo-morph.mo-busy:disabled,.mo-morph.mo-done:disabled{opacity:1;filter:none}
+.mo-morph .mo-l{display:inline-block;transition:opacity 150ms var(--mo-ease)}
+.mo-morph.mo-busy .mo-l,.mo-morph.mo-done .mo-l{opacity:0}
+.mo-morph .mo-sp,.mo-morph .mo-ck{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;opacity:0;transition:opacity 150ms var(--mo-ease)}
+.mo-morph .mo-sp{border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%}
+.mo-morph.mo-busy .mo-sp{opacity:1;animation:btnSpin 700ms cubic-bezier(.5,.15,.5,.85) infinite}
+.mo-morph.mo-done .mo-ck{opacity:1}
+/* 뼈대 (불러오는 중) */
+.mo-wait > :not(.mo-sk):not(.top):not(.cycle-label){display:none!important}
+.mo-sk{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.mo-sk .sk-card{background:var(--surface);border-radius:22px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.mo-sk i{display:block;height:14px;border-radius:7px;background:var(--surface2);position:relative;overflow:hidden}
+.mo-sk i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--text) 7%,transparent),transparent);transform:translateX(-100%);animation:moShine 1.2s cubic-bezier(.4,0,.6,1) infinite}
+@keyframes moShine{to{transform:translateX(100%)}}
+.mo-sk .sk-row{display:flex;align-items:center;gap:14px;padding:6px 4px}
+.mo-sk .sk-row i:first-child{width:40px;height:40px;border-radius:13px;flex-shrink:0}
+.mo-sk .sk-row span{flex:1;display:flex;flex-direction:column;gap:8px}
+.mo-fade-in{animation:moFade 300ms var(--mo-ease)}
+@keyframes moFade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  .sheet,.sheet.open{transform:none!important;animation:none;transition:opacity 200ms var(--mo-ease),visibility 0s 200ms;opacity:0}
+  .sheet.open{opacity:1;transition:opacity 200ms var(--mo-ease),visibility 0s}
+  .md-box,.modal.open .md-box{transform:none;transition:none}
+  .mo-view-in{animation:moFade 200ms var(--mo-ease)}
+  :is(.btn,.fab,.tx,.pick button,.type-toggle button,.tabs button,.catbar,.stat,.link-row,.cycle-nav button,.chips button,.seg button,.h-recap):active:not(:disabled){transform:none;opacity:.7}
+  .t-amt.mo-tap{animation:none}
+  #t-type::before{transition:opacity 150ms}
+  .mo-morph,.mo-morph.mo-busy,.mo-morph.mo-done{clip-path:none}
+  .mo-sk i::after{animation:none;opacity:0}
+}
 </style>
 </head>
 <body>
@@ -2489,6 +2544,7 @@ function renderHome() {
       daily.textContent = kept >= 0 ? `${W(kept)} 남기고 마감${s.goal ? (s.remain >= 0 ? ' · 목표 달성 🎉' : ' · 목표 미달') : ''}` : `${W(-kept)} 초과로 마감`;
     }
     daily.className = 'daily' + (s.remain < 0 ? ' over' : '');
+    if (key !== cur && s.goal && s.remain >= 0 && MO.first('goal-' + key)) MO.pop(daily, 0.85, 120);
     const pct = s.usable > 0 ? Math.min(100, s.variable / s.usable * 100) : (s.variable > 0 ? 100 : 0);
     $('#h-bar').className = 'bar' + (s.remain < 0 ? ' over' : '');
     $('#h-bar i').style.width = pct + '%';
@@ -4407,6 +4463,7 @@ function render() {
   _fxCache.clear();
   document.body.classList.toggle('readonly', readOnly());
   renderWho();
+  if (S.booting && (S.tab === 'home' || S.tab === 'tx')) { MO.skeleton(S.tab); return; }
   if (S.tab === 'together') { renderTogether(); return; }
   if (S.tab === 'setup') { if (readOnly()) { go('home'); return; } renderSetup(); return; }
   const { first, last } = cycleBounds();
@@ -4434,6 +4491,7 @@ function render() {
 // 위젯을 눌러 열었을 때 (앱이 이미 떠 있으면 앱이 바로 불러요)
 window.openTab = tab => { if (['review', 'home'].includes(tab) && S.me && !(S.profile && S.profile.setup_done === false)) { closeSheets(); go(tab); } };
 function go(tab) {
+  const fromTab = S.tab;
   S.tab = tab;
   $$('[data-view]').forEach(v => v.classList.toggle('hidden', v.id !== 'v-' + tab));
   const TAB_OF = { settings: 'more', together: 'more', fixed: 'home', fxsetup: 'home', assets: 'home', goal: 'home' };
@@ -4450,6 +4508,7 @@ function go(tab) {
   if (tab === 'setup') S.setup = S.setup && S.setup.owner === S.me ? S.setup : null;
   window.scrollTo(0, 0);
   render();
+  if (fromTab && fromTab !== tab) MO.viewIn($('#v-' + tab));
 }
 
 // ─── 토스식 확인 모달: ask({title, body, ok, cancel, danger, input}) → 확인 true / 입력값, 취소 null ───
@@ -4509,6 +4568,79 @@ function openSheet(id) { $('#scrim').classList.add('open'); $(id).classList.add(
   };
   document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
 })();
+// ─── 모션 시스템: 스프링·흔들림·저장 버튼 변신·뼈대 (동작 줄이기면 끄거나 페이드) ───
+const MO = (() => {
+  const mq = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  const reduce = () => mq.matches;
+  const can = el => el && el.animate && el.offsetParent !== null;
+  // 스프링 (stiffness 320, damping 14, mass 1)을 60fps로 미리 계산
+  const spring = (() => {
+    const k = 320, c = 14, dt = 1 / 60; let x = 0, v = 0; const out = [0];
+    for (let i = 0; i < 90; i++) { v += (-k * (x - 1) - c * v) * dt; x += v * dt; out.push(x); if (Math.abs(x - 1) < 0.002 && Math.abs(v) < 0.02) break; }
+    out[out.length - 1] = 1; return out;
+  })();
+  function pop(el, from = 0.9, delay = 0) {
+    if (!can(el)) return;
+    if (reduce()) return el.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 200, delay, easing: 'cubic-bezier(0,1,.3,1)' });
+    el.animate(spring.map(p => ({ transform: `scale(${from + (1 - from) * p})` })), { duration: spring.length * 1000 / 60, delay });
+  }
+  function shake(el, delay = 0) {
+    if (!can(el)) return;
+    if (reduce()) return el.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 200, delay, easing: 'cubic-bezier(0,1,.3,1)' });
+    el.animate([0, -7, 6, -4, 3, -1, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 340, delay, easing: 'cubic-bezier(.36,.07,.19,.97)' });
+  }
+  function viewIn(el) { if (!el || !el.classList) return; el.classList.remove('mo-view-in'); void el.offsetWidth; el.classList.add('mo-view-in'); setTimeout(() => el.classList.remove('mo-view-in'), 320); }
+  // 저장 버튼: 줄어들며 스피너 → 체크 → 원래대로
+  function prep(btn) {
+    if (btn.querySelector('.mo-l')) return;
+    const label = btn.textContent;
+    btn.innerHTML = `<span class="mo-l"></span><span class="mo-sp" aria-hidden="true"></span><svg class="mo-ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+    btn.querySelector('.mo-l').textContent = label;
+    btn.classList.add('mo-morph');
+  }
+  function busy(btn) {
+    prep(btn);
+    btn.style.setProperty('--mo-r', getComputedStyle(btn).borderTopLeftRadius || '16px');
+    btn.style.setProperty('--mo-h', btn.offsetHeight + 'px');
+    btn.classList.remove('mo-done'); btn.classList.add('mo-busy'); btn.setAttribute('aria-busy', 'true');
+  }
+  function done(btn) {
+    btn.classList.remove('mo-busy'); btn.classList.add('mo-done'); btn.removeAttribute('aria-busy');
+    pop(btn.querySelector('.mo-ck'), 0.4);
+    return new Promise(r => setTimeout(r, reduce() ? 250 : 480));
+  }
+  function idle(btn, wait = 0) { setTimeout(() => { btn.classList.remove('mo-busy', 'mo-done'); btn.removeAttribute('aria-busy'); }, wait); }
+  // 뼈대: 실제 화면 모양으로 먼저 보여 주기
+  const row = '<div class="sk-row"><i></i><span><i style="width:55%"></i><i style="width:32%;height:11px"></i></span><i style="width:64px"></i></div>';
+  const SK = {
+    home: `<div class="sk-card"><i style="width:30%;height:13px"></i><i style="width:62%;height:34px;border-radius:10px"></i><i style="width:44%"></i><i style="height:8px;border-radius:4px;margin-top:6px"></i></div>
+      <div class="sk-card">${[78, 56, 40, 28].map(w => `<i style="width:${w}%;height:12px"></i>`).join('')}</div>
+      <div class="sk-card">${row.repeat(3)}</div>`,
+    tx: `<div class="sk-card">${row.repeat(7)}</div>`,
+  };
+  function skeleton(tab) {
+    const v = $('#v-' + tab); if (!v || !SK[tab]) return;
+    if (!v.querySelector(':scope > .mo-sk')) v.insertAdjacentHTML('beforeend', `<div class="mo-sk" aria-hidden="true">${SK[tab]}</div>`);
+    v.classList.add('mo-wait');
+  }
+  function reveal() {
+    $$('.mo-wait').forEach(v => {
+      v.classList.remove('mo-wait'); v.querySelector(':scope > .mo-sk')?.remove();
+      if (!v.classList.contains('hidden')) { v.classList.remove('mo-fade-in'); void v.offsetWidth; v.classList.add('mo-fade-in'); setTimeout(() => v.classList.remove('mo-fade-in'), 320); }
+    });
+  }
+  // 지출/수입 토글: 두 번째가 켜지면 표시를 옆으로
+  function watchToggle(box) {
+    if (!box) return;
+    const sync = () => { const bs = box.querySelectorAll('button'); box.classList.toggle('mo-2', !!(bs[1] && bs[1].classList.contains('on'))); };
+    new MutationObserver(sync).observe(box, { subtree: true, attributes: true, attributeFilter: ['class'] }); sync();
+  }
+  const once = new Set();
+  const first = key => (once.has(key) ? false : (once.add(key), true));
+  return { reduce, pop, shake, viewIn, busy, done, idle, skeleton, reveal, watchToggle, first };
+})();
+MO.watchToggle($('#t-type'));
+$('#t-amount').addEventListener('input', () => { const a = $('.t-amt'); if (!a || MO.reduce()) return; a.classList.remove('mo-tap'); void a.offsetWidth; a.classList.add('mo-tap'); });
 function closeSheets() { $('#scrim').classList.remove('open'); $$('.sheet').forEach(s => s.classList.remove('open')); if (document.activeElement) document.activeElement.blur(); }
 
 function amountInput(el) { el.addEventListener('input', () => { const n = digits(el.value); el.value = n ? n.toLocaleString('ko-KR') : ''; }); }
@@ -4730,7 +4862,8 @@ async function saveTx() {
     if ($('#t-settle').checked) body.subcategory = prev.subcategory;
     else { body.subcategory = REVIEWED; if (body.category === '정산') body.category = '기타수입'; }
   }
-  const btn = $('#t-save'); btn.disabled = true;
+  const btn = $('#t-save'); btn.disabled = true; MO.busy(btn);
+  const cur0 = cycleOf(today()), was = (() => { try { const x = cycleSummary(cur0); return x.salary ? x.remain : null; } catch (e) { return null; } })();
   try {
     if (S.edit.tx) { await api('transactions', { method: 'PATCH', body: { id: S.edit.tx, ...body } }); Object.assign(S.tx.find(t => t.id === S.edit.tx), body); toast('수정했어요'); }
     else { const r = await api('transactions', { method: 'POST', body }); S.tx.push({ ...(r && r[0] ? r[0] : { id: Date.now(), ...body }), amount }); toast('추가했어요'); }
@@ -4743,8 +4876,15 @@ async function saveTx() {
         toast(`고정지출 목록에 '${name}' 추가했어요`);
       } catch (e) { toast('고정지출 목록 추가 실패: ' + e.message); }
     }
-    closeSheets(); render();
-  } catch (e) { toast('저장 실패: ' + e.message); } finally { btn.disabled = false; }
+    await MO.done(btn);
+    closeSheets(); render(); MO.idle(btn, 320);
+    // 홈이면: 예산을 넘긴 순간엔 흔들고, 아니면 남은 돈 숫자가 통통
+    if (S.tab === 'home' && S.cycle === cur0) {
+      let now = null; try { const x = cycleSummary(cur0); now = x.salary ? x.remain : null; } catch (e) {}
+      if (was !== null && now !== null && was >= 0 && now < 0) MO.shake($('#h-daily'), 180);
+      else if (body.type === '지출') MO.pop($('#h-remain'), 0.92, 180);
+    }
+  } catch (e) { MO.idle(btn); toast('저장 실패: ' + e.message); } finally { btn.disabled = false; }
 }
 async function deleteTx() {
   if (!S.edit.tx || !(await ask({ title: '이 내역을 삭제할까요?', body: '삭제하면 되돌릴 수 없어요.', ok: '삭제', danger: true }))) return;
@@ -4909,9 +5049,11 @@ async function boot() {
   let shown = null;
   const c = loadBootCache();
   if (c && !Object.keys(S.people).length) { try { setProfiles(c.data); setPeople(c.data.people); shown = route(); hideSplash(); } catch (e) { shown = null; } }
-  if (shown === null && !$('#splash')) $('#v-home').insertAdjacentHTML('afterbegin', '<div class="loading" id="boot-loading">불러오는 중…</div>');
+  // 저장해 둔 게 없으면: 스플래시가 끝난 뒤에도 불러오는 중이면 화면 모양의 뼈대를 먼저
+  if (shown === null) { S.booting = true; MO.skeleton(S.tab === 'tx' ? 'tx' : 'home'); hideSplash(); }
+  const unboot = () => { if (!S.booting) return; S.booting = false; MO.reveal(); };
   try {
-    const changed = await loadAll({ skipSame: shown !== null }); $('#boot-loading')?.remove();
+    const changed = await loadAll({ skipSame: shown !== null }); unboot();
     if (shown === null) route();
     else if (changed) {
       const needSetup = S.view === S.me && S.profile && S.profile.setup_done === false;
@@ -4921,7 +5063,7 @@ async function boot() {
     hideSplash();
     setTimeout(() => { const h = location.hash; if (h === '#mm-salary') checkMoments('salary'); else if (h === '#mm-fail') checkMoments('fail'); else if (h === '#mm-recap') openRecap(ymShift(cycleOf(today()), -1)); else checkMoments(); }, 700);
   }
-  catch (e) { $('#boot-loading')?.remove(); hideSplash(); if (e.message !== 'unauthorized') toast('불러오기 실패: ' + e.message); }
+  catch (e) { unboot(); hideSplash(); if (e.message !== 'unauthorized') toast('불러오기 실패: ' + e.message); }
 }
 
 
