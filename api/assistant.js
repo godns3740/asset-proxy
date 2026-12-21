@@ -204,6 +204,13 @@ async function apply(req, res) {
         done.push({ label, ok: r.ok });
       } else if (c.action === 'update' || c.action === 'delete') {
         if (!Number.isInteger(c.id)) { done.push({ label, ok: false, message: 'id 가 없어요' }); continue; }
+        // 채팅으로 통장 잔액을 바꾸면 '직접 입력' 시각을 남겨요 (그보다 옛날 문자·캡처가 덮어쓰지 않게)
+        if (c.action === 'update' && c.table === 'assets' && fields.amount !== undefined) {
+          const cur = (await db(`assets?select=memo&id=eq.${c.id}&owner=eq.${enc(owner)}`).then(r => r.json()).catch(() => []))[0];
+          const k = new Date(Date.now() + 9 * 3600e3), hm = k.toISOString().slice(11, 16);
+          const base = String(fields.memo !== undefined ? fields.memo : (cur && cur.memo) || '').replace(/\s*\[(문자|직접|캡처) [^\]]*\]/g, '').trim();
+          fields.memo = `${base} [직접 ${k.getUTCMonth() + 1}/${k.getUTCDate()} ${hm}]`.trim();
+        }
         const r = await db(`${table}?id=eq.${c.id}&owner=eq.${enc(owner)}`, c.action === 'delete' ? { method: 'DELETE' } : { method: 'PATCH', body: JSON.stringify(fields) });
         const d = await r.json().catch(() => []);
         done.push({ label, ok: r.ok && Array.isArray(d) && d.length > 0, message: Array.isArray(d) && !d.length ? '대상을 찾지 못했어요' : undefined });
