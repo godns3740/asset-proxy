@@ -2135,14 +2135,39 @@ const BOOT_CACHE = 'mm_boot_v1';
 const cacheTag = () => getToken().slice(-12);
 function loadBootCache() { try { const c = JSON.parse(localStorage.getItem(BOOT_CACHE) || 'null'); return c && c.tag === cacheTag() && c.data && c.data.people ? c : null; } catch (e) { return null; } }
 function saveBootCache(raw) { try { localStorage.setItem(BOOT_CACHE, JSON.stringify({ tag: cacheTag(), at: Date.now(), raw, data: JSON.parse(raw) })); } catch (e) { try { localStorage.removeItem(BOOT_CACHE); } catch (er) {} } }
+// 내역 고치기(PATCH)는 저장이 끝나기 전에 앱을 나갔다 와도, 저장해 둔 옛 데이터로 다시 그려도 고친 대로 보이게
+// ① 보내는 중인 것은 잠깐 적어 두고(불러온 데이터에 덧입힘) ② 저장이 끝나면 저장해 둔 데이터에도 반영
+const PEND_KEY = 'mm_pend_tx', PEND_TTL = 3 * 60e3;
+const pendRead = () => { try { return (JSON.parse(localStorage.getItem(PEND_KEY) || '[]') || []).filter(e => Date.now() - e.at < PEND_TTL); } catch (e) { return []; } };
+const pendWrite = l => { try { l.length ? localStorage.setItem(PEND_KEY, JSON.stringify(l)) : localStorage.removeItem(PEND_KEY); } catch (e) {} };
+function pendApply(people) {
+  const l = pendRead(); if (!l.length) return;
+  const byId = new Map(); Object.values(people || {}).forEach(p => (p.tx || []).forEach(t => byId.set(t.id, t)));
+  l.forEach(e => { const t = byId.get(e.b.id); if (t) Object.assign(t, e.b); });
+}
+function cachePatchTx(b) {
+  const c = loadBootCache(); if (!c) return;
+  let hit = false; Object.values(c.data.people || {}).forEach(p => (p.tx || []).forEach(t => { if (t.id === b.id) { Object.assign(t, b); hit = true; } }));
+  if (hit) saveBootCache(JSON.stringify(c.data));
+}
 async function api(path, opts = {}) {
-  const headers = { 'x-app-token': getToken() };
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
-  const r = await fetch(API + '/api/' + path, { method: opts.method || 'GET', headers, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
-  if (r.status === 401) { setToken(''); showLock(true); throw new Error('unauthorized'); }
-  const data = await r.json().catch(() => null);
-  if (!r.ok) { const e = new Error((data && (data.message || data.error)) || ('HTTP ' + r.status)); e.data = data; e.status = r.status; throw e; }
-  return data;
+  const b = opts.body, txPatch = opts.method === 'PATCH' && /^transactions(\?|$)/.test(path) && b && !Array.isArray(b) && b.id != null;
+  const key = txPatch ? Math.random().toString(36).slice(2) : null;
+  if (txPatch) pendWrite([...pendRead(), { k: key, at: Date.now(), b }]);
+  const done = ok => { if (!txPatch) return; pendWrite(pendRead().filter(e => e.k !== key)); if (ok) cachePatchTx(b); };
+  try {
+    const headers = { 'x-app-token': getToken() };
+    if (b !== undefined) headers['Content-Type'] = 'application/json';
+    const send = () => fetch(API + '/api/' + path, { method: opts.method || 'GET', headers, body: b !== undefined ? JSON.stringify(b) : undefined });
+    let r;
+    // 앱을 나갔다 오면서 연결이 잠깐 끊긴 경우: 내역 고치기는 두 번 더 보내 봐요 (같은 값이라 여러 번 가도 괜찮아요)
+    for (let i = 0; ; i++) { try { r = await send(); break; } catch (e) { if (!txPatch || i >= 2) throw e; await new Promise(ok => setTimeout(ok, 800 * (i + 1))); } }
+    if (r.status === 401) { setToken(''); showLock(true); throw new Error('unauthorized'); }
+    const data = await r.json().catch(() => null);
+    if (!r.ok) { const e = new Error((data && (data.message || data.error)) || ('HTTP ' + r.status)); e.data = data; e.status = r.status; throw e; }
+    done(true);
+    return data;
+  } catch (e) { done(false); throw e; }
 }
 
 // ─── 상태 ────────────────────────────────────────────────────
@@ -2335,6 +2360,7 @@ const normPerson = d => ({
 function setPeople(people) {
   const owners = S.profiles.map(p => p.owner);
   S.people = Object.fromEntries(owners.map(o => [o, normPerson(people[o] || {})]));
+  pendApply(S.people);
   applyView(S.view === 'together' ? S.me : S.view);
   if (!S.cycle) S.cycle = cycleOf(today());
 }
