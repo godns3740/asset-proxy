@@ -56,8 +56,19 @@ export function crudHandler(table, { order = 'id.asc', extraFilters } = {}) {
       if (req.method === 'POST') {
         const rows = Array.isArray(req.body) ? req.body : [req.body];
         const body = rows.map(({ id, owner, created_at, ...rest }) => ({ ...rest, owner: me }));
-        const r = await fetch(base, { method: 'POST', headers: headers(), body: JSON.stringify(Array.isArray(req.body) ? body : body[0]) });
-        return relay(r, res, 201);
+        if (!Array.isArray(req.body)) return relay(await fetch(base, { method: 'POST', headers: headers(), body: JSON.stringify(body[0]) }), res, 201);
+        // 여러 건을 한 번에 넣을 때 DB는 모든 건의 항목(키)이 같아야 해요 ("All object keys must match").
+        // 캡처로 읽은 내역은 건마다 항목이 조금씩 달라서, 항목 모양이 같은 것끼리 묶어 넣고 원래 순서로 돌려줘요
+        const groups = new Map();
+        body.forEach((row, i) => { const k = Object.keys(row).sort().join(','); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); });
+        const out = new Array(body.length);
+        for (const idx of groups.values()) {
+          const r = await fetch(base, { method: 'POST', headers: headers(), body: JSON.stringify(idx.map(i => body[i])) });
+          if (!r.ok) return relay(r, res, 201);
+          const saved = await r.json().catch(() => []);
+          idx.forEach((i, n) => { out[i] = Array.isArray(saved) ? saved[n] : undefined; });
+        }
+        return res.status(201).json(out.filter(Boolean));
       }
       if (req.method === 'PATCH') {
         const { id, owner, created_at, ...fields } = req.body || {};
