@@ -66,10 +66,11 @@ async function ownerFromDbToken(token) {
     const h = hashToken(token);
     const r = await fetch(`${DB()}/app_tokens?select=owner,kind,token_hash&token_hash=eq.${h}&limit=1`, { headers: dbHeaders() });
     const rows = await r.json();
-    if (!r.ok || !Array.isArray(rows) || !rows[0] || rows[0].token_hash !== h) return null;   // 돌아온 행이 정말 이 토큰인지 한 번 더 확인
+    if (!r.ok) return { down: true };   // DB 오류: 토큰이 틀린 게 아니에요 (로그아웃시키지 않게)
+    if (!Array.isArray(rows) || !rows[0] || rows[0].token_hash !== h) return null;   // 돌아온 행이 정말 이 토큰인지 한 번 더 확인
     fetch(`${DB()}/app_tokens?token_hash=eq.${h}`, { method: 'PATCH', headers: dbHeaders(), body: JSON.stringify({ last_used_at: new Date().toISOString() }) }).catch(() => {});
     return rows[0];
-  } catch (e) { return null; }
+  } catch (e) { return { down: true }; }
 }
 
 // 통과하면 req.owner(내 이름), req.members(같은 그룹), req.household 를 넣고 true
@@ -82,6 +83,8 @@ export async function requireAuth(req, res, opts = {}) {
   let owner = viaQuery ? null : ownerFor(token), kind = 'legacy';
   if (!owner) {
     const t = await ownerFromDbToken(token);
+    // DB가 잠깐 안 될 때는 401(로그아웃) 대신 503 (앱이 로그인 정보를 지우지 않아요)
+    if (t && t.down) { res.status(503).json({ error: 'unavailable', message: '잠시 연결이 불안정해요. 조금 뒤에 다시 시도해 주세요' }); return false; }
     // 로그인 토큰(login)과, 문자 기록에서만 문자 키(sms)를 받음. 재설정 링크·카카오 연결 기록 등 다른 종류로는 로그인할 수 없음
     const ok = t && (viaQuery ? t.kind === 'sms' : (t.kind === 'login' || (t.kind === 'sms' && opts.sms)));
     if (ok) { owner = t.owner; kind = t.kind; }
