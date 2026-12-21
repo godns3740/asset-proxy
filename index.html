@@ -1440,6 +1440,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 
 /* 날짜 칸: 기기 형식(12/20/26) 대신 '26년 12월 20일' */
 .kodate{position:relative}
+#lock.au-busy :is(.kakao-btn,.apple-btn,.google-btn,#au-go,.au-forgot):disabled{opacity:.55;pointer-events:none}
 input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:transparent!important;-webkit-text-fill-color:transparent!important}
 .kodate>input[type=date]::-webkit-datetime-edit{color:transparent;-webkit-text-fill-color:transparent}
 .kodate-t{position:absolute;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--text);white-space:nowrap}
@@ -3425,6 +3426,16 @@ const PAY_ASK = '결제수단 확인';
 // 카테고리도 정리해야 하는 건 정리 카드에서 결제수단을 같이 물어요. 여기엔 결제수단만 모르는 것
 function payQueue() { return readOnly() ? [] : S.tx.filter(t => t.subcategory === PAY_ASK && !needsReview(t) && !S.rvSkip.has('p' + t.id)); }
 // 결제수단 답을 같은 곳의 다른 '결제수단 확인' 내역에도 넣고, 그 가게는 기억해요 (settings.payRules)
+// 확인 카드: 기다리지 않고 바로 다음 카드로. 저장은 뒤에서 하고, 실패하면 되돌려요
+async function rvApply(list, patch, msg, after) {
+  const snaps = list.map(x => ({ x, s: Object.fromEntries(Object.keys(patch).map(k => [k, x[k]])) }));
+  list.forEach(x => Object.assign(x, patch));
+  const tail = after ? after() : null;
+  S.rvDoneCount = (S.rvDoneCount || 0) + list.length;
+  toast(msg); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  try { await Promise.all([...list.map(x => api('transactions', { method: 'PATCH', body: { id: x.id, ...patch } })), tail]); }
+  catch (err) { snaps.forEach(({ x, s }) => Object.assign(x, s)); S.rvDoneCount -= list.length; toast('저장 실패: ' + err.message + ' · 다시 해 주세요'); render(); }
+}
 async function rememberPay(t, to, skipIds) {
   const key = normName(memoName(t));
   const list = S.tx.filter(x => x.subcategory === PAY_ASK && !skipIds.has(x.id) && key && normName(memoName(x)) === key);
@@ -3465,14 +3476,7 @@ document.addEventListener('click', async e => {
   const t = S.tx.find(x => x.id === +id); if (!t) return;
   const key = normName(memoName(t));
   const list = payQueue().filter(x => x.id === t.id || (key && normName(memoName(x)) === key));
-  $$('[data-pq]').forEach(x => { x.disabled = true; });
-  try {
-    await Promise.all(list.map(x => api('transactions', { method: 'PATCH', body: { id: x.id, payment: to, subcategory: null } }).then(() => { x.payment = to; x.subcategory = null; })));
-    await rememberPay(t, to, new Set(list.map(x => x.id)));
-    S.rvDoneCount = (S.rvDoneCount || 0) + list.length;
-    toast(`${to === '체크카드' ? '카드 결제' : '이체'}로 기억할게요${list.length > 1 ? ` · ${list.length}건 정리` : ''}`);
-    render();
-  } catch (err) { toast(err.message); $$('[data-pq]').forEach(x => { x.disabled = false; }); }
+  rvApply(list, { payment: to, subcategory: null }, `${to === '체크카드' ? '카드 결제' : '이체'}로 기억할게요${list.length > 1 ? ` · ${list.length}건 정리` : ''}`, () => rememberPay(t, to, new Set(list.map(x => x.id))));
 });
 const DATE_CHECK = '날짜 확인';
 const isDateCheck = t => String(t.subcategory || '').split(':')[0] === DATE_CHECK;
@@ -3508,13 +3512,8 @@ document.addEventListener('click', async e => {
   const t = S.tx.find(x => x.id === +save.dataset.dqSave); if (!t) return;
   const date = $('#dq-date').value; if (!date) return toast('날짜를 골라 주세요');
   const also = $$('[data-dq-also]').filter(c => c.checked).map(c => S.tx.find(x => x.id === +c.dataset.dqAlso)).filter(Boolean);
-  save.disabled = true;
-  try {
-    const list = [t, ...also];
-    await Promise.all(list.map(x => api('transactions', { method: 'PATCH', body: { id: x.id, date, subcategory: null } }).then(() => { x.date = date; x.subcategory = null; })));
-    S.rvDoneCount = (S.rvDoneCount || 0) + list.length; toast(list.length > 1 ? `${list.length}건 날짜를 저장했어요` : '날짜를 저장했어요'); render();
-  }
-  catch (err) { toast(err.message); save.disabled = false; }
+  const list = [t, ...also];
+  rvApply(list, { date, subcategory: null }, list.length > 1 ? `${list.length}건 날짜를 저장했어요` : '날짜를 저장했어요');
 });
 function stockQueue() {
   if (readOnly()) return [];
@@ -3550,13 +3549,13 @@ document.addEventListener('click', async e => {
   const code = stockTicker(a) || ($('#sq-code') ? $('#sq-code').value.trim().toUpperCase() : '');
   if (!code) return toast('종목코드도 넣어 주세요');
   const memo = String(a.memo || '').replace(/수량 모름(\(약 [\d.]+\))?(\s*·\s*\S+)?/, `${qty}주 · ${code}`);
-  save.disabled = true;
+  save.disabled = true; MO.busy(save);
   try {
     await api('assets', { method: 'PATCH', body: { id: a.id, memo, type: /^[A-Z]/.test(code) ? '해외주식' : '국내주식' } });
     a.memo = memo; a.type = /^[A-Z]/.test(code) ? '해외주식' : '국내주식'; S.rvDoneCount = (S.rvDoneCount || 0) + 1;
     toast('수량을 저장했어요. 시세로 금액을 맞출게요'); render();
     try { localStorage.removeItem(PRICE_KEY); } catch (err) {} refreshPrices(false);
-  } catch (err) { toast(err.message); save.disabled = false; }
+  } catch (err) { toast(err.message); MO.idle(save); save.disabled = false; }
 });
 // 같은 카드를 다시 그릴 때(앱으로 돌아올 때·버튼 누를 때)는 옆에서 들어오는 효과를 다시 틀지 않아요
 function rvStill(body, key) {
@@ -5374,15 +5373,16 @@ $('#lock-email').addEventListener('click', () => {
 $('#auth-form').addEventListener('submit', async e => {
   e.preventDefault();
   const body = { email: $('#au-email').value.trim(), password: $('#au-pw').value, name: $('#au-name').value.trim() };
-  const btn = $('#au-go'); btn.disabled = true;
+  if (authBusy) return;
+  const btn = $('#au-go'); authLock(true); MO.busy(btn);
   try {
     const r = await fetch(API + '/api/account?action=' + authMode, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.token) { $('#lock-err').textContent = d.message || '다시 시도해 주세요'; $('#lock-err').classList.remove('hidden'); return; }
     setToken(d.token); $('#au-pw').value = '';
-    boot();
+    const ld = showLoading('로그인하고 있어요', '잠깐이면 돼요'); try { await boot(); } finally { ld.remove(); }
   } catch (er) { $('#lock-err').textContent = '연결에 실패했어요'; $('#lock-err').classList.remove('hidden'); }
-  finally { btn.disabled = false; }
+  finally { MO.idle(btn); authLock(false); }
 });
 // 비밀번호 찾기: 메일로 재설정 링크
 $('#au-forgot').addEventListener('click', async () => {
@@ -5581,7 +5581,24 @@ function kakaoBtn() {
 const provName = p => p === 'apple' ? 'Apple' : p === 'google' ? '구글' : '카카오';
 const eul = n => n === '카카오' ? '를' : '을';   // 카카오를 · 구글을 · Apple을
 // prov: 'kakao' | 'apple' (애플 웹 로그인도 같은 방식: 시작 → 애플 화면 → /auth/apple → 결과 받기)
+// 로그인 화면을 불러오는 동안 버튼을 막아 둬요 (두 번 누르거나 다른 버튼을 눌러도 아무 일 없게)
+let authBusy = false;
+function authLock(on, prov) {
+  authBusy = on;
+  ['au-kakao', 'au-apple', 'au-google', 'au-go', 'au-forgot'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = on; });
+  $$('#lock-mode button').forEach(b => { b.disabled = on; });
+  $('#lock').classList.toggle('au-busy', on);
+  const t = prov && document.getElementById(`au-${prov}-t`);
+  if (on && t) { t.dataset.was = t.textContent; t.textContent = '잠깐만요…'; }
+  if (!on) kakaoBtn();
+}
 async function kakaoStart(mode, prov = 'kakao') {
+  if (authBusy) return;
+  if (mode === 'login') authLock(true, prov);
+  try { return await kakaoStartInner(mode, prov); }
+  finally { if (mode === 'login') setTimeout(() => authLock(false), 1500); }   // 로그인 창이 뜰 시간을 조금 둬요
+}
+async function kakaoStartInner(mode, prov) {
   let d = {};
   try {
     const headers = { 'Content-Type': 'application/json' };
@@ -5642,11 +5659,12 @@ $('#au-google').addEventListener('click', () => kakaoStart('login', 'google'));
 const appleNative = () => IN_IOS_APP && CFG.apple.native && typeof (window.GagyebuApp || {}).appleSignIn === 'function';
 let appleMode = 'login';
 function appleStart(mode) {
-  if (appleNative()) { appleMode = mode; window.GagyebuApp.appleSignIn(mode); return; }
+  if (authBusy) return;
+  if (appleNative()) { appleMode = mode; if (mode === 'login') { authLock(true, 'apple'); setTimeout(() => authBusy && authLock(false), 8000); } window.GagyebuApp.appleSignIn(mode); return; }
   kakaoStart(mode, 'apple');
 }
 window.onAppleNative = async r => {
-  r = r || {};
+  r = r || {}; if (authBusy) authLock(false);
   if (r.cancelled) return;
   if (r.error || !r.idToken) return toast(r.error || 'Apple 로그인에 실패했어요');
   const linking = appleMode === 'link';
@@ -5932,13 +5950,7 @@ $('#rv-body').addEventListener('click', async e => {
   if (!yes && !no) return;
   const id = +(yes || no).dataset[yes ? 'refundYes' : 'refundNo'], t = S.tx.find(x => x.id === id); if (!t) return;
   const patch = yes ? { category: '정산', subcategory: `정산:${+yes.dataset.exp}` } : { subcategory: '확인함' };
-  (yes || no).disabled = true;
-  try {
-    await api('transactions', { method: 'PATCH', body: { id, ...patch } });
-    Object.assign(t, patch); S.rvDoneCount = (S.rvDoneCount || 0) + 1;
-    toast(yes ? '환불로 정리했어요' : '수입으로 둘게요');
-    render();
-  } catch (err) { toast(err.message); (yes || no).disabled = false; }
+  rvApply([t], patch, yes ? '환불로 정리했어요' : '수입으로 둘게요');
 });
 // 키보드가 올라오면 하단 탭 숨김
 document.addEventListener('focusin', e => { if (e.target.matches('textarea, input:not([type=checkbox]):not([type=radio]):not([type=file]), select')) document.body.classList.add('kb'); });
