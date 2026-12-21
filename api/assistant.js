@@ -63,6 +63,14 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ message: 'POST로 보내 주세요' });
   const me = req.owner;
   const action = (req.query || {}).action;
+  // 답을 만드는 데 오래 걸리면 아이폰이 60초쯤 아무것도 안 오는 연결을 끊어요("Load failed").
+  // 그래서 일하는 동안 몇 초마다 빈칸을 보내 연결을 살려 두고, 끝나면 JSON을 이어서 보내요 (JSON은 앞 빈칸을 무시해요)
+  let beat = null;
+  const send = (code, obj) => {
+    if (!beat) return res.status(code).json(obj);
+    clearInterval(beat); beat = null;
+    res.end(JSON.stringify(code >= 400 ? { ...obj, httpStatus: code } : obj));
+  };
   try {
     if (action === 'apply') return await apply(req, res);
     if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ message: '서버에 ANTHROPIC_API_KEY 가 설정되지 않았어요' });
@@ -148,6 +156,12 @@ export default async function handler(req, res) {
       }),
     ];
 
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.write(' ');
+    beat = setInterval(() => { try { res.write(' '); } catch (e) {} }, 8000);
     const client = new Anthropic();
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     const runner = client.beta.messages.toolRunner({
@@ -163,15 +177,15 @@ export default async function handler(req, res) {
       for await (const m of runner) { final = m; units += unitsOf(m.usage); }
     } finally { if (units) await charge(me, units).catch(() => {}); }
     const ai = await getQuota(me).catch(() => null);
-    if (!final || final.stop_reason === 'refusal') return res.status(200).json({ reply: '이 요청은 도와드리기 어려워요.', proposal: null, ai, spent: units });
+    if (!final || final.stop_reason === 'refusal') return send(200, { reply: '이 요청은 도와드리기 어려워요.', proposal: null, ai, spent: units });
     const reply = final.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
-    return res.status(200).json({ reply: reply || (proposal ? proposal.summary : '다시 말씀해 주세요.'), proposal, ai, spent: units });
+    return send(200, { reply: reply || (proposal ? proposal.summary : '다시 말씀해 주세요.'), proposal, ai, spent: units });
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) return res.status(500).json({ message: 'ANTHROPIC_API_KEY 가 올바르지 않아요' });
-    if (e instanceof Anthropic.RateLimitError) return res.status(429).json({ message: '잠시 후 다시 시도해 주세요' });
-    if (e instanceof Anthropic.APIError) return res.status(502).json({ message: `AI 응답 실패 (${e.status})` });
-    return res.status(500).json({ message: `서버 오류: ${e.message}` });
-  }
+    if (e instanceof Anthropic.AuthenticationError) return send(500, { message: 'ANTHROPIC_API_KEY 가 올바르지 않아요' });
+    if (e instanceof Anthropic.RateLimitError) return send(429, { message: '잠시 후 다시 시도해 주세요' });
+    if (e instanceof Anthropic.APIError) return send(502, { message: `AI 응답 실패 (${e.status})` });
+    return send(500, { message: `서버 오류: ${e.message}` });
+  } finally { if (beat) { clearInterval(beat); try { res.end(); } catch (e) {} } }
 }
 
 // 사용자가 확인한 변경만 적용. 권한: 내 것, 또는 첫 번째 사용자가 같은 그룹 사람 것

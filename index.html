@@ -2163,7 +2163,8 @@ async function api(path, opts = {}) {
     for (let i = 0; ; i++) { try { r = await send(); break; } catch (e) { if (!txPatch || i >= 2) throw e; await new Promise(ok => setTimeout(ok, 800 * (i + 1))); } }
     if (r.status === 401) { setToken(''); showLock(true); throw new Error('unauthorized'); }
     const data = await r.json().catch(() => null);
-    if (!r.ok) { const e = new Error((data && (data.message || data.error)) || ('HTTP ' + r.status)); e.data = data; e.status = r.status; throw e; }
+    const code = !r.ok ? r.status : data && data.httpStatus >= 400 ? data.httpStatus : 0;   // 연결을 살려 두며 보낸 답은 200 안에 오류 코드가 들어 있어요
+    if (code) { const e = new Error((data && (data.message || data.error)) || ('HTTP ' + code)); e.data = data; e.status = code; throw e; }
     done(true);
     return data;
   } catch (e) { done(false); throw e; }
@@ -6113,6 +6114,10 @@ async function sendChat(text) {
       if (text) $('#ch-text').value = text;
       CH.pend = files; renderPend();
       CH.busy = false; aiOutNotice(); openAi(); return;
+    }
+    else if (/load failed|failed to fetch|networkerror|network connection/i.test(e.message)) {   // 연결이 끊김: 보낸 말을 입력칸으로 돌려놔요
+      CH.msgs.pop(); if (text) $('#ch-text').value = text; CH.pend = files; renderPend();
+      CH.msgs.push({ role: 'assistant', content: '⚠️ 연결이 끊겨서 답을 받지 못했어요. 보낸 말을 입력칸에 돌려놨으니 다시 보내 주세요.', local: true });
     }
     else CH.msgs.push({ role: 'assistant', content: '⚠️ ' + e.message, local: true });
   }
