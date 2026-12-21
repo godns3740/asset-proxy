@@ -1241,7 +1241,6 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 #sh-tx.detail .t-head:not(.editing) .t-name.empty{color:var(--muted);font-weight:600}
 #sh-tx.detail .t-head:not(.editing) .t-pen{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;margin-left:-2px;border:0;border-radius:50%;background:var(--surface2);color:var(--text);cursor:pointer;padding:0}
 #sh-tx.detail .t-pen:active{opacity:.6}
-.t-say .say-date{color:var(--sub);font-size:15px;font-weight:600}
 .t-amt{display:flex;align-items:center;margin-bottom:14px}
 .t-sign{font-size:32px;font-weight:700;letter-spacing:-.04em;margin-right:1px}
 .sheet .t-amt .amount-input{flex:0 1 auto;field-sizing:content;min-width:1ch;max-width:78%;border:0;background:none;box-shadow:none;padding:4px 0;font-size:32px;font-weight:700;color:var(--text);letter-spacing:-.04em}
@@ -1683,7 +1682,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
         <div class="chat-in">
           <button class="ch-attach" id="ch-attach" aria-label="사진 첨부">＋</button>
           <input type="file" id="ch-file" accept="image/*" multiple class="hidden">
-          <textarea class="input" id="ch-text" rows="1" placeholder="무엇이든 말해 주세요"></textarea>
+          <textarea class="input" id="ch-text" rows="1" enterkeyhint="enter" placeholder="무엇이든 말해 주세요"></textarea>
           <button class="ch-send" id="ch-send" aria-label="보내기">↑</button>
         </div>
       </div>
@@ -4814,8 +4813,7 @@ function paintSay() {
   const tok = (k, label, empty, extra = '') => `<button type="button" data-say="${k}" class="${empty ? 'empty' : ''}">${extra}${esc(label)}</button>`;
   const tm = /(\d{2}:\d{2})$/.exec(txDraft.memoTail || '');
   const dateL = sayDate($('#t-date').value) + (tm ? ' ' + tm[1] : '');
-  // 상세에서는 날짜·시간을 고치지 않아요 (글자만)
-  const dateT = S.edit.tx ? `<span class="say-date">${esc(dateL)}</span>` : tok('date', dateL, false);
+  const dateT = tok('date', dateL, false);   // 상세에서도 눌러서 날짜를 고칠 수 있어요 (시간은 그대로)
   const payT = tok('pay', pay || '결제수단', !pay) + (pay ? josa(pay, '로') : '으로');
   const catT = tok('cat', cat || '카테고리', !cat, c ? `<span class="dot" style="background:${esc(c.color)}"></span>` : '');
   const verbT = tok('type', inc ? '받았어요' : '썼어요', false);
@@ -6163,7 +6161,7 @@ async function applyChat() {
 }
 
 $('#ch-send').addEventListener('click', () => sendChat($('#ch-text').value));
-$('#ch-text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat($('#ch-text').value); } });
+// 엔터는 줄바꿈이에요. 보내기는 보내기 버튼으로만
 $('#ch-ex').addEventListener('click', e => { const b = e.target.closest('[data-ex]'); if (b) { $('#ch-text').value = b.dataset.ex; $('#ch-text').dispatchEvent(new Event('input')); $('#ch-text').focus(); } });
 $('#ch-log').addEventListener('click', e => {
   if (e.target.closest('#ch-apply')) applyChat();
