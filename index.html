@@ -5274,7 +5274,7 @@ function showSalary(amount, recapKey) {
   document.body.appendChild(el); mmRain(el, ['💸', '💰', '🪙', '✨']);
   countUp(el.querySelector('#mm-sal'), amount);
   if (navigator.vibrate) try { navigator.vibrate([20, 60, 20]); } catch (e) {}
-  el.querySelector('#mm-nice').addEventListener('click', () => mmClose(el, () => recapKey && openRecap(recapKey)));
+  el.querySelector('#mm-nice').addEventListener('click', () => mmClose(el, () => recapKey && openRecap(recapKey, S.me)));
 }
 function showGoalFail(goal) {
   const el = document.createElement('div'); el.className = 'mm';
@@ -5313,16 +5313,18 @@ const NICKS = [
   [/뷰티|미용|화장품/, '뷰티 장인', '💄'], [/술|유흥/, '분위기 메이커', '🍻'], [/교육|도서|책/, '공부왕', '📚'],
 ];
 function nickOf(cat) { const n = NICKS.find(([re]) => re.test(cat || '')); return n ? { nick: n[1], ch: n[2] } : { nick: cat ? `${cat} 마스터` : '알뜰 신입', ch: cat ? '⭐' : '🌱' }; }
-function recapData(key) {
-  return withPerson(S.me, () => {
+// 리캡의 '자주 간 곳'은 실제로 간 가게만: 배달·쇼핑·페이 결제는 빼요
+const NOT_PLACE = /쿠팡|배달의민족|배민|요기요|땡겨요|위메프|티몬|11번가|지마켓|G마켓|옥션|SSG|마켓컬리|컬리|무신사|29CM|오늘의집|에이블리|지그재그|알리익스프레스|테무|아마존|네이버페이|카카오페이|토스페이|페이코|PAYCO|스마트스토어|당근/i;
+function recapData(key, who = S.me) {
+  return withPerson(who, () => {
     const P = cycleSummary(key), PP = cycleSummary(ymShift(key, -1));
     const cats = Object.entries(P.byCat).sort((a, b) => b[1] - a[1]);
     const ex = P.txs.filter(t => t.type === '지출' && !t.is_fixed && !isExcluded(t));
     const places = {};
-    ex.forEach(t => { const n = memoName(t); if (!n || isTossUnknown(t)) return; const k = normName(n); (places[k] = places[k] || { name: n.replace(/\s*\(.*\)$/, ''), n: 0, sum: 0 }); places[k].n++; places[k].sum += t.amount; });
+    ex.forEach(t => { const n = memoName(t); if (!n || isTossUnknown(t) || NOT_PLACE.test(n)) return; const k = normName(n); (places[k] = places[k] || { name: n.replace(/\s*\(.*\)$/, ''), n: 0, sum: 0 }); places[k].n++; places[k].sum += t.amount; });
     const top = Object.values(places).sort((a, b) => b.n - a.n || b.sum - a.sum)[0];
     const topCat = cats[0] ? { name: cats[0][0], amt: cats[0][1], pct: P.variable > 0 ? Math.round(cats[0][1] / P.variable * 100) : 0, color: catColor(cats[0][0]) } : null;
-    return { key, P, PP, topCat, top: top && top.n >= 2 ? top : null, kept: P.salary ? P.income - P.fixed - P.variable : null, ...nickOf(topCat && topCat.name) };
+    return { key, who, P, PP, topCat, top: top && top.n >= 2 ? top : null, kept: P.salary ? P.income - P.fixed - P.variable : null, ...nickOf(topCat && topCat.name) };
   });
 }
 function recapSlides(r) {
@@ -5345,11 +5347,11 @@ function recapSlides(r) {
 }
 function recapCard(r, month) {
   const facts = [r.topCat && `${r.ch} 제일 많이 쓴 곳 · ${esc(r.topCat.name)}`, r.top && `📍 단골 · ${esc(r.top.name)} ${r.top.n}번`, r.P.goal && r.kept !== null && `🐷 남기기 목표 · ${r.P.remain >= 0 ? '성공' : '다음 달에 재도전'}`].filter(Boolean);
-  return `<div class="rc-card" id="rc-card"><div class="who">${esc(nameOf(S.me))}님의 ${esc(month)}</div><div class="char">${r.ch}</div><div class="nick">${esc(r.nick)}</div>${facts.length ? `<div class="facts">${facts.map(f => `<div>${f}</div>`).join('')}</div>` : ''}<div class="brand">머니머니</div></div>
+  return `<div class="rc-card" id="rc-card"><div class="who">${esc(nameOf(r.who))}님의 ${esc(month)}</div><div class="char">${r.ch}</div><div class="nick">${esc(r.nick)}</div>${facts.length ? `<div class="facts">${facts.map(f => `<div>${f}</div>`).join('')}</div>` : ''}<div class="brand">머니머니</div></div>
     <div class="rc-acts"><button class="btn ghost" data-rc-close>닫기</button><button class="btn primary" data-rc-share>공유하기</button></div>`;
 }
-function openRecap(key) {
-  const r = recapData(key), slides = recapSlides(r);
+function openRecap(key, who = S.view && S.view !== 'together' ? S.view : S.me) {
+  const r = recapData(key, who), slides = recapSlides(r);
   let i = 0, timer = null;
   const el = document.createElement('div'); el.className = 'rc';
   document.body.appendChild(el);
@@ -5378,7 +5380,7 @@ async function shareRecap(r) {
   const g = x.createLinearGradient(0, 0, 1080, 1350); g.addColorStop(0, c); g.addColorStop(1, '#111318');
   x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
   x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,.85)'; x.font = '600 44px Pretendard, Tossface, sans-serif';
-  x.fillText(`${nameOf(S.me)}님의 ${month}`, 540, 190);
+  x.fillText(`${nameOf(r.who)}님의 ${month}`, 540, 190);
   x.fillStyle = 'rgba(255,255,255,.16)'; x.beginPath(); x.arc(540, 470, 200, 0, Math.PI * 2); x.fill();
   x.font = '220px sans-serif'; x.fillStyle = '#fff'; x.fillText(r.ch, 540, 545);
   x.font = '800 92px Pretendard, Tossface, sans-serif'; x.fillText(r.nick, 540, 820);
