@@ -918,7 +918,7 @@ body.kb .fs-bar{bottom:0}
 /* 체크박스: 토스식 동그란 체크 */
 input[type=checkbox]{appearance:none;-webkit-appearance:none;width:24px;height:24px;flex-shrink:0;border-radius:50%;background:var(--field2);margin:0;cursor:pointer;position:relative;transition:background .15s}
 input[type=checkbox]:checked{background:var(--accent)}
-input[type=checkbox]::after{content:'';position:absolute;left:8px;top:4.5px;width:6px;height:11px;border:solid rgba(255,255,255,.35);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+input[type=checkbox]::after{content:'';position:absolute;left:33%;top:19%;width:25%;height:46%;border:solid rgba(255,255,255,.35);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 input[type=checkbox]:checked::after{border-color:#fff}
 .md-box{background:var(--sheet)}
 #md-input{background:var(--field);border-radius:14px}
@@ -1440,14 +1440,14 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 
 /* 날짜 칸: 기기 형식(12/20/26) 대신 '26년 12월 20일' */
 .kodate{position:relative}
-.kodate>input[type=date]{color:transparent!important;-webkit-text-fill-color:transparent!important}
+input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:transparent!important;-webkit-text-fill-color:transparent!important}
 .kodate>input[type=date]::-webkit-datetime-edit{color:transparent;-webkit-text-fill-color:transparent}
 .kodate-t{position:absolute;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--text);white-space:nowrap}
 
 .dq-group{margin:14px 0 4px;padding:12px 14px;border-radius:14px;background:var(--surface2)}
 .dq-gh{font-size:13px;color:var(--sub);margin-bottom:6px}
 .dq-row{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:14px}
-.dq-row input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.dq-row input{flex:none}
 .dq-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dq-a{flex:none;color:var(--sub)}
 </style>
@@ -4649,7 +4649,8 @@ const koDate = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); retur
     el.addEventListener('input', upd); el.addEventListener('change', upd); upd();
   };
   const scan = () => document.querySelectorAll('input[type="date"]:not([data-ko])').forEach(fix);
-  let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; scan(); }); }).observe(document.documentElement, { childList: true, subtree: true });
+  // 그리기 전에 바로 바꿔야 원래 날짜 글자가 한 프레임 보였다 바뀌는 움찔거림이 없어요
+  new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) scan(); }).observe(document.documentElement, { childList: true, subtree: true });
   scan();
 })();
 const MO = (() => {
