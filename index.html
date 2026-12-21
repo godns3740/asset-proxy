@@ -1443,6 +1443,13 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .kodate>input[type=date]{color:transparent!important;-webkit-text-fill-color:transparent!important}
 .kodate>input[type=date]::-webkit-datetime-edit{color:transparent;-webkit-text-fill-color:transparent}
 .kodate-t{position:absolute;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--text);white-space:nowrap}
+
+.dq-group{margin:14px 0 4px;padding:12px 14px;border-radius:14px;background:var(--surface2)}
+.dq-gh{font-size:13px;color:var(--sub);margin-bottom:6px}
+.dq-row{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:14px}
+.dq-row input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.dq-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dq-a{flex:none;color:var(--sub)}
 </style>
 </head>
 <body>
@@ -3467,7 +3474,15 @@ document.addEventListener('click', async e => {
     render();
   } catch (err) { toast(err.message); $$('[data-pq]').forEach(x => { x.disabled = false; }); }
 });
-function dateQueue() { return readOnly() ? [] : S.tx.filter(t => t.subcategory === '날짜 확인' && !S.rvSkip.has('d' + t.id)); }
+const DATE_CHECK = '날짜 확인';
+const isDateCheck = t => String(t.subcategory || '').split(':')[0] === DATE_CHECK;
+function dateQueue() { return readOnly() ? [] : S.tx.filter(t => isDateCheck(t) && !S.rvSkip.has('d' + t.id)); }
+// 같은 캡처 맨 위에서 날짜를 모른 내역들 (하나 정하면 나머지도 같은 날). 예전에 저장한 건 캡처 표시가 없어서 같은 추정 날짜·결제수단끼리
+function dateGroup(t) {
+  const tag = String(t.subcategory || '');
+  return S.tx.filter(x => x.id !== t.id && isDateCheck(x) && (tag.includes(':') ? x.subcategory === tag : x.subcategory === DATE_CHECK && x.date === t.date && x.payment === t.payment))
+    .sort((a, b) => (memoTime(a) || '').localeCompare(memoTime(b) || ''));
+}
 function dateCard(t, done, total) {
   return `
     <div class="rv-progress"><i style="width:${total ? done / total * 100 : 0}%"></i></div>
@@ -3479,6 +3494,7 @@ function dateCard(t, done, total) {
       <div class="rf-q">언제 쓴 건가요?</div>
       <input class="input" type="date" id="dq-date" value="${esc(t.date)}">
       <div class="rf-note">캡처 맨 위에 있어서 날짜가 안 보였어요. 추정한 날짜를 넣어 뒀어요</div>
+      ${(g => g.length ? `<div class="dq-group"><div class="dq-gh">${t.subcategory.includes(':') ? '같은 캡처' : '같이 날짜를 모른'} 내역 ${g.length}건도 이 날짜로 바꿔요</div>${g.map(x => `<label class="dq-row"><input type="checkbox" data-dq-also="${x.id}" checked><span class="dq-n">${esc(memoName(x) || x.category)}${memoTime(x) ? ` · ${memoTime(x)}` : ''}</span><span class="dq-a num">${x.type === '수입' ? '+' : '-'}${W(x.amount)}</span></label>`).join('')}</div>` : '')(dateGroup(t))}
       <div class="rf-actions">
         <button class="btn ghost" data-dq-later="${t.id}">나중에</button>
         <button class="btn primary" data-dq-save="${t.id}">이 날짜가 맞아요</button>
@@ -3491,8 +3507,13 @@ document.addEventListener('click', async e => {
   if (!save) return;
   const t = S.tx.find(x => x.id === +save.dataset.dqSave); if (!t) return;
   const date = $('#dq-date').value; if (!date) return toast('날짜를 골라 주세요');
+  const also = $$('[data-dq-also]').filter(c => c.checked).map(c => S.tx.find(x => x.id === +c.dataset.dqAlso)).filter(Boolean);
   save.disabled = true;
-  try { await api('transactions', { method: 'PATCH', body: { id: t.id, date, subcategory: null } }); t.date = date; t.subcategory = null; S.rvDoneCount = (S.rvDoneCount || 0) + 1; toast('날짜를 저장했어요'); render(); }
+  try {
+    const list = [t, ...also];
+    await Promise.all(list.map(x => api('transactions', { method: 'PATCH', body: { id: x.id, date, subcategory: null } }).then(() => { x.date = date; x.subcategory = null; })));
+    S.rvDoneCount = (S.rvDoneCount || 0) + list.length; toast(list.length > 1 ? `${list.length}건 날짜를 저장했어요` : '날짜를 저장했어요'); render();
+  }
   catch (err) { toast(err.message); save.disabled = false; }
 });
 function stockQueue() {
@@ -6252,7 +6273,7 @@ $('#sm-go').addEventListener('click', async () => {
 });
 function openScan(kind, mode = 'save') {
   if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
-  SC.kind = kind; SC.mode = mode; SC.rows = []; SC.busy = false; SC.files = [];
+  SC.kind = kind; SC.mode = mode; SC.rows = []; SC.busy = false; SC.files = []; SC.shotN = 0;
   $('#sc-save').textContent = mode === 'setup' ? '다음 단계에 반영' : '저장';
   $('#sc-title').textContent = kind === 'assets' ? '캡처로 자산 맞추기' : '캡처로 내역 넣기';
   $('#sc-drop-s').textContent = kind === 'assets' ? '토스 "내 계좌"나 은행 앱의 계좌 목록 화면을 골라 주세요.' : '은행·카드 앱의 거래내역 화면을 여러 장 골라도 돼요. 길게 캡처한 화면도 괜찮아요.';
@@ -6286,11 +6307,11 @@ async function runScan(files) {
   for (let i = 0; i < slices.length; i++) {
     scanProgress(true, slices.length > 1 ? `읽는 중 ${i + 1} / ${slices.length}` : '사진을 읽고 있어요', `${SC.rows.length ? `지금까지 ${SC.rows.length}건 찾았어요 · ` : ''}한 조각에 10~30초 걸려요. 이 화면을 닫지 말아 주세요.`, Math.round((i + 0.3) / slices.length * 100));
     try {
-      if (slices[i][1]) hint = '';   // 다른 캡처로 넘어가면 앞 날짜를 이어 쓰지 않음
+      if (slices[i][1]) { hint = ''; SC.shotN = (SC.shotN || 0) + 1; }   // 다른 캡처로 넘어가면 앞 날짜를 이어 쓰지 않음
       const r = await api('scan', { method: 'POST', body: { kind: SC.kind, image: slices[i][0], mediaType: 'image/jpeg', hint, cats: SC.mode === 'setup' ? ST_CATS : undefined } });
       if (SC.kind === 'assets') addAssetResult(r);
       else {
-        r.items.forEach(t => { if (!SC.rows.some(x => scKey(x) === scKey(t))) SC.rows.push({ ...txRowFromScan(t), source: r.source || '' }); });   // 겹친 부분 중복 제거
+        r.items.forEach(t => { if (!SC.rows.some(x => scKey(x) === scKey(t))) SC.rows.push({ ...txRowFromScan(t), source: r.source || '', shot: SC.shotN || 0 }); });   // 겹친 부분 중복 제거
         if (r.items.length) hint = r.items[r.items.length - 1].date;
       }
     } catch (e) {
@@ -6450,7 +6471,8 @@ async function saveScan() {
       const add = on.filter(r => !r.match).map(r => ({ name: r.name, type: r.type, amount: r.amount, status: '운용중', monthly: 0, rate: 0, start_date: null, maturity: null, memo: r.stock ? stockMemo(r) : `${r.kind === '모임통장' || r.excluded ? '모임통장 · 합계 제외 ' : ''}${stamp}` }));
       if (add.length) await api('assets', { method: 'POST', body: add });
     } else {
-      const body = on.map(r => ({ date: r.date, type: r.type, category: r.category, payment: r.payment, amount: r.amount, is_fixed: !!r.fixedName, ...(r.dateCheck ? { subcategory: '날짜 확인' } : {}),
+      const batch = Date.now().toString(36);
+      const body = on.map(r => ({ date: r.date, type: r.type, category: r.category, payment: r.payment, amount: r.amount, is_fixed: !!r.fixedName, ...(r.dateCheck ? { subcategory: `${DATE_CHECK}:${batch}-${r.shot || 0}` } : {}),
         memo: r.fixedName && !normName(r.merchant).includes(normName(r.fixedName)) ? `${r.fixedName} (${r.merchant})${r.time ? ' · ' + r.time : ''}` : r.memo }));
       for (let k = 0; k < body.length; k += 50) await api('transactions', { method: 'POST', body: body.slice(k, k + 50) });
     }
@@ -6484,7 +6506,7 @@ document.addEventListener('paste', e => { if (!$('#sh-scan').classList.contains(
 $('#sc-list').addEventListener('change', e => {
   const c = e.target.closest('[data-sc]'); if (c) { SC.rows[+c.dataset.sc].on = c.checked; renderScan(); return; }
   const s = e.target.closest('[data-sc-cat]'); if (s) SC.rows[+s.dataset.scCat].category = s.value;
-  const dt = e.target.closest('[data-sc-date]'); if (dt && dt.value) { const row = SC.rows[+dt.dataset.scDate]; row.date = dt.value; row.guessed = false; row.on = !row.note; row.memo = row.time ? `${row.merchant} · ${row.time}` : row.merchant; renderScan(); }
+  const dt = e.target.closest('[data-sc-date]'); if (dt && dt.value) { const row = SC.rows[+dt.dataset.scDate]; const same = SC.rows.filter(r => r === row || (r.guessed && r.shot === row.shot && r.date === row.date)); same.forEach(r => { r.date = dt.value; r.guessed = false; r.on = !r.note; r.memo = r.time ? `${r.merchant} · ${r.time}` : r.merchant; }); if (same.length > 1) toast(`같은 캡처 ${same.length}건 날짜를 같이 바꿨어요`); renderScan(); }
 });
 $('#sc-save').addEventListener('click', saveScan);
 
