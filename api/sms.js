@@ -107,7 +107,7 @@ async function syncBalances(base, p, owner, profile) {
       if (key && memo.includes(stamp)) return null;
       const amount = fn(Number(a.amount));
       if (shown === null) shown = amount;
-      const clean = memo.replace(/\s*\[(문자|직접) [^\]]*\]/g, '').trim();
+      const clean = memo.replace(/\s*\[(문자|직접|캡처) [^\]]*\]/g, '').trim();
       return fetch(`${base}/assets?id=eq.${a.id}`, { method: 'PATCH', headers: headers(), body: JSON.stringify({ amount, memo: (clean + ' ' + stamp).trim() }) });
     }));
     if (shown !== null) done.push(`${name.replace(/^카카오뱅크 /, '')} 잔액 ${won(shown)}`);

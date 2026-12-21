@@ -391,7 +391,7 @@ body.together .tabs,body.together .fab{display:none!important}
 .rc-card .brand{margin-top:16px;font-size:12px;opacity:.7}
 .rc-acts{display:flex;gap:8px;margin-top:22px;position:relative;z-index:2}
 .rc-acts .btn{flex:1}
-.h-recap{display:inline-block;margin-top:4px;font-size:13px;font-weight:600;color:var(--accent)}
+.h-recap{display:inline-block;margin:4px 0 14px;font-size:13px;font-weight:600;color:var(--accent)}
 
 /* 설정 화면: 아래 탭 숨기고 버튼은 화면 아래에 붙여요 (위에 살짝 그라데이션 = 더 내릴 수 있어요) */
 body.no-nav .tabs{display:none}
@@ -3792,8 +3792,41 @@ function assetList() {   // 같은 이름이 두 번 저장된 경우 먼저 만
   const seen = new Set();
   return (S.assets || []).filter(a => a.status !== '해지').sort((a, b) => a.id - b.id).filter(a => !seen.has(a.name) && seen.add(a.name));
 }
-const STAMP_RE = /\s*\[(문자|직접|시세) [^\]]*\]/g;
-const assetStamp = a => { const m = String(a.memo || '').match(/\[(문자|직접|시세) ([^\]|]+)[^\]]*\]\s*$/); return m ? `${m[1] === '직접' ? '직접 입력' : m[1]} ${m[2]} 반영` : ''; };
+const STAMP_RE = /\s*\[(문자|직접|시세|캡처) [^\]]*\]/g;
+const assetStamp = a => { const m = String(a.memo || '').match(/\[(문자|직접|시세|캡처) ([^\]|]+)[^\]]*\]\s*$/); return m ? `${m[1] === '직접' ? '직접 입력' : m[1]} ${m[2]} 반영` : ''; };
+const hhmm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+// 잔액을 마지막으로 맞춘 때 ('YYYY-MM-DD HH:MM'). 시간이 없으면 그날 끝으로 봐요 (새 정보가 확실할 때만 덮어쓰게)
+function stampAt(memo) {
+  const m = String(memo || '').match(/\[(?:문자|직접|캡처) (\d{1,2})\/(\d{1,2})(?: (\d{2}):(\d{2}))?/); if (!m) return '';
+  const t = today(); let y = +t.slice(0, 4); const md = `${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+  if (`${y}-${md}` > t) y--;
+  return `${y}-${md} ${m[3] ? m[3] + ':' + m[4] : '23:59'}`;
+}
+// 은행 앱 캡처에 찍힌 잔액으로 통장 잔액 맞추기: 캡처 안 가장 최근 거래의 잔액, 이미 더 새로 맞춘 통장은 그대로
+async function scanSyncBalance(rows) {
+  const mine = (S.people[S.me] || {}).assets || [], map = mySettings().balanceAssets || {}, out = [];
+  const bySrc = {};
+  rows.filter(r => r.balance != null && r.balance >= 0 && !r.guessed && r.source && !/카드/.test(r.source)).forEach((r, i) => { (bySrc[r.source] ||= []).push({ r, i }); });
+  for (const [src, list] of Object.entries(bySrc)) {
+    const s2 = src.replace(/\s/g, ''), key = Object.keys(map).find(k => k && (s2.includes(k.replace(/\s/g, '')) || k.replace(/\s/g, '').includes(s2)));
+    let targets = key ? mine.filter(a => a.name === map[key]) : [];
+    if (!targets.length) {
+      const b = s2.replace(/은행$/, '');
+      const cand = mine.filter(a => a.status !== '해지' && b.length >= 2 && a.name.replace(/\s/g, '').includes(b) && !/주식|적금|예금|청약|연금|전세/.test(a.type || '') && !/합계 제외/.test(a.memo || ''));
+      const names = [...new Set(cand.map(a => a.name))];
+      if (names.length === 1) targets = cand;
+    }
+    if (!targets.length) continue;
+    // 가장 최근 거래: 날짜·시간 순, 같으면 화면 위쪽(먼저 읽은 것)
+    const last = list.sort((x, y) => (y.r.date + ' ' + (y.r.time || '00:00')).localeCompare(x.r.date + ' ' + (x.r.time || '00:00')) || x.i - y.i)[0].r;
+    const at = last.date + ' ' + (last.time || '00:00');
+    if (targets.some(a => stampAt(a.memo) && stampAt(a.memo) >= at)) continue;
+    const stamp = `[캡처 ${fmtMD(last.date)}${last.time ? ' ' + last.time : ''}]`;
+    await Promise.all(targets.map(a => { const memo = (String(a.memo || '').replace(STAMP_RE, '') + ' ' + stamp).trim(); return api('assets', { method: 'PATCH', body: { id: a.id, amount: last.balance, memo } }).then(() => { a.amount = last.balance; a.memo = memo; }); }));
+    out.push(`${targets[0].name} 잔액도 ${W(last.balance)}으로 맞췄어요`);
+  }
+  return out;
+}
 const assetMemo = a => String(a.memo || '').replace(STAMP_RE, '').replace(/\s*\([^)]*·[^)]*\)$/, '').trim();
 function assetTotals() {
   const all = assetList(), list = all.filter(a => !isShared(a));
@@ -3886,7 +3919,7 @@ async function saveAsset() {
   const a = (S.assets || []).find(x => x.id === S.edit.asset);
   if (!a) return;
   const amount = digits($('#a-amount').value);
-  const d = new Date(), stamp = `[직접 ${d.getMonth() + 1}/${d.getDate()}]`;
+  const d = new Date(), stamp = `[직접 ${d.getMonth() + 1}/${d.getDate()} ${hhmm(d)}]`;
   const memo = (String(a.memo || '').replace(STAMP_RE, '') + ' ' + stamp).trim();
   try {
     // 같은 이름으로 두 번 저장된 자산도 함께 맞춥니다
@@ -6319,7 +6352,7 @@ $('#sm-go').addEventListener('click', async () => {
 });
 function openScan(kind, mode = 'save') {
   if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
-  SC.kind = kind; SC.mode = mode; SC.rows = []; SC.busy = false; SC.files = []; SC.shotN = 0;
+  SC.kind = kind; SC.mode = mode; SC.rows = []; SC.balNote = []; SC.busy = false; SC.files = []; SC.shotN = 0;
   $('#sc-save').textContent = mode === 'setup' ? '다음 단계에 반영' : '저장';
   $('#sc-title').textContent = kind === 'assets' ? '캡처로 자산 맞추기' : '캡처로 내역 넣기';
   $('#sc-drop-s').textContent = kind === 'assets' ? '토스 "내 계좌"나 은행 앱의 계좌 목록 화면을 골라 주세요.' : '은행·카드 앱의 거래내역 화면을 여러 장 골라도 돼요. 길게 캡처한 화면도 괜찮아요.';
@@ -6492,13 +6525,16 @@ function renderScan() {
     for (let k = 1; k < chain.length; k++) { const p = chain[k - 1], c = chain[k]; if (p.balance + (c.type === '수입' ? c.amount : -c.amount) !== c.balance) gaps++; }
     $('#sc-warn').innerHTML = gaps ? `<div class="scan-warn">⚠️ 잔액이 이어지지 않는 곳이 ${gaps}군데 있어요. 그 사이 캡처가 빠졌거나 같은 시각 거래 순서가 바뀐 것일 수 있어요.</div>` : (chain.length > 2 ? '<div class="sub" style="font-size:12px;margin-bottom:8px">✓ 잔액이 처음부터 끝까지 이어져요. 빠진 거래가 없어요.</div>' : '');
   }
-  $('#sc-save').disabled = SC.busy || !rows.some(r => r.on);
+  $('#sc-save').disabled = SC.busy || !rows.some(r => r.on || (SC.kind === 'tx' && SC.mode !== 'setup' && r.balance != null));
 }
 async function saveScan() {
   // 날짜만 애매한 거래(다른 이유로 빠진 것 제외)도 저장하고 확인 탭에서 날짜를 묻기
   if (SC.kind !== 'assets' && SC.mode !== 'setup') SC.rows.forEach(r => { if (r.guessed && !r.note && !r.on) { r.on = true; r.dateCheck = true; } });
   const on = SC.rows.filter(r => r.on), skipped = SC.rows.length - on.length;
-  if (!on.length) { scanDone(0, skipped); return; }
+  if (!on.length) {   // 새 내역은 없어도 잔액은 맞출 수 있어요
+    if (SC.kind === 'tx' && SC.mode !== 'setup') { try { SC.balNote = await scanSyncBalance(SC.rows); } catch (e) { SC.balNote = []; } if (SC.balNote.length) render(); }
+    scanDone(0, skipped); return;
+  }
   if (SC.mode === 'setup') {   // 처음 설정 중: 저장하지 않고 다음 단계에 반영
     const d = setupDraft();
     if (SC.kind === 'assets') on.forEach(r => { if (!d.scanAssets.some(x => x.name === r.name && x.amount === r.amount)) d.scanAssets.push(r); });
@@ -6521,6 +6557,7 @@ async function saveScan() {
       const body = on.map(r => ({ date: r.date, type: r.type, category: r.category, payment: r.payment, amount: r.amount, is_fixed: !!r.fixedName, ...(r.dateCheck ? { subcategory: `${DATE_CHECK}:${batch}-${r.shot || 0}` } : {}),
         memo: r.fixedName && !normName(r.merchant).includes(normName(r.fixedName)) ? `${r.fixedName} (${r.merchant})${r.time ? ' · ' + r.time : ''}` : r.memo }));
       for (let k = 0; k < body.length; k += 50) await api('transactions', { method: 'POST', body: body.slice(k, k + 50) });
+      if (SC.mode !== 'setup') { try { SC.balNote = await scanSyncBalance(SC.rows); } catch (e) { SC.balNote = []; } }
     }
     await loadAll(); render();
     if (SC.kind === 'assets' && on.some(r => r.stock && r.qty > 0)) { try { localStorage.removeItem(PRICE_KEY); } catch (e) {} refreshPrices(false); }
@@ -6534,6 +6571,7 @@ function scanDone(saved, skipped) {
   $('#sc-done').innerHTML = `<div class="sc-done-ic">${saved ? '✓' : 'i'}</div>
     <b>${saved ? '완료했어요!' : '새로 넣을 게 없어요'}</b>
     <span>${saved ? `${saved}${unit} 저장했어요` : ''}${skipped ? `${saved ? ' · ' : ''}${skipped}${unit}${unit === '개' ? '는' : '은'} 이미 있거나 넣지 않아도 돼서 뺐어요` : ''}</span>
+    ${(SC.balNote || []).map(x => `<span class="sc-done-q">${esc(x)}</span>`).join('')}
     ${n ? `<span class="sc-done-q">확인이 필요한 게 <b>${n}건</b> 있어요</span>` : ''}
     <div class="sc-done-btns">${n ? '<button class="btn ghost" data-close>닫기</button><button class="btn primary" id="sc-go-review">확인하러 가기</button>' : '<button class="btn primary" data-close style="grid-column:1/-1">닫기</button>'}</div>`;
   $('#sc-done').classList.remove('hidden');
