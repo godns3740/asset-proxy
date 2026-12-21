@@ -3558,6 +3558,11 @@ document.addEventListener('click', async e => {
     try { localStorage.removeItem(PRICE_KEY); } catch (err) {} refreshPrices(false);
   } catch (err) { toast(err.message); save.disabled = false; }
 });
+// 같은 카드를 다시 그릴 때(앱으로 돌아올 때·버튼 누를 때)는 옆에서 들어오는 효과를 다시 틀지 않아요
+function rvStill(body, key) {
+  const same = body._rvKey === key; body._rvKey = key;
+  if (same) body.querySelectorAll('.rv-card').forEach(c => { c.style.animation = 'none'; });
+}
 function renderReview() {
   const refunds = refundCandidates(), sq = stockQueue(), dq = dateQueue(), pq = payQueue(), notes = refunds.length + sq.length + dq.length + pq.length;
   if (readOnly()) {
@@ -3569,7 +3574,8 @@ function renderReview() {
   const all = reviewAll(), queue = all.filter(t => !S.rvSkip.has(t.id)).sort((a, b) => S.rvBack.indexOf(a.id) - S.rvBack.indexOf(b.id));
   $('#rv-count').textContent = all.length + notes ? `${all.length + notes}건 남음` : '';
   const body = $('#rv-body');
-  if (notes) { const done = S.rvDoneCount || 0, total = done + all.length + notes; body.innerHTML = pq.length ? payCard(pq[0], done, total) : dq.length ? dateCard(dq[0], done, total) : refunds.length ? refundCard(refunds[0], done, total) : stockCard(sq[0], done, total); return; }
+  if (notes) { const done = S.rvDoneCount || 0, total = done + all.length + notes; body.innerHTML = pq.length ? payCard(pq[0], done, total) : dq.length ? dateCard(dq[0], done, total) : refunds.length ? refundCard(refunds[0], done, total) : stockCard(sq[0], done, total);
+    const n0 = pq[0] || dq[0] || refunds[0] || sq[0]; rvStill(body, (pq.length ? 'p' : dq.length ? 'd' : refunds.length ? 'r' : 's') + ':' + (n0.id ?? n0.key ?? n0.name ?? '')); return; }
   if (!all.length) {
     body.innerHTML = `<div class="rv-done"><div class="big">🎉</div><b style="font-size:18px">모두 정리했어요</b><p>새로 들어온 내역 중 애매한 게 생기면 여기에 모아 둘게요.${S.rvDoneCount ? `<br>이번에 ${S.rvDoneCount}건 정리했어요.` : ''}</p></div>`;
     return;
@@ -3611,6 +3617,7 @@ function renderReview() {
         <button class="btn primary" id="rv-save" ${d.category ? '' : 'disabled'}>저장하고 다음</button>`}
       </div>
     </div>${queue.length > 1 ? '<div class="rv-swipe-hint">← 옆으로 밀면 이 내역은 맨 뒤로 가요 →</div>' : ''}`;
+  rvStill(body, 'tx:' + t.id);
 }
 // 확인 카드를 옆으로 밀면 맨 뒤로 (다른 것부터 정리하고 싶을 때)
 (() => {
