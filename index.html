@@ -2113,7 +2113,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 
 // ─── API ─────────────────────────────────────────────────────
 function getToken() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } }
-function setToken(v) { try { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); if (!v) localStorage.removeItem(BOOT_CACHE); } catch (e) {} }
+function setToken(v) { try { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); if (!v) localStorage.removeItem(BOOT_CACHE); } catch (e) {} try { window.GagyebuApp && GagyebuApp.saveLogin && GagyebuApp.saveLogin(v || ''); } catch (e) {} }   // 아이폰 앱: 키체인에도 보관 (웹 저장소가 지워져도 로그인 유지)
 // 마지막으로 받은 데이터를 휴대폰에 저장해 두고, 다음에 켤 때 바로 보여 줌 (뒤에서 새로 받아 바뀐 게 있으면 다시 그림)
 const BOOT_CACHE = 'mm_boot_v1';
 const cacheTag = () => getToken().slice(-12);
@@ -5112,6 +5112,7 @@ async function boot() {
   if (/[#&]kakao=/.test(location.hash)) { history.replaceState(null, '', location.pathname); clearInterval(kakaoTimer); kakaoTimer = null; const r = await kakaoPoll(); if (r === 'linked' && getToken()) setTimeout(renderAccount, 1500); }
   else if (kakaoSaved() && kakaoSaved().ext && !kakaoTimer) kakaoWait();   // 바깥 브라우저 로그인 중에 앱을 다시 연 경우
   if (!getToken()) return showLock(false);
+  setToken(getToken());   // 아이폰 앱: 이미 로그인돼 있으면 키체인에도 한 번 보관
   $('#lock').classList.add('hidden');
   $('#app').classList.remove('hidden');
   const route = () => { const needSetup = S.view === S.me && S.profile && S.profile.setup_done === false; go(needSetup ? 'setup' : S.tab); if (!needSetup) refreshPrices(false); return needSetup; };
