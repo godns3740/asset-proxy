@@ -1437,6 +1437,12 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 /* 사업자 정보 (더보기 아래) */
 .biz-info{font-size:11.5px;line-height:1.7;color:var(--muted);text-align:center;margin:-12px 8px 28px;word-break:keep-all}
 .biz-info a{color:var(--sub);text-decoration:underline;text-underline-offset:3px}
+
+/* 날짜 칸: 기기 형식(12/20/26) 대신 '26년 12월 20일' */
+.kodate{position:relative}
+.kodate>input[type=date]{color:transparent!important;-webkit-text-fill-color:transparent!important}
+.kodate>input[type=date]::-webkit-datetime-edit{color:transparent;-webkit-text-fill-color:transparent}
+.kodate-t{position:absolute;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--text);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -4603,6 +4609,28 @@ function openSheet(id) {
   document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
 })();
 // ─── 모션 시스템: 스프링·흔들림·저장 버튼 변신·뼈대 (동작 줄이기면 끄거나 페이드) ───
+
+// 날짜 칸을 '26년 12월 20일' 로 보여 줘요 (아이폰 앱은 기기 형식 12/20/26 으로 나와서). 글자만 덮고, 누르면 원래 달력이 떠요
+const koDate = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? `${m[1].slice(2)}년 ${+m[2]}월 ${+m[3]}일` : ''; };
+(function koDateInputs() {
+  const D = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const fix = el => {
+    if (el.dataset.ko || el.classList.contains('t-date-in')) return;
+    el.dataset.ko = '1';
+    const cs = getComputedStyle(el), wrap = document.createElement('span'), lab = document.createElement('span');
+    wrap.className = 'kodate'; wrap.style.display = cs.display === 'block' ? 'block' : 'inline-block';
+    lab.className = 'kodate-t'; lab.setAttribute('aria-hidden', 'true');
+    lab.style.left = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.borderLeftWidth) || 0) + 'px';
+    lab.style.fontSize = cs.fontSize; lab.style.fontWeight = cs.fontWeight;
+    el.parentNode.insertBefore(wrap, el); wrap.append(el, lab);
+    const upd = () => { lab.textContent = koDate(D.get.call(el)) || '날짜 고르기'; };
+    Object.defineProperty(el, 'value', { configurable: true, get() { return D.get.call(el); }, set(v) { D.set.call(el, v); upd(); } });
+    el.addEventListener('input', upd); el.addEventListener('change', upd); upd();
+  };
+  const scan = () => document.querySelectorAll('input[type="date"]:not([data-ko])').forEach(fix);
+  let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; scan(); }); }).observe(document.documentElement, { childList: true, subtree: true });
+  scan();
+})();
 const MO = (() => {
   const mq = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   const reduce = () => mq.matches;
