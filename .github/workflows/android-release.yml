@@ -4,9 +4,14 @@ name: Android release build
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_apk:
+        description: 'APK를 GitHub 릴리스에도 올리기 (사이트 다운로드 파일 교체용)'
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -64,3 +69,14 @@ jobs:
             android/app/build/outputs/bundle/release/app-release.aab
             android/app/build/outputs/apk/release/app-release.apk
           retention-days: 14
+
+      - name: APK 릴리스에 올리기
+        if: inputs.publish_apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep -oP "versionName '\\K[^']+" app/build.gradle)
+          TAG="android-v$VER"
+          cp app/build/outputs/apk/release/app-release.apk gagyebu.apk
+          gh release delete "$TAG" -y --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" gagyebu.apk --title "머니머니 안드로이드 $VER" --notes "사이트 다운로드용 APK" --target "$GITHUB_SHA"
