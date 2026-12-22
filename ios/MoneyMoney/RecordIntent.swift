@@ -34,11 +34,12 @@ struct RecordBankMessage: AppIntent {
     }
 }
 
-/// 단축어 동작 'Apple Pay 결제 기록': 단축어 앱 → 자동화 → 거래(Apple Pay로 결제할 때) → 즉시 실행 → 이 동작.
+/// 단축어 동작 '지갑 결제 기록': 단축어 앱 → 자동화 → 거래(지갑 앱으로 결제할 때) → 즉시 실행 → 이 동작.
+/// 애플 규칙상 동작 이름·설명·문구에 'Apple'을 넣을 수 없어요.
 /// 금액·판매자·카드 또는 패스를 '단축어 입력'에서 골라 넣어요. 문자를 기다리지 않고 결제하자마자 기록돼요.
-struct RecordApplePay: AppIntent {
-    static let title: LocalizedStringResource = "Apple Pay 결제 기록"
-    static let description = IntentDescription("Apple Pay 결제를 머니머니 가계부에 바로 기록해요.")
+struct RecordWalletPay: AppIntent {
+    static let title: LocalizedStringResource = "지갑 결제 기록"
+    static let description = IntentDescription("지갑 앱으로 결제하면 머니머니 가계부에 바로 기록해요.")
     static let openAppWhenRun = false
 
     @Parameter(title: "금액") var amount: String
@@ -84,9 +85,9 @@ struct MoneyMoneyShortcuts: AppShortcutsProvider {
             systemImageName: "wonsign.circle"
         )
         AppShortcut(
-            intent: RecordApplePay(),
-            phrases: ["\(.applicationName)에 Apple Pay 결제 기록"],
-            shortTitle: "Apple Pay 결제 기록",
+            intent: RecordWalletPay(),
+            phrases: ["\(.applicationName)에 지갑 결제 기록"],
+            shortTitle: "지갑 결제 기록",
             systemImageName: "creditcard"
         )
     }
