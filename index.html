@@ -166,6 +166,7 @@ input,select{font:inherit;color:var(--text)}
 .link-row:first-of-type{border-top:0}
 .link-row span{color:var(--muted)}
 .link-row span.lr-t{color:inherit;text-align:left;flex:1;min-width:0}
+.link-row span.lr-v{color:var(--sub);font-size:14px;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px}
 .lr-t .lr-on{display:inline-block;font-style:normal;margin-left:6px;padding:2px 7px;border-radius:6px;background:rgba(49,130,246,.16);color:var(--accent);font-size:12px;font-weight:600;vertical-align:1px}
 .lr-t small{display:block;margin-top:3px;font-size:13px;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gear-btn{position:relative;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--sub);background:none;border:0;cursor:pointer}
@@ -1756,10 +1757,13 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
         <h2>가계부 설정</h2>
         <button class="link-row" data-go="cats" style="width:100%">카테고리 수정 <span>›</span></button>
         <button class="link-row hidden" id="app-status" style="width:100%">자동 기록 상태 (알림 읽기) <span>›</span></button>
-        <button class="link-row" data-go="setup" style="width:100%">월급날 · 통장 · 문자 연결 <span>›</span></button>
         <button class="link-row" id="st-resetup" style="width:100%"><span class="lr-t" id="st-resetup-t">단축어 다시 설정하기</span> <span>›</span></button>
         <button class="link-row" data-scan="tx" style="width:100%">빠진 내역 캡처로 넣기 <span>›</span></button>
         <button class="link-row" data-scan="assets" style="width:100%">자산 캡처로 맞추기 <span>›</span></button>
+      </div>
+      <div class="card">
+        <h2>내 설정</h2>
+        <div id="my-set"></div>
       </div>
       <div class="card">
         <h2>자산</h2>
@@ -3341,9 +3345,30 @@ function renderBankStatus() {
     : `<div class="bk-sum"><span class="bk-ic">⏳</span><span class="grow"><b>첫 알림을 기다리고 있어요</b><span>결제하거나 돈이 들어오면 자동으로 기록돼요</span></span></div>`;
   $('#bk-list').innerHTML = head + `<div class="bk-chips">${banks.map(k => `<span>${esc(k)}</span>`).join('')}</div>`;
 }
-$('#bk-edit').addEventListener('click', () => { S.nextFlow = [1]; S.setup = null; go('setup'); });
+$('#bk-edit').addEventListener('click', () => { S.setupFrom = 'more'; S.nextFlow = [1]; S.setup = null; go('setup'); });
 
+// 내 설정: 항목마다 지금 값을 보여 주고, 누르면 그 항목 하나만 처음 설정 화면처럼 고쳐요
+const MY_SET = () => {
+  const p = S.profile || {}, st = p.settings || {};
+  const rule = { after: '주말이면 미뤄요', same: '주말에도 그날', before: '주말이면 앞당겨요' }[p.payday_rule || 'before'];
+  const cards = Object.keys(st.cards || {}).filter(k => st.cards[k] && !st.cards[k].same).length;
+  return [
+    ['name', '이름', p.display_name || S.me],
+    ['pay', '월급날', st.noSalary ? '달력 한 달 기준' : `매달 ${p.payday || 25}일 · ${rule}`],
+    ['realname', '내 실명', p.owner_name || '안 적었어요'],
+    [1, '월급 통장 · 카드', [st.salaryBank, cards ? `카드 ${cards}장` : ''].filter(Boolean).join(' · ') || '정하지 않았어요'],
+    ['goal', '매달 남길 돈', st.saveGoal ? W(Number(st.saveGoal)) : '정하지 않았어요'],
+  ];
+};
+function paintMySet() {
+  $('#my-set').innerHTML = MY_SET().map(([k, t, v]) => `<button class="link-row" data-myset="${k}" style="width:100%"><span class="lr-t">${t}</span><span class="lr-v">${esc(String(v))}</span> <span>›</span></button>`).join('');
+}
+$('#my-set').addEventListener('click', e => {
+  const b = e.target.closest('[data-myset]'); if (!b || readOnly()) return;
+  const k = b.dataset.myset; openSetupFlow([/^\d+$/.test(k) ? +k : k]);
+});
 function renderSettings() {
+  paintMySet();
   const c = moreCache();
   if (S.account) paintAccount(S.account); else if (c && c.account) paintAccount(c.account);
   if (S.support) paintSupport(S.support); else if (c && c.support) paintSupport(c.support);
@@ -4238,9 +4263,10 @@ function renderSetup() {
   $('#st-head').textContent = onb ? '' : '내 설정';
   $('#v-setup').classList.toggle('onb', onb);
   $('#st-later').classList.toggle('hidden', onb);   // 처음 설정은 건너뛸 수 없어요
-  $('#st-nosal').classList.toggle('hidden', !(onb && i === 'pay'));
+  $('#st-nosal').classList.toggle('hidden', i !== 'pay');
   $('#st-dots').innerHTML = d.flow.map((x, k) => x === 'intro' ? '' : `<i class="${k <= d.pos ? 'on' : ''}"></i>`).join('');   // 소개 화면은 단계로 안 셈
-  $('#st-dots').classList.toggle('hidden', i === 'intro');
+  $('#st-dots').classList.toggle('hidden', i === 'intro' || d.flow.length === 1);
+  $('#st-later').textContent = d.flow.length === 1 ? '닫기' : '나중에';
   $('#st-prev').classList.toggle('hidden', (d.pos === 0 && !(i === 1 && (d.sub || 0) > 0)) || (i === 1 && !!d.cardEdit));
   // 앱 안 자동 기록 단계: 허용 전에는 '허용하러 가기' 버튼 하나만 (다음 버튼 숨김)
   $('#st-next').classList.toggle('hidden', (i === 'android' && IN_APP && !appStatus().listener) || (i === 2 && !!d.sgTest && !d.sgTestOk));   // 연결 테스트는 건너뛸 수 없어요
@@ -4285,6 +4311,12 @@ function renderSetup() {
     $('#onb-dots').addEventListener('click', e => { const k = [...$$('#onb-dots i')].indexOf(e.target); if (k >= 0) { stop(); go(k); } });
     fitIntro(); requestAnimationFrame(fitIntro);
   }
+  if (i === 'name') b.innerHTML = `<div class="st-title">앱에서 뭐라고<br>불러 드릴까요?</div>
+    <div class="st-desc">홈 화면과 짝꿍 화면에 보이는 이름이에요.</div>
+    <div class="field"><input class="input" data-k="display_name" value="${esc(d.display_name)}" placeholder="예: 규원" maxlength="20"></div>`;
+  if (i === 'realname') b.innerHTML = `<div class="st-title">은행 문자에 찍히는<br>내 이름을 알려 주세요</div>
+    <div class="st-desc">내 통장끼리 돈을 옮기면 문자에 내 이름이 찍혀요. 적어 두면 그 돈은 수입·지출로 세지 않아요. 안 적어도 돼요.</div>
+    <div class="field"><input class="input" data-k="owner_name" value="${esc(d.owner_name)}" placeholder="예: 홍길동" maxlength="20"></div>`;
   if (i === 'pay') {
     const sal = d.scanTx.length ? scanSalary(d.scanTx) : null;
     b.innerHTML = `<div class="st-title">월급은 매달<br>며칠에 들어오나요?</div>
@@ -4294,8 +4326,7 @@ function renderSetup() {
         <button data-rule="before" class="${d.payday_rule === 'before' ? 'on' : ''}" style="flex:1">앞당겨요</button>
         <button data-rule="same" class="${d.payday_rule === 'same' ? 'on' : ''}" style="flex:1">그날 받아요</button>
         <button data-rule="after" class="${d.payday_rule === 'after' ? 'on' : ''}" style="flex:1">미뤄요</button></div></div>
-      ${onb ? '' : `<div class="field"><label>내 실명 (선택)</label><input class="input" data-k="owner_name" value="${esc(d.owner_name)}" placeholder="예: 홍길동">
-        <div class="sub" style="font-size:12px;margin-top:6px">내 통장끼리 돈을 옮기면 은행 문자에 내 이름이 찍혀요. 적어 두면 그 돈은 수입·지출로 세지 않아요.</div></div>`}`;
+`;
   }
   if (i === 'android' && IN_APP) {
     const ap = appStatus();
@@ -4600,7 +4631,7 @@ async function saveSetup() {
     await loadAll();
     try { localStorage.removeItem(PRICE_KEY); } catch (e) {}
     toast('저장했어요');
-    go(d.flow.length === 1 && d.flow[0] === 1 ? 'more' : 'home');
+    go(setupBack(d));
     refreshPrices(false);
   } catch (e) { toast('저장 실패: ' + e.message); }
   finally { btn.disabled = false; if (ld) ld.remove(); }
@@ -6723,7 +6754,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v182';
+const APP_VER = 'gagyebu-v183';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
@@ -6832,9 +6863,10 @@ function stGo(pos) {
   renderSetup(); window.scrollTo(0, 0);
 }
 if (IN_APP) { $('#app-status').classList.remove('hidden'); $('#app-status').addEventListener('click', () => window.GagyebuApp.openStatus()); document.documentElement.classList.add('in-app'); }
-$('#st-later').addEventListener('click', () => { S.setup = null; go('home'); });
+const setupBack = d => d && d.flow.length === 1 ? (d.flow[0] === 1 && S.setupFrom !== 'settings' ? 'more' : 'settings') : 'home';
+$('#st-later').addEventListener('click', () => { const d = S.setup; S.setup = null; go(setupBack(d)); });
 // 월급을 받지 않으면: 달력 한 달(1일~말일)로 계산하고 월급 통장 화면도 건너뜀
-$('#st-nosal').addEventListener('click', () => { readSetupInputs(); const d = S.setup; d.noSalary = true; d.payday = 1; d.payday_rule = 'before'; d.salaryBank = ''; stGo(d.pos + 1); });
+$('#st-nosal').addEventListener('click', () => { readSetupInputs(); const d = S.setup; d.noSalary = true; d.payday = 1; d.payday_rule = 'before'; d.salaryBank = ''; if (d.pos === d.flow.length - 1) return saveSetup(); stGo(d.pos + 1); });
 // ─── 안드로이드 앱 안 ───────────────────────────────────────
 // 자동 기록 허용: 문자 키를 앱에 넣고 알림 접근 설정을 엶
 async function appAllow() {
@@ -6856,7 +6888,7 @@ window.appBack = () => {
   return false;
 };
 // 다른 화면에서 설정의 일부 단계만 열기 (예: 시작하기 → 자동 기록 켜기)
-function openSetupFlow(flow) { S.setup = null; S.nextFlow = flow; go('setup'); }
+function openSetupFlow(flow) { S.setupFrom = S.tab; S.setup = null; S.nextFlow = flow; go('setup'); }
 // 설정 → 단축어(자동 기록) 다시 설정하기: 연결이 끊겼거나 자동화를 지웠을 때, 따라하기 화면을 처음부터 다시
 if (PLATFORM === 'pc') $('#st-resetup').classList.add('hidden');
 else if (PLATFORM === 'android') $('#st-resetup-t').textContent = '자동 기록 다시 설정하기';
