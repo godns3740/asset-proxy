@@ -1,4 +1,5 @@
 import { requireAuth, actAs } from './_auth.js';
+import { getAll } from './_page.js';
 import { hiddenSet, stripPrivate, toggleHide, keepPrivate } from './_hide.js';
 
 // 사람별 설정
@@ -23,14 +24,15 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const list = req.members.map(m => `"${String(m).replace(/"/g, '')}"`).map(encodeURIComponent).join(',');
       const get = path => fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: headers() });
+      const all = path => getAll(`${SUPABASE_URL}/rest/v1/${path}`, { headers: headers() });   // 1000줄이 넘어도 다 받기
       // ?boot=1 : 앱을 켤 때 필요한 것(사람·내역·고정지출·카테고리·자산)을 한 번에. 요청 9번 → 1번
       const [r, ...rest] = await Promise.all([
         get(`profiles?order=created_at.asc&owner=in.(${list})`),
         ...((req.query || {}).boot ? [
-          get(`transactions?order=date.desc&owner=in.(${list})`),
-          get(`fixed_expenses?order=id.asc&owner=in.(${list})`),
-          get(`categories?order=type.asc,name.asc&owner=in.(${list})`),
-          get(`assets?order=id.asc&owner=in.(${list})`),
+          all(`transactions?order=date.desc,id.desc&owner=in.(${list})`),
+          all(`fixed_expenses?order=id.asc&owner=in.(${list})`),
+          all(`categories?order=type.asc,name.asc,id.asc&owner=in.(${list})`),
+          all(`assets?order=id.asc&owner=in.(${list})`),
         ] : []),
       ]);
       const data = await r.json();

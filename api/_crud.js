@@ -1,4 +1,5 @@
 import { requireAuth, actAs, canSee } from './_auth.js';
+import { getAll, withId } from './_page.js';
 import { hiddenFor, dropHidden } from './_hide.js';
 
 // 사람별 데이터 공통 처리
@@ -44,7 +45,7 @@ export function crudHandler(table, { order = 'id.asc', extraFilters } = {}) {
       if (req.method === 'GET') {
         if (q.owner && q.owner !== 'all' && !canSee(req, q.owner)) return res.status(403).json({ error: 'forbidden', message: '볼 수 없는 사용자예요' });
         const who = q.owner === 'all' ? `&owner=in.(${req.members.map(m => `"${String(m).replace(/"/g, '')}"`).map(enc).join(',')})` : `&owner=eq.${enc(q.owner || me)}`;
-        const r = await fetch(`${base}?order=${order}${who}${extraFilters ? extraFilters(q) : ''}`, { headers: headers() });
+        const r = await getAll(`${base}?order=${withId(order)}${who}${extraFilters ? extraFilters(q) : ''}`, { headers: headers() });   // 1000줄이 넘어도 다 받기
         // 내역: 다른 사람이 숨긴 건 빼고 보내요
         if (table === 'transactions' && r.ok && (q.owner || me) !== me) {
           const rows = await r.json().catch(() => []);
