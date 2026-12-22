@@ -385,12 +385,22 @@ body.together .tabs,body.together .fab{display:none!important}
 .rc-tap{position:absolute;inset:60px 0 0;display:grid;grid-template-columns:1fr 2fr;z-index:1}
 .rc-slide{pointer-events:none;position:relative;z-index:0}
 .rc-acts{pointer-events:auto}
-.rc-card{margin:0 auto;width:100%;max-width:330px;border-radius:28px;padding:28px 24px;background:linear-gradient(160deg,var(--rc-c,#3182f6),#111 120%);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
-.rc-card .who{font-size:13px;opacity:.85;font-weight:600}
-.rc-card .char{width:120px;height:120px;border-radius:50%;margin:18px auto 14px;display:grid;place-items:center;font-size:64px;background:rgba(255,255,255,.16)}
-.rc-card .nick{font-size:26px;font-weight:800;letter-spacing:-.04em}
-.rc-card .facts{margin-top:16px;display:grid;gap:8px;font-size:14px;text-align:left;background:rgba(0,0,0,.18);border-radius:16px;padding:14px 16px}
-.rc-card .brand{margin-top:16px;font-size:12px;opacity:.7}
+.rc-card{position:relative;margin:36px auto 0;width:100%;max-width:330px;border-radius:30px;padding:26px 22px 20px;overflow:hidden;text-align:center;color:#fff;
+  background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--rc-c,#3182f6) 75%,#fff 0%),color-mix(in srgb,var(--rc-c,#3182f6) 35%,#0b0d12) 55%,#0b0d12);
+  border:1px solid rgba(255,255,255,.14);box-shadow:0 24px 70px color-mix(in srgb,var(--rc-c,#3182f6) 35%,transparent)}
+.rc-card::before{content:'';position:absolute;inset:-40% -20% auto;height:70%;background:radial-gradient(closest-side,rgba(255,255,255,.28),transparent);pointer-events:none}
+.rc-card .top{position:relative;display:flex;justify-content:space-between;font-size:12px;font-weight:700;opacity:.8;letter-spacing:.02em}
+.rc-card .char{position:relative;font-family:Tossface,sans-serif;font-size:96px;line-height:1;margin:26px 0 10px;filter:drop-shadow(0 10px 24px rgba(0,0,0,.35));animation:rcPop .6s .1s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes rcPop{from{transform:scale(.6);opacity:0}}
+.rc-card .pre{position:relative;font-size:14px;opacity:.75}
+.rc-card .nick{position:relative;font-size:30px;font-weight:800;letter-spacing:-.045em;margin-top:2px}
+.rc-card .tiles{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:22px;text-align:left}
+.rc-card .tile{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:12px}
+.rc-card .tile.w{grid-column:1/-1}
+.rc-card .tile i{display:block;font-style:normal;font-family:Tossface,sans-serif;font-size:20px;line-height:1}
+.rc-card .tile span{display:block;font-size:11px;opacity:.65;margin-top:8px}
+.rc-card .tile b{display:block;font-size:15px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-card .brand{position:relative;margin-top:18px;font-size:12px;font-weight:700;opacity:.55;letter-spacing:.04em}
 .rc-acts{display:flex;gap:8px;margin-top:22px;position:relative;z-index:2}
 /* 리캡: 누적 그래프 · 순위 막대 · 요일 막대 */
 .rc-chart{margin-top:26px}
@@ -425,7 +435,14 @@ body.together .tabs,body.together .fab{display:none!important}
 .rc-pts div::before{content:'· ';color:rgba(255,255,255,.4)}
 .rc-pts em{font-style:normal;color:var(--rc-c);font-weight:700}
 .rc-acts .btn{flex:1}
-.h-recap{display:inline-block;margin:4px 0 14px;font-size:13px;font-weight:600;color:var(--accent)}
+.h-recap{display:flex;align-items:center;gap:14px;width:100%;margin:6px 0 16px;padding:14px 16px;border-radius:18px;text-align:left;color:var(--text);
+  background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 22%,var(--surface)),var(--surface) 70%);border:1px solid color-mix(in srgb,var(--accent) 25%,transparent)}
+.h-recap.hidden{display:none}
+.h-recap .hr-ic{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-family:Tossface,sans-serif;font-size:28px;background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.h-recap .hr-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.h-recap .hr-t b{font-size:15px;font-weight:700}
+.h-recap .hr-t span{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h-recap .hr-go{flex:none;color:var(--sub);font-size:20px}
 
 /* 설정 화면: 아래 탭 숨기고 버튼은 화면 아래에 붙여요 (위에 살짝 그라데이션 = 더 내릴 수 있어요) */
 body.no-nav .tabs{display:none}
@@ -1569,7 +1586,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
         </div>
       </div>
       <div class="cycle-label num" id="home-period"></div>
-      <button class="h-recap hidden" id="h-recap">📖 이 달 리캡 보기 ›</button>
+      <button class="h-recap hidden" id="h-recap"><span class="hr-ic" aria-hidden="true">🎬</span><span class="hr-t"><b id="h-recap-t">이 달 리캡 보기</b><span>그 전 달과 비교 · 자주 간 곳 · 가장 크게 쓴 날</span></span><span class="hr-go" aria-hidden="true">›</span></button>
 
       <div id="h-next" class="hidden">
         <div class="card nx">
@@ -2703,6 +2720,7 @@ function renderHome() {
 
   renderWeek();
   $('#h-recap').classList.toggle('hidden', !(key < cur && s.txs.length));
+  $('#h-recap-t').textContent = `${monthName(cycleMonth(key))} 리캡이 도착했어요`;
 }
 // ─── 이번 주 누가 더 아꼈나 (월~일, 그때그때 쓴 돈) ───
 function weekRange(off = 0) {
@@ -5508,9 +5526,24 @@ function recapSlides(r) {
   out.push({ c: r.topCat ? r.topCat.color : '#3182f6', share: true, h: recapCard(r, month) });
   return out;
 }
+// 공유 카드 칸: 금액 없이 (공유해도 괜찮게)
+function recapTiles(r) {
+  const wd = r.cnt >= 5 ? '일월화수목금토'[r.wk.indexOf(Math.max(...r.wk))] + '요일' : '';
+  return [
+    r.topCat && [r.ch, '제일 많이 쓴 곳', r.topCat.name],
+    r.top && ['📍', '단골', `${r.top.name} ${r.top.n}번`],
+    ['🧾', '결제', `${r.cnt}번`],
+    r.slot && ['🕒', '자주 결제한 때', r.slot[0]],
+    !r.slot && wd && ['📅', '자주 결제한 요일', wd],
+    r.P.goal && r.kept !== null && ['🐷', '남기기 목표', r.P.remain >= 0 ? '성공 🎉' : '다음 달 재도전'],
+  ].filter(Boolean).slice(0, 4);
+}
 function recapCard(r, month) {
-  const facts = [r.topCat && `${r.ch} 제일 많이 쓴 곳 · ${esc(r.topCat.name)}`, r.top && `📍 단골 · ${esc(r.top.name)} ${r.top.n}번`, r.P.goal && r.kept !== null && `🐷 남기기 목표 · ${r.P.remain >= 0 ? '성공' : '다음 달에 재도전'}`].filter(Boolean);
-  return `<div class="rc-card" id="rc-card"><div class="who">${esc(nameOf(r.who))}님의 ${esc(month)}</div><div class="char">${r.ch}</div><div class="nick">${esc(r.nick)}</div>${facts.length ? `<div class="facts">${facts.map(f => `<div>${f}</div>`).join('')}</div>` : ''}<div class="brand">머니머니</div></div>
+  const tiles = recapTiles(r), wide = tiles.length % 2 ? tiles.length - 1 : -1;
+  return `<div class="rc-card" id="rc-card"><div class="top"><span>${esc(month)} 리캡</span><span>${esc(nameOf(r.who))}</span></div>
+    <div class="char">${r.ch}</div><div class="pre">이번 달 나는</div><div class="nick">${esc(r.nick)}</div>
+    <div class="tiles">${tiles.map(([ic, k, v], j) => `<div class="tile${j === wide ? ' w' : ''}"><i>${ic}</i><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+    <div class="brand">MONEYMONEY · 머니머니</div></div>
     <div class="rc-acts"><button class="btn ghost" data-rc-close>닫기</button><button class="btn primary" data-rc-share>공유하기</button></div>`;
 }
 function openRecap(key, who = S.view && S.view !== 'together' ? S.view : S.me) {
@@ -5539,18 +5572,27 @@ function openRecap(key, who = S.view && S.view !== 'together' ? S.view : S.me) {
 // 공유 카드: 금액 없이 별명·캐릭터·한 줄 요약만 그림으로 만들어요
 async function shareRecap(r) {
   const month = monthName(cycleMonth(r.key)), cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
-  const x = cv.getContext('2d'), c = r.topCat ? r.topCat.color : '#3182f6';
-  const g = x.createLinearGradient(0, 0, 1080, 1350); g.addColorStop(0, c); g.addColorStop(1, '#111318');
+  const x = cv.getContext('2d'), c = r.topCat ? r.topCat.color : '#3182f6', F = (w, s) => `${w} ${s}px Pretendard, Tossface, sans-serif`;
+  try { await document.fonts.load('80px Tossface', r.ch); } catch (e) {}
+  x.fillStyle = '#0b0d12'; x.fillRect(0, 0, 1080, 1350);
+  const g = x.createRadialGradient(540, 0, 40, 540, 0, 1100); g.addColorStop(0, c); g.addColorStop(.55, c + '59'); g.addColorStop(1, '#0b0d12');
   x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
-  x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,.85)'; x.font = '600 44px Pretendard, Tossface, sans-serif';
-  x.fillText(`${nameOf(r.who)}님의 ${month}`, 540, 190);
-  x.fillStyle = 'rgba(255,255,255,.16)'; x.beginPath(); x.arc(540, 470, 200, 0, Math.PI * 2); x.fill();
-  x.font = '220px sans-serif'; x.fillStyle = '#fff'; x.fillText(r.ch, 540, 545);
-  x.font = '800 92px Pretendard, Tossface, sans-serif'; x.fillText(r.nick, 540, 820);
-  const facts = [r.topCat && `제일 많이 쓴 곳 · ${r.topCat.name}`, r.top && `단골 · ${r.top.name} ${r.top.n}번`, r.P.goal && r.kept !== null && `남기기 목표 · ${r.P.remain >= 0 ? '성공 🎉' : '다음 달에 재도전'}`].filter(Boolean);
-  x.font = '500 44px Pretendard, Tossface, sans-serif'; x.fillStyle = 'rgba(255,255,255,.9)';
-  facts.forEach((f, k) => x.fillText(f, 540, 950 + k * 72));
-  x.font = '700 40px Pretendard, Tossface, sans-serif'; x.fillStyle = 'rgba(255,255,255,.7)'; x.fillText('머니머니', 540, 1270);
+  x.fillStyle = 'rgba(255,255,255,.8)'; x.font = F(700, 38); x.textAlign = 'left'; x.fillText(`${month} 리캡`, 80, 120);
+  x.textAlign = 'right'; x.fillText(nameOf(r.who), 1000, 120);
+  x.textAlign = 'center'; x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 50; x.shadowOffsetY = 20;
+  x.font = '300px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(r.ch, 540, 500);
+  x.shadowColor = 'transparent'; x.font = F(500, 44); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillText('이번 달 나는', 540, 620);
+  x.font = F(800, 100); x.fillStyle = '#fff'; x.fillText(r.nick, 540, 735);
+  const tiles = recapTiles(r), wide = tiles.length % 2 ? tiles.length - 1 : -1;
+  const rr = (X, Y, w, h, rad) => { x.beginPath(); x.moveTo(X + rad, Y); x.arcTo(X + w, Y, X + w, Y + h, rad); x.arcTo(X + w, Y + h, X, Y + h, rad); x.arcTo(X, Y + h, X, Y, rad); x.arcTo(X, Y, X + w, Y, rad); x.closePath(); };
+  tiles.forEach(([ic, k, v], j) => {
+    const col = j === wide ? 0 : j % 2, row = Math.floor(j / 2), w = j === wide ? 920 : 450, X = 80 + col * 470, Y = 820 + row * 210;
+    x.fillStyle = 'rgba(255,255,255,.1)'; rr(X, Y, w, 190, 40); x.fill();
+    x.textAlign = 'left'; x.font = '54px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(ic, X + 34, Y + 74);
+    x.font = F(500, 30); x.fillStyle = 'rgba(255,255,255,.65)'; x.fillText(k, X + 34, Y + 122);
+    x.font = F(700, 42); x.fillStyle = '#fff'; let s = v; while (x.measureText(s).width > w - 68 && s.length > 2) s = s.slice(0, -2) + '…'; x.fillText(s, X + 34, Y + 170);
+  });
+  x.textAlign = 'center'; x.font = F(700, 32); x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText('MONEYMONEY · 머니머니', 540, 1290);
   const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
   const file = new File([blob], 'moneymoney-recap.png', { type: 'image/png' });
   try {
@@ -6845,7 +6887,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v184';
+const APP_VER = 'gagyebu-v185';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
