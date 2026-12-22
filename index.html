@@ -4153,7 +4153,7 @@ const SMS_TEST = '[Web발신] 머니머니 연결 테스트';   // 단축어 연
 const stLine = (k, v) => `<div style="display:flex;justify-content:space-between;padding:4px 0"><span>${k}</span><b>${v}</b></div>`;
 const copyRow = v => `<div class="copy-row"><code>${esc(v)}</code><button class="btn ghost small" data-copy="${esc(v)}">복사</button></div>`;
 
-// Apple Pay 결제 자동 기록 안내 (아이폰 앱에 'Apple Pay 결제 기록' 동작이 있는 버전에서만)
+// Apple Pay 결제 자동 기록 안내 (아이폰 앱에 '지갑 결제 기록' 동작이 있는 버전에서만)
 function applePayGuide() {
   if (!IN_IOS_APP || !appStatus().applePay) return '';
   const open = !!(S.setup && S.setup.howOpen && S.setup.howOpen.applepay);
@@ -4164,7 +4164,7 @@ function applePayGuide() {
       <li><b>단축어</b> 앱 → 아래 <b>자동화</b> → 오른쪽 위 <b>＋</b></li>
       <li><b>거래</b>를 눌러요 (Apple Pay 결제가 있을 때)</li>
       <li>기록할 <b>카드</b>를 모두 고르고, <b>즉시 실행</b>을 골라 <b>다음</b></li>
-      <li>검색창에 <b>Apple Pay 결제 기록</b> → 머니머니 동작을 눌러요</li>
+      <li>검색창에 <b>지갑 결제 기록</b> → 머니머니 동작을 눌러요</li>
       <li>흐린 <b>금액</b>을 누르고 <b>단축어 입력</b> → 다시 눌러 <b>금액</b>을 골라요</li>
       <li><b>가게</b>는 <b>판매자</b>, <b>카드</b>는 <b>카드 또는 패스</b>로 똑같이 골라요</li>
       <li>왼쪽 위 <b>&lt;</b> 로 저장하면 끝이에요</li>
@@ -6723,7 +6723,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v181';
+const APP_VER = 'gagyebu-v182';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
