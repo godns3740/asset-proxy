@@ -5637,9 +5637,10 @@ function recapTiles(r) {
 }
 // '26년 12월'
 function recapYM(r) { const [y, m] = cycleMonth(r.key).split('-'); return `${y.slice(2)}년 ${+m}월`; }
+function recapHead(r) { return `${recapYM(r)} RECAP`; }
 function recapCard(r, month) {
   const tiles = recapTiles(r), wide = tiles.length % 2 ? tiles.length - 1 : -1;
-  return `<div class="rc-card" id="rc-card"><div class="top">${esc(recapYM(r))}</div>
+  return `<div class="rc-card" id="rc-card"><div class="top">${esc(recapHead(r))}</div>
     <div class="gj"><img src="${r.img}" alt="" width="150" height="150"></div><div class="ttl">${esc(r.say[0])}</div><div class="sub">${esc(r.say[1])}</div>
     <div class="tiles">${tiles.map(([ic, k, v], j) => `<div class="tile${j === wide ? ' w' : ''}"><i>${ic}</i><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
     <div class="brand">MONEYMONEY · 머니머니</div></div>
@@ -5671,30 +5672,35 @@ function openRecap(key, who = S.view && S.view !== 'together' ? S.view : S.me) {
 // 공유 카드: 금액 없이 별명·캐릭터·한 줄 요약만 그림으로 만들어요
 async function shareRecap(r) {
   const month = monthName(cycleMonth(r.key)), cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
-  const x = cv.getContext('2d'), c = r.color, F = (w, s) => `${w} ${s}px Pretendard, Tossface, sans-serif`;
-  try { await document.fonts.load('80px Tossface', r.ch); } catch (e) {}
+  const x = cv.getContext('2d'), c = r.color, FF = '"Pretendard Variable", Pretendard, Tossface, sans-serif', F = (w, s) => `${w} ${s}px ${FF}`;
+  const tiles = recapTiles(r), wide = tiles.length % 2 ? tiles.length - 1 : -1, head = recapHead(r);
+  // 화면과 같은 글꼴로 그리도록, 쓰는 글자를 먼저 불러와요 (안 하면 폰 기본 글꼴로 바뀜)
+  const txt = [head, r.say[0], r.say[1], 'MONEYMONEY · 머니머니', ...tiles.flatMap(t => [t[1], t[2]])].join('') + '…';
+  try { await Promise.all([document.fonts.load('80px Tossface', r.ch + tiles.map(t => t[0]).join('')), ...[500, 700, 800].map(w => document.fonts.load(F(w, 40), txt))]); } catch (e) {}
+  const ls = v => { if ('letterSpacing' in x) x.letterSpacing = v; };
   x.fillStyle = '#0b0d12'; x.fillRect(0, 0, 1080, 1350);
   const g = x.createRadialGradient(540, 0, 40, 540, 0, 1100); g.addColorStop(0, c); g.addColorStop(.55, c + '59'); g.addColorStop(1, '#0b0d12');
   x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
-  x.fillStyle = 'rgba(255,255,255,.85)'; x.font = F(700, 40); x.textAlign = 'center'; x.fillText(recapYM(r), 540, 120);
-  x.textAlign = 'center'; x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 50; x.shadowOffsetY = 20;
-  x.shadowColor = 'transparent';
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  ls('0px'); x.fillStyle = 'rgba(255,255,255,.85)'; x.font = F(700, 40); x.fillText(head, 540, 128);
   // 캐릭터, 그 아래 제목·부제 (긴 제목은 글씨를 줄여 한 줄에)
-  try { const img = new Image(); img.src = r.img; await img.decode(); x.drawImage(img, 540 - 210, 165, 420, 420); }
-  catch (e) { x.font = '200px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(r.ch, 540, 450); }
-  x.textAlign = 'center'; x.fillStyle = '#fff'; let fs = 72; do { x.font = F(800, fs); } while (x.measureText(r.say[0]).width > 920 && (fs -= 4) > 40);
-  x.fillText(r.say[0], 540, 690);
-  x.font = F(500, 40); x.fillStyle = 'rgba(255,255,255,.72)'; x.fillText(r.say[1], 540, 760);
-  const tiles = recapTiles(r), wide = tiles.length % 2 ? tiles.length - 1 : -1;
+  try { const img = new Image(); img.src = r.img; await img.decode(); x.drawImage(img, 540 - 215, 175, 430, 430); }
+  catch (e) { x.font = '200px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(r.ch, 540, 460); }
+  ls('-2px'); x.fillStyle = '#fff'; let fs = 74; do { x.font = F(800, fs); } while (x.measureText(r.say[0]).width > 920 && (fs -= 4) > 40);
+  x.fillText(r.say[0], 540, 705);
+  ls('-0.5px'); fs = 40; do { x.font = F(500, fs); } while (x.measureText(r.say[1]).width > 920 && (fs -= 2) > 26);
+  x.fillStyle = 'rgba(255,255,255,.72)'; x.fillText(r.say[1], 540, 772);
   const rr = (X, Y, w, h, rad) => { x.beginPath(); x.moveTo(X + rad, Y); x.arcTo(X + w, Y, X + w, Y + h, rad); x.arcTo(X + w, Y + h, X, Y + h, rad); x.arcTo(X, Y + h, X, Y, rad); x.arcTo(X, Y, X + w, Y, rad); x.closePath(); };
+  const M = 72, GAP = 24, TW = (1080 - 2 * M - GAP) / 2, TH = 184, Y0 = 840;
   tiles.forEach(([ic, k, v], j) => {
-    const col = j === wide ? 0 : j % 2, row = Math.floor(j / 2), w = j === wide ? 920 : 450, X = 80 + col * 470, Y = 855 + row * 200;
-    x.fillStyle = 'rgba(255,255,255,.1)'; rr(X, Y, w, 190, 40); x.fill();
-    x.textAlign = 'left'; x.font = '54px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(ic, X + 34, Y + 74);
-    x.font = F(500, 30); x.fillStyle = 'rgba(255,255,255,.65)'; x.fillText(k, X + 34, Y + 122);
-    x.font = F(700, 42); x.fillStyle = '#fff'; let s = v; while (x.measureText(s).width > w - 68 && s.length > 2) s = s.slice(0, -2) + '…'; x.fillText(s, X + 34, Y + 170);
+    const col = j === wide ? 0 : j % 2, row = Math.floor(j / 2), w = j === wide ? 1080 - 2 * M : TW, X = M + col * (TW + GAP), Y = Y0 + row * (TH + GAP);
+    x.fillStyle = 'rgba(255,255,255,.1)'; rr(X, Y, w, TH, 40); x.fill();
+    x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 3; x.stroke();
+    x.textAlign = 'left'; ls('0px'); x.font = '52px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(ic, X + 36, Y + 72);
+    x.font = F(500, 30); x.fillStyle = 'rgba(255,255,255,.65)'; x.fillText(k, X + 36, Y + 120);
+    ls('-1px'); x.font = F(700, 44); x.fillStyle = '#fff'; let s = v; while (x.measureText(s).width > w - 72 && s.length > 2) s = s.slice(0, -2) + '…'; x.fillText(s, X + 36, Y + 164);
   });
-  x.textAlign = 'center'; x.font = F(700, 32); x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText('MONEYMONEY · 머니머니', 540, 1290);
+  x.textAlign = 'center'; ls('0px'); x.font = F(700, 30); x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText('MONEYMONEY · 머니머니', 540, 1300);
   const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
   const file = new File([blob], 'moneymoney-recap.png', { type: 'image/png' });
   try {
@@ -7186,7 +7192,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v189';
+const APP_VER = 'gagyebu-v190';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
