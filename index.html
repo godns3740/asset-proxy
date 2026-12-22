@@ -1259,6 +1259,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 /* 날짜 글자 위에 진짜 날짜 칸을 투명하게 덮어요: 아이폰은 손가락으로 직접 눌러야 날짜 고르는 창이 떠요 */
 .t-say .say-dt{position:relative;display:inline-block;cursor:pointer;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px;text-decoration-color:color-mix(in srgb,var(--text) 30%,transparent)}
 .t-say .say-dt:active{opacity:.6}
+.t-say .say-dt.empty{color:var(--muted);text-decoration-style:dashed}
 .t-say .say-dt .t-date-in{inset:0;width:100%;height:100%;opacity:0;pointer-events:auto;font-size:16px;-webkit-appearance:none;appearance:none;margin:0;padding:0;border:0;background:none;cursor:pointer}
 .t-sec.flash{animation:tFlash .9s ease}
 @keyframes tFlash{0%,100%{background:transparent}30%{background:color-mix(in srgb,var(--accent) 16%,transparent)}}
@@ -1828,6 +1829,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
   </div>
   <div class="t-say" id="t-say"></div>
   <input class="t-date-in" id="t-date" type="date" tabindex="-1" aria-label="날짜">
+  <input class="t-date-in" id="t-time" type="time" tabindex="-1" aria-label="시간">
   <div class="field t-sec" id="t-pay-sec"><label>결제수단</label><div class="pick" id="t-pay"></div></div>
   <div class="field t-sec" id="t-cat-sec"><label>카테고리</label><div class="pick" id="t-cats"></div></div>
   <div class="t-opts">
@@ -4872,16 +4874,18 @@ function paintSay() {
   const pay = txDraft.payment, cat = txDraft.category;
   const tok = (k, label, empty, extra = '') => `<button type="button" data-say="${k}" class="${empty ? 'empty' : ''}">${extra}${esc(label)}</button>`;
   const tm = /(\d{2}:\d{2})$/.exec(txDraft.memoTail || '');
-  const dateL = sayDate($('#t-date').value) + (tm ? ' ' + tm[1] : '');
-  const dateT = `<span class="say-dt" data-say="date">${esc(dateL)}</span>`;   // 상세에서도 눌러서 날짜를 고칠 수 있어요 (시간은 그대로)
+  // 날짜와 시간을 따로 눌러서 고쳐요 (시간은 제목 뒤 ' · 09:12' 에 저장돼 있어요)
+  const dateT = `<span class="say-dt" data-say="date">${esc(sayDate($('#t-date').value))}</span>`;
+  const timeT = `<span class="say-dt${tm ? '' : ' empty'}" data-say="time">${tm ? tm[1] : '시간'}</span>`;
   const payT = tok('pay', pay || '결제수단', !pay) + (pay ? josa(pay, '로') : '으로');
   const catT = tok('cat', cat || '카테고리', !cat, c ? `<span class="dot" style="background:${esc(c.color)}"></span>` : '');
   const verbT = tok('type', inc ? '받았어요' : '썼어요', false);
-  const di = $('#t-date'); $('#t-say').after(di);   // 다시 그리기 전에 날짜 칸을 밖으로 빼 두고 (값 유지)
+  const di = $('#t-date'), ti = $('#t-time'); $('#t-say').after(di, ti);   // 다시 그리기 전에 날짜·시간 칸을 밖으로 빼 두고 (값 유지)
+  ti.value = tm ? tm[1] : '';
   $('#t-say').innerHTML = inc
-    ? `${dateT}<br>${payT} ${catT}${cat ? josa(cat, '을', '를') : '을'} ${verbT}`
-    : `${dateT}<br>${payT} ${catT}에 ${verbT}`;
-  $('#t-say .say-dt').appendChild(di);
+    ? `${dateT} ${timeT}<br>${payT} ${catT}${cat ? josa(cat, '을', '를') : '을'} ${verbT}`
+    : `${dateT} ${timeT}<br>${payT} ${catT}에 ${verbT}`;
+  $('#t-say [data-say=date]').appendChild(di); $('#t-say [data-say=time]').appendChild(ti);
   $('#t-sign').textContent = inc ? '+' : '-';
   $('#t-sign').classList.toggle('inc', inc);
 }
@@ -4892,12 +4896,18 @@ function flashSec(sel) {
 $('#t-say').addEventListener('click', e => {
   const b = e.target.closest('[data-say]'); if (!b) return;
   const k = b.dataset.say;
-  if (k === 'date') { if (e.target.id === 't-date') return; const d = $('#t-date'); try { d.showPicker(); } catch (err) { d.focus(); d.click(); } }
+  if (k === 'date' || k === 'time') { if (e.target.classList.contains('t-date-in')) return; const d = $(k === 'date' ? '#t-date' : '#t-time'); try { d.showPicker(); } catch (err) { d.focus(); d.click(); } }
   else if (k === 'pay') flashSec('#t-pay-sec');
   else if (k === 'cat') flashSec('#t-cat-sec');
   else if (k === 'type') pickTxType();
 });
 $('#t-date').addEventListener('change', paintSay);
+// 시간: 제목 뒤의 ' · HH:MM' 을 바꾸거나 붙이고, 지우면 빼요
+$('#t-time').addEventListener('change', () => {
+  const v = $('#t-time').value.slice(0, 5), tail = (txDraft.memoTail || '').replace(/\s·\s\d{2}:\d{2}$/, '');
+  txDraft.memoTail = tail + (v ? ' · ' + v : '');
+  paintSay();
+});
 $('#t-memo').addEventListener('input', paintSay);
 // '썼어요/받았어요'를 누르면 바로 바꾸지 않고 물어봐요
 async function pickTxType() {
