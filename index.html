@@ -763,11 +763,9 @@ html,body{font-family:'Pretendard Variable',Pretendard,Tossface,-apple-system,Bl
 .mv-prev{margin-top:14px}
 .mv-prev .btn{width:100%;margin-top:10px}
 /* 리캡 캐릭터: 감자 + 말풍선 */
-.rc-card .gj{position:relative;margin:8px auto -4px;display:flex;flex-direction:column;align-items:center}
-.rc-card .gj .say{position:relative;background:#fff;color:#1f1f1f;border:2.5px solid #1f1f1f;border-radius:20px;padding:7px 14px;font-size:15px;font-weight:600;line-height:1.35;animation:rcPop .5s .15s cubic-bezier(.3,1.6,.5,1) both}
-.rc-card .gj .say small{display:block;font-size:13px;font-weight:500;color:#e25c5c}
-.rc-card .gj .say:after{content:'';position:absolute;left:62%;bottom:-15px;width:10px;height:10px;border:2.5px solid #1f1f1f;border-radius:50%;background:#fff}
-.rc-card .gj img{display:block;width:138px;height:138px;margin-top:8px;animation:mcBob 2.6s ease-in-out infinite}
+.rc-card .gj{position:relative;margin:4px 0 -2px;display:flex;flex-direction:column;align-items:flex-start}
+.rc-card .gj .bub{display:block;max-width:92%;height:auto;margin:0 0 -34px;position:relative;z-index:1;overflow:visible;animation:rcPop .5s .15s cubic-bezier(.3,1.6,.5,1) both}
+.rc-card .gj img{display:block;width:120px;height:120px;align-self:flex-end;margin-right:14%;animation:mcBob 2.6s ease-in-out infinite}
 @keyframes mcBob{50%{transform:translateY(-5px) rotate(-2deg)}}
 
 .ch-acts button{background:var(--surface);border-radius:18px;padding:16px 14px;text-align:left;display:flex;flex-direction:column;gap:3px;transition:transform .08s}
@@ -1588,6 +1586,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
 .dq-row input{flex:none}
 .dq-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dq-a{flex:none;color:var(--sub)}
+@font-face{font-family:PoorStory;src:url('/fonts/PoorStory.woff2') format('woff2');font-display:swap}
 </style>
 </head>
 <body>
@@ -5509,28 +5508,101 @@ function checkMoments(force) {
 }
 
 // ─── 지난 한 달 리캡 (스토리처럼 탭해서 넘겨요) ───
-// 리캡 캐릭터 '감자': 별명마다 상황 그림(/img/gamja/번호.webp)과 말풍선
+// 리캡 캐릭터 둘(노랑 a · 크림 b): 별명마다 장면이 두 가지고, 달마다 둘 중 하나가 나와요
+// [규칙, 별명, 이모지, 그림 번호, 색, 말풍선 모양, a 대사, b 대사]
 const NICKS = [
-  [/카페|커피/, '카페 VIP', '☕', 0, '커피 수혈 중..', '카페인 없인 못 살아'],
-  [/배달/, '배달의 민족 명예시민', '🛵', 1, '오늘도 배달 오는 중..', '현관 앞이 제일 설레'],
-  [/식비|외식|음식|식당/, '맛집 탐험가', '🍜', 2, '그만 먹어야 하는데', '그치만 맛있는 걸..'],
-  [/쇼핑|의류|옷/, '쇼핑 요정', '🛍️', 3, '이건 꼭 필요했어..', '아마도..?'],
-  [/교통|택시|주유|차량/, '프로 이동러', '🚕', 4, '어디든 가야 해..', '발이 쉴 틈이 없었어'],
-  [/데이트/, '사랑꾼', '💕', 5, '사랑엔 돈이 들어..', '그래도 행복했지'],
-  [/구독|OTT/, '구독 수집가', '📺', 6, '볼 게 너무 많아..', '구독료는 못 본 척'],
-  [/경조사|선물/, '의리왕', '🎁', 7, '마음은 선물로..', '통장은 조용히 울어'],
-  [/주거|관리비|월세/, '홈 마스터', '🏠', 8, '역시 집이 최고야..', '관리비는 무서워'],
-  [/여가|취미|문화|여행/, '취미 부자', '🎡', 9, '인생은 즐겨야지..', '다음 달의 내가 갚을게'],
-  [/의료|병원|약/, '건강 지킴이', '💊', 10, '아프면 돈 나가..', '그래도 건강이 최고'],
-  [/편의점|생활|마트/, '생활의 달인', '🧺', 11, '살림은 장비빨..', '장바구니가 무거워'],
-  [/뷰티|미용|화장품/, '뷰티 장인', '💄', 12, '예뻐지는 중..', '거울 보면 뿌듯해'],
-  [/술|유흥/, '분위기 메이커', '🍻', 13, '오늘만 마실게..', '어제도 그랬지만'],
-  [/교육|도서|책/, '공부왕', '📚', 14, '아는 게 힘이야..', '책값은 투자니까'],
+  [/카페|커피/, '카페 VIP', '☕', 0, '#b07a4f', 'cloud', ['숨 쉬듯 아아 수혈 중..', '얼죽아는 겨울에도 멈추지 않아'], ['한 잔은 나, 한 잔도 나', '사장님이 내 얼굴 외우셨대']],
+  [/배달/, '배달의 민족 명예시민', '🛵', 1, '#f97316', 'spike', ['저녁 메뉴는 배달앱이 정해', '배달비가 밥값이랑 맞먹어..'], ['치킨은 살 안 쪄', '살은 내가 찌지..']],
+  [/식비|외식|음식|식당/, '맛집 탐험가', '🍜', 2, '#ef4444', 'round', ['다이어트는 내일부터..', '근데 그 내일이 안 와'], ['사진 먼저 찍고 먹을게', '맛보다 인증이 중요해']],
+  [/쇼핑|의류|옷/, '쇼핑 요정', '🛍️', 3, '#ec4899', 'spike', ['택배 뜯는 맛에 산다', '살려줘.. 아니 계속 사줘'], ['이건 소비가 아니라 투자야', '..아마도']],
+  [/교통|택시|주유|차량/, '프로 이동러', '🚕', 4, '#eab308', 'rect', ['걸어갈 거리였는데..', '택시 앱이 날 너무 잘 알아'], ['기본요금 거리에도 택시', '내 다리는 장식이야']],
+  [/데이트/, '사랑꾼', '💕', 5, '#f472b6', 'round', ['사랑은 돈으로 못 사지만', '데이트는 돈이 들더라..'], ['이거 받아.. 내 월급이야', '(꽃값 얘기 아님)']],
+  [/구독|OTT/, '구독 수집가', '📺', 6, '#6366f1', 'note', ['딱 한 편만 보고 잘게', '지금 새벽 세 시'], ['보는 건 하나, 내는 건 다섯', '해지 버튼은 어디 숨었지']],
+  [/경조사|선물/, '의리왕', '🎁', 7, '#dc2626', 'round', ['축하하는 마음은 진심이야', '축의금도 진심이었고..'], ['주는 기쁨.. 진짜야..', '통장은 아니래']],
+  [/주거|관리비|월세/, '홈 마스터', '🏠', 8, '#65a30d', 'note', ['숨만 쉬어도 나가는 돈', '관리비 고지서가 제일 무서워'], ['집은 나를 지켜주는데', '내 통장은 누가 지켜줘']],
+  [/여가|취미|문화|여행/, '취미 부자', '🎡', 9, '#06b6d4', 'spike', ['인생은 한 번뿐이니까', '카드값도 한 번에 나와..'], ['다녀오겠습니다!', '돈은 이미 먼저 떠났어요']],
+  [/의료|병원|약/, '건강 지킴이', '💊', 10, '#3b82f6', 'whisper', ['아프면 나만 손해..', '병원비로 건강을 샀다고 치자'], ['건강은 돈 주고 못 산대', '근데 병원비는 내야 해']],
+  [/편의점|생활|마트/, '생활의 달인', '🧺', 11, '#22c55e', 'rect', ['휴지는 왜 이렇게 빨리 없어져', '나 휴지 먹는 거 아니야'], ['장만 보고 나온 적 없음', '카트는 늘 계획보다 무거워']],
+  [/뷰티|미용|화장품/, '뷰티 장인', '💄', 12, '#c084fc', 'cloud', ['예뻐지는 데는 이유가 있다', '그 이유는 카드값..'], ['피부는 흑자, 통장은 적자', '그래도 광은 나잖아']],
+  [/술|유흥/, '분위기 메이커', '🍻', 13, '#f59e0b', 'spike', ['딱 한 잔만 하려 했는데', '기억은 없고 영수증만 남았다'], ['오늘은 내가 쏜다!', '(내일의 나에게 미리 사과)']],
+  [/교육|도서|책/, '공부왕', '📚', 14, '#2563eb', 'note', ['책은 사는 것까지가 공부', '펼치는 건 다음 달의 나에게'], ['책 베개는 비싼 게 좋대', '잠도 공부의 일부야']],
 ];
-function nickOf(cat) {
-  const n = NICKS.find(([re]) => re.test(cat || ''));
-  return n ? { nick: n[1], ch: n[2], gj: n[3], say: [n[4], n[5]] }
-    : { nick: cat ? `${cat} 마스터` : '알뜰 신입', ch: cat ? '⭐' : '🌱', gj: 15, say: ['다음 달엔 꼭 아낀다..', '성공 기원..'] };
+const NICK_BASE = ['#8b5cf6', 'think', ['다음 달엔 진짜 아낀다..', '(지난달에도 했던 말)'], ['돈님, 다음 달엔 머물러 주세요', '제발 한 번만..']];
+// 같은 달·같은 사람은 늘 같은 캐릭터 (카드와 공유 이미지가 어긋나지 않게)
+function chrOf(seed) { let h = 7; for (const ch of String(seed)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 2 ? 'b' : 'a'; }
+function nickOf(cat, seed = '') {
+  const n = NICKS.find(([re]) => re.test(cat || '')), w = chrOf(seed);
+  const [nick, ch, gj, color, bub, A, B] = n ? n.slice(1) : [cat ? `${cat} 마스터` : '알뜰 신입', cat ? '⭐' : '🌱', 15, ...NICK_BASE];
+  return { nick, ch, gj, color, bub, say: w === 'a' ? A : B, img: `/img/chr/${gj}${w}.webp` };
+}
+// ─── 손그림 말풍선: 별명마다 모양이 달라요 (DOM은 SVG, 공유 이미지는 같은 경로를 캔버스에) ─────
+const BUB_FONT = "PoorStory, Pretendard, sans-serif";
+function bubRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+let bubCv = null;
+function bubMeasure(text, px) { bubCv = bubCv || document.createElement('canvas').getContext('2d'); bubCv.font = `${px}px ${BUB_FONT}`; return bubCv.measureText(text).width; }
+// 점들을 부드럽게 이어 닫힌 선으로 (살짝 떨리게)
+function bubSmooth(pts) {
+  const f = n => n.toFixed(1), m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  let d = `M${f(m(pts[pts.length - 1], pts[0])[0])} ${f(m(pts[pts.length - 1], pts[0])[1])}`;
+  pts.forEach((p, i) => { const q = m(p, pts[(i + 1) % pts.length]); d += `Q${f(p[0])} ${f(p[1])} ${f(q[0])} ${f(q[1])}`; });
+  return d + 'Z';
+}
+const bubPoly = pts => 'M' + pts.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L') + 'Z';
+function bubShape(type, lines, seed) {
+  const R = bubRng(seed), j = a => (R() - .5) * a, S1 = 20, S2 = 15;
+  const w1 = bubMeasure(lines[0], S1), w2 = lines[1] ? bubMeasure(lines[1], S2) : 0;
+  const tw = Math.max(w1, w2), th = lines[1] ? 46 : 24;
+  // 타원 모양은 글자가 모서리에 닿지 않게 더 넓게
+  const oval = type === 'spike' || type === 'cloud' || type === 'whisper';
+  const w = Math.ceil(oval ? tw * 1.22 + (type === 'spike' ? 70 : 44) : tw + 40), h = Math.ceil(oval ? th * 1.25 + (type === 'spike' ? 52 : 34) : th + (type === 'note' ? 36 : 26)), cx = w / 2, cy = h / 2;
+  const paths = [], ink = '#232323';
+  const ellipse = (n, amp, k = 0, kAmp = 0) => Array.from({ length: n }, (_, i) => { const t = i / n * Math.PI * 2, r = 1 + (k ? Math.abs(Math.sin(t * k)) * kAmp : 0); return [cx + Math.cos(t) * (w / 2 - 3) * r / (1 + kAmp * .6) + j(amp), cy + Math.sin(t) * (h / 2 - 3) * r / (1 + kAmp * .6) + j(amp)]; });
+  const rrect = (n, amp, rad) => { const pts = [], per = 2 * (w + h - 12), seg = per / n; let x = 4, y = 4; for (let i = 0; i < n; i++) { const s = i * seg, p = (s < w - 8) ? [4 + s, 4] : (s < w - 8 + h - 8) ? [w - 4, 4 + s - (w - 8)] : (s < 2 * (w - 8) + h - 8) ? [w - 4 - (s - (w - 8 + h - 8)), h - 4] : [4, h - 4 - (s - (2 * (w - 8) + h - 8))]; const dx = Math.min(p[0] - 4, w - 4 - p[0]), dy = Math.min(p[1] - 4, h - 4 - p[1]); if (dx < rad && dy < rad) { const ox = p[0] < cx ? 4 + rad : w - 4 - rad, oy = p[1] < cy ? 4 + rad : h - 4 - rad, a = Math.atan2(p[1] - oy, p[0] - ox); p[0] = ox + Math.cos(a) * rad; p[1] = oy + Math.sin(a) * rad; } pts.push([p[0] + j(amp), p[1] + j(amp)]); } return pts; };
+  let H = h, body;
+  if (type === 'spike') {   // 외치는 말: 삐죽삐죽
+    const n = 26; body = bubPoly(Array.from({ length: n }, (_, i) => { const t = i / n * Math.PI * 2, r = i % 2 ? .78 + R() * .06 : 1 + R() * .05; return [cx + Math.cos(t) * (w / 2 - 2) * r, cy + Math.sin(t) * (h / 2 - 2) * r]; }));
+  } else if (type === 'cloud') {   // 생각: 뭉게구름 + 동그라미 두 개
+    body = bubSmooth(ellipse(44, 1.4, 6, .16));
+    paths.push({ d: bubSmooth(Array.from({ length: 10 }, (_, i) => [cx + 18 + Math.cos(i / 10 * 6.283) * 6 + j(1), h + 6 + Math.sin(i / 10 * 6.283) * 6 + j(1)])) });
+    paths.push({ d: bubSmooth(Array.from({ length: 8 }, (_, i) => [cx + 28 + Math.cos(i / 8 * 6.283) * 3.5 + j(.8), h + 18 + Math.sin(i / 8 * 6.283) * 3.5 + j(.8)])) });
+    H = h + 24;
+  } else if (type === 'note') {   // 쪽지: 살짝 기운 종이 + 테이프
+    const a = (R() - .5) * .06, rot = ([x, y]) => [cx + (x - cx) * Math.cos(a) - (y - cy) * Math.sin(a), cy + (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a)];
+    body = bubPoly([[5, 8], [w - 5, 6], [w - 6, h - 4], [6, h - 6]].map(([x, y]) => rot([x + j(2), y + j(2)])));
+    paths.push({ d: bubPoly([[cx - 24, -2], [cx + 24, 0], [cx + 23, 14], [cx - 25, 12]].map(([x, y]) => [x + j(1.5), y + j(1.5)])), fill: '#cfe3f7', stroke: ink, sw: 2 });
+  } else if (type === 'whisper') {   // 힘없는 말: 점선
+    body = bubSmooth(ellipse(30, 1.6)); paths.push({ d: bubPoly([[cx + 6, h - 5], [cx + 22, h + 13 + j(2)], [cx + 20, h - 7]]), dash: true }); H = h + 14;
+  } else if (type === 'think') {   // 생각: 둥근 네모 + 동그라미
+    body = bubSmooth(rrect(40, 1.6, Math.min(22, h / 2 - 2)));
+    paths.push({ d: bubSmooth(Array.from({ length: 9 }, (_, i) => [cx + 14 + Math.cos(i / 9 * 6.283) * 5 + j(1), h + 8 + Math.sin(i / 9 * 6.283) * 5 + j(1)])) }); H = h + 16;
+  } else {   // 그냥 말: 둥근 네모 + 꼬리
+    body = bubSmooth(rrect(40, 1.6, Math.min(24, h / 2 - 2)));
+    paths.push({ d: `M${cx + 2} ${h - 6}Q${cx + 10} ${h + 6} ${cx - 6 + j(3)} ${h + 16}Q${cx + 18} ${h + 6} ${cx + 20} ${h - 6}`, fill: '#fff', stroke: '#fff', sw: 0, tail: true });
+    H = h + 16;
+  }
+  paths.unshift({ d: body, dash: type === 'whisper' });
+  const tx = [{ t: lines[0], x: cx, y: cy + (lines[1] ? -5 : 7), px: S1, c: ink }];
+  if (lines[1]) tx.push({ t: lines[1], x: cx, y: cy + 18, px: S2 });
+  return { w, h: H, paths, tx, type };
+}
+function bubSVG(b, accent) {
+  const sp = p => `<path d="${p.d}" fill="${p.fill || '#fff'}" stroke="${p.tail ? 'none' : (p.stroke || '#232323')}" stroke-width="${p.sw != null ? p.sw : 2.6}" stroke-linejoin="round" stroke-linecap="round"${p.dash ? ' stroke-dasharray="5 4"' : ''}/>`;
+  // 꼬리는 몸 위에 흰색으로 덮고, 꼬리 테두리만 따로 그려요
+  const tail = b.paths.find(p => p.tail), tailLine = tail ? `<path d="${tail.d.replace(/^M[^Q]+/, m => m)}" fill="none" stroke="#232323" stroke-width="2.6" stroke-linecap="round"/>` : '';
+  return `<svg class="bub" width="${b.w + 8}" height="${b.h + 8}" viewBox="-4 -4 ${b.w + 8} ${b.h + 8}" aria-hidden="true">${b.paths.filter(p => !p.tail).map(sp).join('')}${tail ? sp(tail) + tailLine : ''}
+    ${b.tx.map((t, i) => `<text x="${t.x}" y="${t.y}" text-anchor="middle" font-family="${BUB_FONT}" font-size="${t.px}" fill="${t.c || accent}">${esc(t.t)}</text>`).join('')}</svg>`;
+}
+function bubDraw(x, b, accent, X, Y, k) {
+  x.save(); x.translate(X, Y); x.scale(k, k); x.lineJoin = 'round'; x.lineCap = 'round';
+  const tail = b.paths.find(p => p.tail);
+  b.paths.filter(p => !p.tail).concat(tail ? [tail] : []).forEach(p => {
+    const P = new Path2D(p.d); x.fillStyle = p.fill || '#fff'; x.fill(P);
+    if (!p.tail) { x.strokeStyle = p.stroke || '#232323'; x.lineWidth = p.sw != null ? p.sw : 2.6; x.setLineDash(p.dash ? [5, 4] : []); x.stroke(P); }
+    else { x.strokeStyle = '#232323'; x.lineWidth = 2.6; x.setLineDash([]); x.stroke(P); }
+  });
+  x.setLineDash([]); x.textAlign = 'center';
+  b.tx.forEach(t => { x.font = `${t.px}px ${BUB_FONT}`; x.fillStyle = t.c || accent; x.fillText(t.t, t.x, t.y); });
+  x.restore();
 }
 // 리캡의 '자주 간 곳'은 실제로 간 가게만: 배달·쇼핑·페이 결제는 빼요
 const NOT_PLACE = /쿠팡|배달의민족|배민|요기요|땡겨요|위메프|티몬|11번가|지마켓|G마켓|옥션|SSG|마켓컬리|컬리|무신사|29CM|오늘의집|에이블리|지그재그|알리익스프레스|테무|아마존|네이버페이|카카오페이|토스페이|페이코|PAYCO|스마트스토어|당근/i;
@@ -5561,7 +5633,7 @@ function recapData(key, who = S.me) {
     const slot = Object.entries(slotN).sort((a, b) => b[1] - a[1])[0] || null;
     const days = line.length, perDay = days ? Math.round(P.variable / days) : 0;
     return { key, who, P, PP, topCat, cats3, places3: placeList.filter(x => x.n >= 2).slice(0, 3), top: top && top.n >= 2 ? top : null, line, prevLine, bigDay, wk, wkSum, slot, cnt: ex.length, perDay,
-      kept: P.salary ? P.income - P.fixed - P.variable : null, ...nickOf(topCat && topCat.name) };
+      kept: P.salary ? P.income - P.fixed - P.variable : null, ...nickOf(topCat && topCat.name, key + '|' + who) };
   });
 }
 // 누적 그래프 (이번 달 실선 + 그 전 달 점선). 높이는 둘 중 큰 값에 맞춰요
@@ -5619,7 +5691,7 @@ function recapSlides(r) {
       ? { c: '#fbbf24', h: `<div class="rc-big">🐷</div><div class="rc-k">남기기 목표</div><div class="rc-t">${W(r.P.goal)} 남기기<br><em>성공!</em> 🎉</div><div class="rc-s">실제로 ${W(r.kept)} 남겼어요</div>` }
       : { c: '#f472b6', h: `<div class="rc-big">🐷</div><div class="rc-k">남기기 목표</div><div class="rc-t">${W(r.P.goal)} 남기기는<br>아쉽게 놓쳤어요</div><div class="rc-s">${r.kept >= 0 ? `그래도 ${W(r.kept)} 남겼어요` : '이번 달에 다시 도전해요'}</div>` })
     : { c: '#fbbf24', h: `<div class="rc-big">💰</div><div class="rc-k">남은 돈</div><div class="rc-t">${r.kept >= 0 ? `<em>${W(r.kept)}</em><br>남겼어요` : `${W(-r.kept)}<br>더 썼어요`}</div><div class="rc-s">이번 달엔 남길 돈 목표를 정해 볼까요?</div>` });
-  out.push({ c: r.topCat ? r.topCat.color : '#3182f6', share: true, h: recapCard(r, month) });
+  out.push({ c: r.color, share: true, h: () => recapCard(r, month) });
   return out;
 }
 // 공유 카드 칸: 금액 없이 (공유해도 괜찮게)
@@ -5634,15 +5706,18 @@ function recapTiles(r) {
     r.P.goal && r.kept !== null && ['🐷', '남기기 목표', r.P.remain >= 0 ? '성공 🎉' : '다음 달 재도전'],
   ].filter(Boolean).slice(0, 4);
 }
+// '26년 11월의 규원님은'
+function recapWho(r) { const [y, m] = cycleMonth(r.key).split('-'); return `${y.slice(2)}년 ${+m}월의 ${nameOf(r.who)}님은`; }
 function recapCard(r, month) {
   const tiles = recapTiles(r), wide = tiles.length % 2 ? tiles.length - 1 : -1;
   return `<div class="rc-card" id="rc-card"><div class="top"><span>${esc(month)} 리캡</span><span>${esc(nameOf(r.who))}</span></div>
-    <div class="gj"><div class="say">${esc(r.say[0])}<small>${esc(r.say[1])}</small></div><img src="/img/gamja/${r.gj}.webp" alt="" width="138" height="138"></div><div class="pre">이번 달 나는</div><div class="nick">${esc(r.nick)}</div>
+    <div class="gj">${bubSVG(bubShape(r.bub, r.say, r.gj * 7 + 3), r.color)}<img src="${r.img}" alt="" width="120" height="120"></div><div class="pre">${esc(recapWho(r))}</div><div class="nick">${esc(r.nick)}</div>
     <div class="tiles">${tiles.map(([ic, k, v], j) => `<div class="tile${j === wide ? ' w' : ''}"><i>${ic}</i><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
     <div class="brand">MONEYMONEY · 머니머니</div></div>
     <div class="rc-acts"><button class="btn ghost" data-rc-close>닫기</button><button class="btn primary" data-rc-share>공유하기</button></div>`;
 }
 function openRecap(key, who = S.view && S.view !== 'together' ? S.view : S.me) {
+  try { document.fonts.load('20px PoorStory'); } catch (e) {}
   const r = recapData(key, who), slides = recapSlides(r);
   let i = 0, timer = null;
   const el = document.createElement('div'); el.className = 'rc';
@@ -5654,7 +5729,7 @@ function openRecap(key, who = S.view && S.view !== 'together' ? S.view : S.me) {
     el.style.background = `linear-gradient(180deg, color-mix(in srgb, ${sl.c} 32%, #0b0d12), #0b0d12 70%)`;
     el.innerHTML = `<div class="rc-bars">${slides.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'now' : ''}"><b></b></i>`).join('')}</div><button class="rc-x" aria-label="닫기">✕</button>
       ${sl.share ? '' : '<div class="rc-tap"><button aria-label="이전" data-rc="-1"></button><button aria-label="다음" data-rc="1"></button></div>'}
-      <div class="rc-slide" style="--rc-c:${sl.c}">${sl.h}</div>`;
+      <div class="rc-slide" style="--rc-c:${sl.c}">${typeof sl.h === 'function' ? sl.h() : sl.h}</div>`;
     if (!sl.share) timer = setTimeout(() => show(i + 1), 7000);
     else el.querySelector('.rc-bars i.now').className = 'done';
   };
@@ -5668,8 +5743,8 @@ function openRecap(key, who = S.view && S.view !== 'together' ? S.view : S.me) {
 // 공유 카드: 금액 없이 별명·캐릭터·한 줄 요약만 그림으로 만들어요
 async function shareRecap(r) {
   const month = monthName(cycleMonth(r.key)), cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
-  const x = cv.getContext('2d'), c = r.topCat ? r.topCat.color : '#3182f6', F = (w, s) => `${w} ${s}px Pretendard, Tossface, sans-serif`;
-  try { await document.fonts.load('80px Tossface', r.ch); } catch (e) {}
+  const x = cv.getContext('2d'), c = r.color, F = (w, s) => `${w} ${s}px Pretendard, Tossface, sans-serif`;
+  try { await document.fonts.load('80px Tossface', r.ch); await document.fonts.load('40px PoorStory'); } catch (e) {}
   x.fillStyle = '#0b0d12'; x.fillRect(0, 0, 1080, 1350);
   const g = x.createRadialGradient(540, 0, 40, 540, 0, 1100); g.addColorStop(0, c); g.addColorStop(.55, c + '59'); g.addColorStop(1, '#0b0d12');
   x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
@@ -5677,20 +5752,17 @@ async function shareRecap(r) {
   x.textAlign = 'right'; x.fillText(nameOf(r.who), 1000, 120);
   x.textAlign = 'center'; x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 50; x.shadowOffsetY = 20;
   x.shadowColor = 'transparent';
-  // 말풍선
-  x.font = F(600, 40); const s1 = r.say[0], s2 = r.say[1]; x.font = F(600, 40); const w1 = x.measureText(s1).width; x.font = F(500, 32); const bw = Math.max(w1, x.measureText(s2).width) + 90, bx = 540 - bw / 2;
-  const rr0 = (X, Y, w, h, rad) => { x.beginPath(); x.moveTo(X + rad, Y); x.arcTo(X + w, Y, X + w, Y + h, rad); x.arcTo(X + w, Y + h, X, Y + h, rad); x.arcTo(X, Y + h, X, Y, rad); x.arcTo(X, Y, X + w, Y, rad); x.closePath(); };
-  x.fillStyle = '#fff'; x.strokeStyle = '#1f1f1f'; x.lineWidth = 6; rr0(bx, 165, bw, 130, 56); x.fill(); x.stroke();
-  x.beginPath(); x.arc(540 + bw * 0.12, 318, 13, 0, Math.PI * 2); x.fill(); x.stroke();
-  x.fillStyle = '#1f1f1f'; x.font = F(600, 40); x.fillText(s1, 540, 225); x.fillStyle = '#e25c5c'; x.font = F(500, 32); x.fillText(s2, 540, 271);
-  try { const img = new Image(); img.src = `/img/gamja/${r.gj}.webp`; await img.decode(); x.drawImage(img, 540 - 150, 315, 300, 300); }
-  catch (e) { x.font = '200px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(r.ch, 540, 540); }
-  x.font = F(500, 44); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillText('이번 달 나는', 540, 660);
-  x.font = F(800, 100); x.fillStyle = '#fff'; x.fillText(r.nick, 540, 765);
+  // 말풍선(카드와 같은 손그림)과 캐릭터
+  const b = bubShape(r.bub, r.say, r.gj * 7 + 3), k = Math.min(2.4, 880 / b.w, 190 / b.h), bh = b.h * k;
+  bubDraw(x, b, r.color, 540 - b.w * k / 2 - 90, 355 - bh, k);
+  try { const img = new Image(); img.src = r.img; await img.decode(); x.drawImage(img, 540 - 120, 335, 300, 300); }
+  catch (e) { x.font = '200px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(r.ch, 540, 520); }
+  x.textAlign = 'center'; x.font = F(500, 44); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillText(recapWho(r), 540, 680);
+  x.font = F(800, 100); x.fillStyle = '#fff'; x.fillText(r.nick, 540, 785);
   const tiles = recapTiles(r), wide = tiles.length % 2 ? tiles.length - 1 : -1;
   const rr = (X, Y, w, h, rad) => { x.beginPath(); x.moveTo(X + rad, Y); x.arcTo(X + w, Y, X + w, Y + h, rad); x.arcTo(X + w, Y + h, X, Y + h, rad); x.arcTo(X, Y + h, X, Y, rad); x.arcTo(X, Y, X + w, Y, rad); x.closePath(); };
   tiles.forEach(([ic, k, v], j) => {
-    const col = j === wide ? 0 : j % 2, row = Math.floor(j / 2), w = j === wide ? 920 : 450, X = 80 + col * 470, Y = 845 + row * 205;
+    const col = j === wide ? 0 : j % 2, row = Math.floor(j / 2), w = j === wide ? 920 : 450, X = 80 + col * 470, Y = 855 + row * 200;
     x.fillStyle = 'rgba(255,255,255,.1)'; rr(X, Y, w, 190, 40); x.fill();
     x.textAlign = 'left'; x.font = '54px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(ic, X + 34, Y + 74);
     x.font = F(500, 30); x.fillStyle = 'rgba(255,255,255,.65)'; x.fillText(k, X + 34, Y + 122);
@@ -7188,7 +7260,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v187';
+const APP_VER = 'gagyebu-v188';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
