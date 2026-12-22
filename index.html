@@ -1757,6 +1757,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
         <button class="link-row" data-go="cats" style="width:100%">카테고리 수정 <span>›</span></button>
         <button class="link-row hidden" id="app-status" style="width:100%">자동 기록 상태 (알림 읽기) <span>›</span></button>
         <button class="link-row" data-go="setup" style="width:100%">월급날 · 통장 · 문자 연결 <span>›</span></button>
+        <button class="link-row" id="st-resetup" style="width:100%"><span class="lr-t" id="st-resetup-t">단축어 다시 설정하기</span> <span>›</span></button>
         <button class="link-row" data-scan="tx" style="width:100%">빠진 내역 캡처로 넣기 <span>›</span></button>
         <button class="link-row" data-scan="assets" style="width:100%">자산 캡처로 맞추기 <span>›</span></button>
       </div>
@@ -6722,6 +6723,17 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
+const APP_VER = 'gagyebu-v181';
+let verAt = 0;
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
+  verAt = Date.now();
+  try {
+    const v = (/gagyebu-v\d+/.exec(await (await fetch('/sw.js', { cache: 'no-store' })).text()) || [])[0];
+    const busy = document.querySelector('.sheet.open') || ['setup', 'chat'].includes(S.tab) || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
+    if (v && v !== APP_VER && !busy) location.reload();
+  } catch (e) {}
+});
 document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && getToken() && !$('#app').classList.contains('hidden')) { try { await loadAll(); render(); } catch (e) {} } });
 
 $('#rv-body').addEventListener('click', e => {
@@ -6845,6 +6857,15 @@ window.appBack = () => {
 };
 // 다른 화면에서 설정의 일부 단계만 열기 (예: 시작하기 → 자동 기록 켜기)
 function openSetupFlow(flow) { S.setup = null; S.nextFlow = flow; go('setup'); }
+// 설정 → 단축어(자동 기록) 다시 설정하기: 연결이 끊겼거나 자동화를 지웠을 때, 따라하기 화면을 처음부터 다시
+if (PLATFORM === 'pc') $('#st-resetup').classList.add('hidden');
+else if (PLATFORM === 'android') $('#st-resetup-t').textContent = '자동 기록 다시 설정하기';
+$('#st-resetup').addEventListener('click', () => {
+  S.setup = null; S.nextFlow = PLATFORM === 'android' ? ['android'] : [2];
+  go('setup');
+  const d = setupDraft(); d.howOpen = { redo: true }; renderSetup();
+  if (IN_IOS_APP) iosLink(false);   // 이 기기 키도 새로 받아서 '연결이 끊겼어요'를 바로 풀어요
+});
 $('#st-body').addEventListener('click', async e => {
   const d = S.setup; if (!d) return;
   if (e.target.closest('#st-app-open')) { e.preventDefault(); location.href = appOpenLink(); return; }

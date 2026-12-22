@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'fill = 채우기만, submit = 채우고 심사 제출'
+        description: 'fill = 채우기만, submit = 채우고 심사 제출, status = 상태 보기만'
         required: true
         default: fill
       build:
