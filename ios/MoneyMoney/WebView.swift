@@ -42,7 +42,7 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
           window.GagyebuApp = {
             isApp: function(){ return true; },
             platform: function(){ return 'ios'; },
-            status: function(){ return JSON.stringify({ linked: linked, platform: 'ios' }); },
+            status: function(){ return JSON.stringify({ linked: linked, platform: 'ios', applePay: true }); },
             appleSignIn: function(mode){ post({ cmd: 'apple', mode: String(mode || 'login') }); },
             openAuth: function(u){ post({ cmd: 'auth', url: String(u) }); },
             closeAuth: function(){ post({ cmd: 'authClose' }); },

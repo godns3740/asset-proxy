@@ -26,6 +26,16 @@ export const INSTS = [
   { k: '네이버페이', re: /네이버\s?페이/ },
   { k: '토스', re: /토스\s?페이|토스\s?머니|^토스\s*$/m },
 ];
+// Apple Pay(지갑 앱) 카드 이름으로 카드사 찾기: '현대 Z work', '삼성 taptap O', '카카오뱅크 체크카드' 처럼 앞 글자가 회사 이름이에요
+const WALLET = [[/^현대/, '현대카드'], [/^삼성/, '삼성카드'], [/^신한/, '신한카드'], [/^(KB|국민)/i, 'KB국민카드'], [/^롯데/, '롯데카드'], [/^하나/, '하나카드'],
+  [/^우리/, '우리카드'], [/^(BC|비씨)/i, 'BC카드'], [/^(NH|농협)/i, 'NH농협카드'], [/^카카오\s?뱅크|^카카오/, '카카오뱅크'], [/^토스/, '토스뱅크'], [/^(케이|K)\s?뱅크/i, '케이뱅크']];
+export function instOfCard(name) {
+  const n = String(name || '').trim();
+  const hit = INSTS.find(x => x.re.test(n)) || null;
+  if (hit) return hit.k;
+  const w = WALLET.find(([re]) => re.test(n));
+  return w ? w[1] : null;
+}
 // 문자 앱 이름은 어느 은행인지 알려 주지 않아서 빼고 봐요
 const MSG_APP = /메시지|문자|Messages|messaging|카카오톡/i;
 
