@@ -693,6 +693,81 @@ html,body{font-family:'Pretendard Variable',Pretendard,Tossface,-apple-system,Bl
 .top:has(.back-btn){justify-content:flex-start}
 /* 채팅 탭 */
 .ch-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px}
+/* ─── 모아보기: 보고 싶은 걸 카드로 (AI가 조건을 정하고, 숫자는 기기에서 계산) ─── */
+.mv-h{display:flex;align-items:center;justify-content:space-between;margin:2px 0 10px}
+.mv-h b{font-size:17px}
+.mv-h button{font-size:13px;color:var(--sub);background:none;border:0;padding:6px}
+.mv-list{display:grid;gap:12px;margin-bottom:12px}
+.mv-card{position:relative;background:var(--surface);border-radius:20px;padding:16px 16px 14px;overflow:hidden}
+.mv-card .t{font-size:15px;font-weight:700;padding-right:34px}
+.mv-card .s{font-size:12px;color:var(--sub);margin-top:2px}
+.mv-card .v{font-size:24px;font-weight:800;letter-spacing:-.03em;margin-top:8px}
+.mv-card .v small{font-size:13px;font-weight:600;color:var(--sub);margin-left:6px;letter-spacing:0}
+.mv-card .x{position:absolute;right:10px;top:10px;width:30px;height:30px;border-radius:50%;background:var(--surface2);color:var(--sub);font-size:14px;display:none}
+.mv-list.edit .mv-card .x{display:grid;place-items:center}
+.mv-list.edit .mv-card{animation:mvWig .3s ease-in-out infinite alternate}
+@keyframes mvWig{from{transform:rotate(-.4deg)}to{transform:rotate(.4deg)}}
+.mv-empty{font-size:13px;color:var(--sub);text-align:center;padding:18px 0 6px}
+.mv-add{display:block;width:100%;padding:14px;border-radius:16px;border:1.5px dashed color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent);font-weight:700;font-size:15px;margin-bottom:24px}
+.mv-bars{display:flex;align-items:flex-end;gap:6px;height:130px;margin-top:14px}
+.mv-bars>div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;font-size:11px;color:var(--sub)}
+.mv-bars .pair{display:flex;gap:2px;align-items:flex-end;width:100%;flex:1;justify-content:center}
+.mv-bars i{display:block;flex:1;max-width:28px;border-radius:7px 7px 3px 3px;background:color-mix(in srgb,var(--accent) 30%,var(--surface2));transform-origin:bottom;animation:rcRise .6s cubic-bezier(.2,.8,.2,1) both}
+.mv-bars i.inc{background:color-mix(in srgb,#22c55e 55%,var(--surface2))}
+.mv-bars>div.on i:not(.inc){background:var(--accent)}
+.mv-bars>div.on{color:var(--text);font-weight:700}
+.mv-bars em{font-style:normal;font-size:10px;color:var(--sub);white-space:nowrap}
+.mv-leg{display:flex;gap:12px;font-size:12px;color:var(--sub);margin-top:10px}
+.mv-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.mv-line svg{display:block;width:100%;height:auto;margin-top:12px;overflow:visible}
+.mv-ax{display:flex;justify-content:space-between;font-size:11px;color:var(--sub);margin-top:6px}
+.mv-donut{display:flex;align-items:center;gap:16px;margin-top:12px}
+.mv-donut svg{flex:none;width:110px;height:110px}
+.mv-donut ul{list-style:none;margin:0;padding:0;flex:1;min-width:0;display:grid;gap:6px;font-size:13px}
+.mv-donut li{display:flex;align-items:center;gap:6px}
+.mv-donut li i{flex:none;width:9px;height:9px;border-radius:3px}
+.mv-donut li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mv-donut li b{font-weight:600;color:var(--sub)}
+.mv-rank{margin-top:12px;display:grid;gap:10px}
+.mv-rank div{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:center;font-size:14px}
+.mv-rank div>b:first-child{color:var(--sub);font-size:13px}
+.mv-rank span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mv-rank u{grid-column:2/4;text-decoration:none;display:block;height:5px;border-radius:5px;background:var(--surface2);overflow:hidden}
+.mv-rank u i{display:block;height:100%;border-radius:5px;background:var(--accent);transform-origin:left;animation:rcGrow .7s cubic-bezier(.2,.8,.2,1) both}
+.mv-nodata{font-size:13px;color:var(--sub);padding:18px 0 4px;text-align:center}
+.chat-view{margin:4px 0 12px}
+.chat-view .mv-card{background:var(--surface2)}
+.chat-view .mv-card :is(.mv-bars i,.mv-rank u){background-color:color-mix(in srgb,var(--accent) 22%,var(--surface))}
+.chat-view .btn{width:100%;margin-top:8px}
+.mv-sh{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;animation:mmIn .2s ease both}
+.mv-sh .in{width:100%;max-height:92vh;overflow:auto;background:var(--bg);border-radius:24px 24px 0 0;padding:16px 18px calc(var(--safe-b,0px) + 20px);animation:moSheetIn 380ms var(--mo-ease) both}
+.mv-sh .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.mv-sh .hd b{font-size:17px}
+.mv-sh .hd button{background:var(--surface);border:0;border-radius:12px;padding:8px 12px;color:var(--text);font-size:14px}
+.mv-ask{background:var(--surface);border-radius:18px;padding:14px}
+.mv-ask textarea{width:100%;min-height:64px;border:0;background:none;color:var(--text);font:inherit;font-size:16px;resize:none;outline:0}
+.mv-ask .row{display:flex;justify-content:flex-end;margin-top:6px}
+.mv-ask .row .btn{border-radius:999px;padding:10px 16px}
+.mv-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.mv-chips button{border:0;border-radius:999px;padding:8px 12px;font-size:13px;background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--text)}
+.mv-sec{font-size:13px;color:var(--sub);font-weight:600;margin:20px 0 8px}
+.mv-pre{display:grid;gap:2px;background:var(--surface);border-radius:18px;padding:6px}
+.mv-pre div{display:flex;align-items:center;gap:12px;padding:10px}
+.mv-pre div>i{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-style:normal;font-family:Tossface,sans-serif;font-size:20px;background:var(--surface2)}
+.mv-pre div>span{flex:1;min-width:0}
+.mv-pre div>span b{display:block;font-size:14px}
+.mv-pre div>span em{display:block;font-style:normal;font-size:12px;color:var(--sub)}
+.mv-pre div>button{flex:none;border:0;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.mv-pre div>button:disabled{opacity:.45}
+.mv-wait{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--sub);padding:16px 4px}
+.mv-prev{margin-top:14px}
+.mv-prev .btn{width:100%;margin-top:10px}
+/* 리캡 캐릭터: 머니 (돈주머니) + 손에 든 물건 */
+.rc-card .char.mascot{font-size:0;margin:18px auto 6px;width:150px;height:150px;position:relative;filter:drop-shadow(0 14px 28px rgba(0,0,0,.35))}
+.rc-card .char.mascot svg{width:100%;height:100%;animation:mcBob 2.6s ease-in-out infinite}
+.rc-card .char.mascot .acc{position:absolute;right:-2px;bottom:6px;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-family:Tossface,sans-serif;font-size:30px;background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.25);animation:rcPop .6s .35s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes mcBob{50%{transform:translateY(-5px) rotate(-2deg)}}
+
 .ch-acts button{background:var(--surface);border-radius:18px;padding:16px 14px;text-align:left;display:flex;flex-direction:column;gap:3px;transition:transform .08s}
 .ch-acts button:active{transform:scale(.97);background:var(--surface2)}
 .ch-acts i{font-style:normal;font-size:22px;margin-bottom:6px}
@@ -1713,6 +1788,10 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
     <section id="v-chat" data-view class="hidden">
       <div class="top"><h1>무엇을 도와드릴까요?</h1><button class="ai-chip" id="ai-chip" aria-label="이번 주 AI 토큰 사용량"><span class="ai-ring"><i></i></span><b id="ai-chip-t">AI 토큰</b></button></div>
       <div id="ch-home">
+        <div class="mv-h"><b>모아보기</b><button id="mv-edit">편집</button></div>
+        <div class="mv-list" id="mv-list"></div>
+        <button class="mv-add" id="mv-add">＋ 모아보기에 추가</button>
+        <div class="ch-ex-h">자주 쓰는 기능</div>
         <div class="ch-acts">
           <button data-act="add"><i>✏️</i><b>내역 직접 추가</b><span>손으로 바로 적어요</span></button>
           <button data-act="scan"><i>📷</i><b>사진으로 내역 넣기</b><span>앱 캡처를 읽어요</span></button>
@@ -5526,6 +5605,25 @@ function recapSlides(r) {
   out.push({ c: r.topCat ? r.topCat.color : '#3182f6', share: true, h: recapCard(r, month) });
   return out;
 }
+// 리캡 캐릭터 '머니': 1위 카테고리 색 돈주머니에 얼굴, 손에 든 물건(토스페이스)으로 별명을 보여 줘요
+function shadeHex(hex, k) { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex; const n = parseInt(m[1], 16); const f = c => Math.max(0, Math.min(255, Math.round(k < 0 ? c * (1 + k) : c + (255 - c) * k))); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(f).map(x => x.toString(16).padStart(2, '0')).join(''); }
+function mascotSVG(c) {
+  const body = /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#3182f6', dark = shadeHex(body, -0.28), lite = shadeHex(body, 0.35);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" aria-hidden="true">
+    <ellipse cx="80" cy="150" rx="40" ry="6" fill="#000" opacity=".18"/>
+    <path d="M80 44c-38 0-60 34-58 64 2 26 26 40 58 40s56-14 58-40c2-30-20-64-58-64z" fill="${body}"/>
+    <path d="M80 44c-38 0-60 34-58 64 1 10 5 18 11 24-3-30 14-74 47-84z" fill="${lite}" opacity=".45"/>
+    <path d="M58 22c8 10 36 10 44 0 4-5 12 2 8 9l-10 15H60L50 31c-4-7 4-14 8-9z" fill="${body}"/>
+    <rect x="56" y="42" width="48" height="10" rx="5" fill="${dark}"/>
+    <circle cx="80" cy="47" r="6" fill="#fde047" stroke="${dark}" stroke-width="2"/>
+    <ellipse cx="62" cy="92" rx="9" ry="11" fill="#fff"/><ellipse cx="98" cy="92" rx="9" ry="11" fill="#fff"/>
+    <circle cx="64" cy="94" r="5.5" fill="#1f2937"/><circle cx="100" cy="94" r="5.5" fill="#1f2937"/>
+    <circle cx="66" cy="91" r="2" fill="#fff"/><circle cx="102" cy="91" r="2" fill="#fff"/>
+    <ellipse cx="50" cy="110" rx="8" ry="5" fill="#fb7185" opacity=".55"/><ellipse cx="110" cy="110" rx="8" ry="5" fill="#fb7185" opacity=".55"/>
+    <path d="M72 110q8 8 16 0" fill="none" stroke="#1f2937" stroke-width="3.5" stroke-linecap="round"/>
+    <text x="80" y="138" text-anchor="middle" font-family="Pretendard, sans-serif" font-weight="800" font-size="16" fill="${dark}" opacity=".55">₩</text>
+  </svg>`;
+}
 // 공유 카드 칸: 금액 없이 (공유해도 괜찮게)
 function recapTiles(r) {
   const wd = r.cnt >= 5 ? '일월화수목금토'[r.wk.indexOf(Math.max(...r.wk))] + '요일' : '';
@@ -5541,7 +5639,7 @@ function recapTiles(r) {
 function recapCard(r, month) {
   const tiles = recapTiles(r), wide = tiles.length % 2 ? tiles.length - 1 : -1;
   return `<div class="rc-card" id="rc-card"><div class="top"><span>${esc(month)} 리캡</span><span>${esc(nameOf(r.who))}</span></div>
-    <div class="char">${r.ch}</div><div class="pre">이번 달 나는</div><div class="nick">${esc(r.nick)}</div>
+    <div class="char mascot">${mascotSVG(r.topCat ? r.topCat.color : '#3182f6')}<span class="acc">${r.ch}</span></div><div class="pre">이번 달 나는</div><div class="nick">${esc(r.nick)}</div>
     <div class="tiles">${tiles.map(([ic, k, v], j) => `<div class="tile${j === wide ? ' w' : ''}"><i>${ic}</i><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
     <div class="brand">MONEYMONEY · 머니머니</div></div>
     <div class="rc-acts"><button class="btn ghost" data-rc-close>닫기</button><button class="btn primary" data-rc-share>공유하기</button></div>`;
@@ -5580,8 +5678,12 @@ async function shareRecap(r) {
   x.fillStyle = 'rgba(255,255,255,.8)'; x.font = F(700, 38); x.textAlign = 'left'; x.fillText(`${month} 리캡`, 80, 120);
   x.textAlign = 'right'; x.fillText(nameOf(r.who), 1000, 120);
   x.textAlign = 'center'; x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 50; x.shadowOffsetY = 20;
-  x.font = '300px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(r.ch, 540, 500);
-  x.shadowColor = 'transparent'; x.font = F(500, 44); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillText('이번 달 나는', 540, 620);
+  try {
+    const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(mascotSVG(c));
+    await img.decode(); x.drawImage(img, 540 - 210, 150, 420, 420);
+  } catch (e) { x.font = '300px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(r.ch, 540, 500); }
+  x.shadowBlur = 30; x.shadowOffsetY = 10; x.fillStyle = '#fff'; x.beginPath(); x.arc(700, 500, 76, 0, Math.PI * 2); x.fill();
+  x.shadowColor = 'transparent'; x.font = '84px Tossface, sans-serif'; x.textBaseline = 'middle'; x.fillText(r.ch, 700, 506); x.textBaseline = 'alphabetic'; x.font = F(500, 44); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillText('이번 달 나는', 540, 620);
   x.font = F(800, 100); x.fillStyle = '#fff'; x.fillText(r.nick, 540, 735);
   const tiles = recapTiles(r), wide = tiles.length % 2 ? tiles.length - 1 : -1;
   const rr = (X, Y, w, h, rad) => { x.beginPath(); x.moveTo(X + rad, Y); x.arcTo(X + w, Y, X + w, Y + h, rad); x.arcTo(X + w, Y + h, X, Y + h, rad); x.arcTo(X, Y + h, X, Y, rad); x.arcTo(X, Y, X + w, Y, rad); x.closePath(); };
@@ -6158,17 +6260,211 @@ $('#rp-send').addEventListener('click', async () => {
 });
 $('#c-del').addEventListener('click', deleteCat);
 // ─── 말로 고치기 ─────────────────────────────────────────────
-const CH = { msgs: [], busy: false, proposal: null, shown: 0, pend: [] };
+
+// ─── 모아보기 ────────────────────────────────────────────────
+// 카드 설정(뷰)은 AI가 정하거나(make_view) 기본 목록에서 골라요. 숫자는 늘 이 기기에서 지금 내역으로 계산해요
+const MV_PRESETS = [
+  ['↕️', { title: '월별 수입과 지출', chart: 'bar', metric: 'both', group: 'month', months: 6 }, '이번 달 포함 최근 6달'],
+  ['🍩', { title: '이번 달 카테고리', chart: 'donut', metric: 'spend', group: 'category', months: 1 }, '어디에 얼마 썼는지 비율'],
+  ['📍', { title: '가장 많이 쓴 곳', chart: 'list', metric: 'spend', group: 'place', months: 1 }, '이번 달 가게 순위'],
+  ['📈', { title: '월별 쓴 돈', chart: 'line', metric: 'spend', group: 'month', months: 6 }, '그때그때 쓴 돈 추이'],
+  ['🛵', { title: '월별 배달비', chart: 'bar', metric: 'spend', group: 'month', months: 6, keywords: ['쿠팡이츠', '배달의민족', '배민', '요기요', '땡겨요'] }, '쿠팡이츠·배민·요기요'],
+  ['📅', { title: '요일별 쓴 돈', chart: 'bar', metric: 'spend', group: 'weekday', months: 3 }, '최근 3달'],
+  ['🕒', { title: '시간대별 결제', chart: 'bar', metric: 'count', group: 'hour', months: 3 }, '아침·점심·저녁 언제 자주'],
+  ['💳', { title: '결제수단별', chart: 'donut', metric: 'spend', group: 'payment', months: 1 }, '카드·이체 비율'],
+];
+const MV_EX = ['월별 점심 식대 보여줘', '배달비만 따로 보여줘', '무슨 요일에 돈을 제일 많이 써?', '카페에 쓴 돈 추이', '월급날 기준 순액'];
+const MV_SLOTS = [['아침', 5, 11], ['점심', 11, 14], ['오후', 14, 18], ['저녁', 18, 22], ['밤', 22, 29]];
+const mvViews = () => (((S.profile || {}).settings || {}).views || []).filter(v => v && v.title);
+const mvClean = v => { const o = {}; ['title', 'chart', 'metric', 'group', 'months', 'categories', 'keywords', 'timeFrom', 'timeTo', 'weekdays', 'includeFixed', 'note'].forEach(k => { if (v[k] !== undefined && v[k] !== null && !(Array.isArray(v[k]) && !v[k].length) && v[k] !== '') o[k] = v[k]; }); o.title = String(o.title || '내 카드').slice(0, 40); o.months = Math.max(1, Math.min(12, +o.months || 1)); return o; };
+const hm2m = s => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
+function mvCompute(v) {
+  const who = S.view && S.view !== 'together' ? S.view : S.me;
+  return withPerson(who, () => {
+    const cur = cycleOf(today()), n = Math.max(1, Math.min(12, +v.months || 1));
+    const keys = Array.from({ length: n }, (_, i) => ymShift(cur, i - n + 1));
+    const ranges = keys.map(k => ({ k, ...cycleRange(k) }));
+    const from = ranges[0].start, to = ranges[n - 1].end;
+    const kw = (v.keywords || []).map(x => normName(x)).filter(Boolean), cats = v.categories || [];
+    const tf = hm2m(v.timeFrom), tt = hm2m(v.timeTo), wds = v.weekdays || [];
+    const spendOk = t => t.type === '지출' && !isExcluded(t) && (v.includeFixed || !t.is_fixed);
+    const incOk = t => t.type === '수입' && !isSettle(t);
+    const list = S.tx.filter(t => {
+      if (t.date < from || t.date > to) return false;
+      if (v.metric === 'income' ? !incOk(t) : (v.metric === 'both' || v.metric === 'net') ? !(spendOk(t) || incOk(t)) : !spendOk(t)) return false;
+      if (cats.length && !cats.includes(t.category)) return false;
+      if (kw.length && !kw.some(k => normName(memoName(t)).includes(k))) return false;
+      if (wds.length && !wds.includes(parseD(t.date).getDay())) return false;
+      if (tf !== null || tt !== null) {
+        const m = hm2m(memoTime(t)); if (m === null) return false;
+        const a = tf ?? 0, b = tt ?? 1440;
+        if (a <= b ? (m < a || m > b) : (m < a && m > b)) return false;
+      }
+      return true;
+    });
+    const keyOf = t => {
+      switch (v.group) {
+        case 'month': return (ranges.find(r => t.date >= r.start && t.date <= r.end) || {}).k;
+        case 'category': return t.category || '기타';
+        case 'weekday': return '월화수목금토일'['1234560'.indexOf(String(parseD(t.date).getDay()))];
+        case 'hour': { const m = /^(\d{2}):/.exec(memoTime(t)); if (!m) return null; let h = +m[1]; if (h < 5) h += 24; return (MV_SLOTS.find(([, a, b]) => h >= a && h < b) || [])[0]; }
+        case 'place': return memoName(t).replace(/\s*\(.*\)$/, '').trim() || null;
+        case 'payment': return t.payment || '기타';
+        case 'card': return t.card || t.payment || '기타';
+        default: return '합계';
+      }
+    };
+    const agg = {};
+    list.forEach(t => {
+      const k = keyOf(t); if (k == null) return;
+      const a = (agg[k] = agg[k] || { spend: 0, income: 0, count: 0 });
+      if (incOk(t)) a.income += t.amount; else { a.spend += t.amount; a.count++; }
+    });
+    const val = a => v.metric === 'income' ? a.income : v.metric === 'count' ? a.count : v.metric === 'net' ? a.income - a.spend : a.spend;
+    let order;
+    if (v.group === 'month') order = keys.map(k => [k, monthName(cycleMonth(k)).replace(/^\d+년 /, '')]);
+    else if (v.group === 'weekday') order = [...'월화수목금토일'].map(d => [d, d]);
+    else if (v.group === 'hour') order = MV_SLOTS.map(([s]) => [s, s]);
+    else order = Object.keys(agg).sort((a, b) => val(agg[b]) - val(agg[a])).map(k => [k, k]);
+    const rows = order.map(([k, label]) => { const a = agg[k] || { spend: 0, income: 0, count: 0 }; return { k, label, value: val(a), spend: a.spend, income: a.income }; });
+    const total = v.metric === 'both' ? null : rows.reduce((s, r) => s + r.value, 0);
+    return { rows, total, n: list.length, keys };
+  });
+}
+const mvFmt = (v, x) => v.metric === 'count' ? `${x.toLocaleString('ko-KR')}번` : (x < 0 ? '-' : '') + W(Math.abs(x));
+const mvShort = x => { const a = Math.abs(x); return (x < 0 ? '-' : '') + (a >= 1e8 ? (a / 1e8).toFixed(1).replace(/\.0$/, '') + '억' : a >= 1e4 ? Math.round(a / 1e4) + '만' : a >= 1000 ? (a / 1000).toFixed(1).replace(/\.0$/, '') + '천' : String(a)); };
+function mvSub(v) {
+  if (v.note) return v.note;
+  const bits = [v.months > 1 ? `최근 ${v.months}달` : '이번 달'];
+  if ((v.categories || []).length) bits.push(v.categories.join('·'));
+  if ((v.keywords || []).length) bits.push(v.keywords.slice(0, 3).join('·'));
+  if (v.timeFrom || v.timeTo) bits.push(`${v.timeFrom || '00:00'}~${v.timeTo || '24:00'}`);
+  return bits.join(' · ');
+}
+const MV_COLORS = ['#3182f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#14b8a6', '#ec4899', '#94a3b8'];
+function mvBody(v, d) {
+  const rows = d.rows;
+  if (!d.n) return '<div class="mv-nodata">아직 조건에 맞는 내역이 없어요</div>';
+  if (v.chart === 'number' || v.group === 'none') return '';
+  if (v.chart === 'line' && rows.length > 1) {
+    const max = Math.max(1, ...rows.map(r => r.value)), min = Math.min(0, ...rows.map(r => r.value)), Wd = 300, H = 90;
+    const pts = rows.map((r, i) => [i / (rows.length - 1) * Wd, H - (r.value - min) / (max - min || 1) * H]);
+    return `<div class="mv-line"><svg viewBox="-6 -14 312 120" aria-hidden="true"><polyline points="${pts.map(p => p.map(x => x.toFixed(1)).join(',')).join(' ')}" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" style="stroke:var(--accent)"/>
+      ${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === pts.length - 1 ? 5 : 3.5}" style="fill:${i === pts.length - 1 ? 'var(--accent)' : 'var(--surface)'};stroke:var(--accent)" stroke-width="2"/><text x="${p[0].toFixed(1)}" y="${(p[1] - 9).toFixed(1)}" text-anchor="middle" font-size="10" style="fill:var(--sub)">${mvShort(rows[i].value)}</text>`).join('')}</svg>
+      <div class="mv-ax">${rows.map(r => `<span>${esc(r.label)}</span>`).join('')}</div></div>`;
+  }
+  if (v.chart === 'donut') {
+    const pos = rows.filter(r => r.value > 0), sum = pos.reduce((s, r) => s + r.value, 0) || 1;
+    const top = pos.slice(0, 5), rest = pos.slice(5).reduce((s, r) => s + r.value, 0);
+    const segs = [...top, ...(rest ? [{ label: '그 밖에', value: rest }] : [])];
+    let acc = 0; const C = 2 * Math.PI * 40;
+    const col = (r, i) => v.group === 'category' && r.label !== '그 밖에' ? catColor(r.label) : MV_COLORS[i % MV_COLORS.length];
+    return `<div class="mv-donut"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke-width="16" style="stroke:var(--surface2)"/>
+      ${segs.map((r, i) => { const len = r.value / sum * C, el = `<circle cx="50" cy="50" r="40" fill="none" stroke-width="16" stroke="${col(r, i)}" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}" transform="rotate(-90 50 50)"/>`; acc += len; return el; }).join('')}</svg>
+      <ul>${segs.map((r, i) => `<li><i style="background:${col(r, i)}"></i><span>${esc(r.label)}</span><b>${Math.round(r.value / sum * 100)}%</b></li>`).join('')}</ul></div>`;
+  }
+  if (v.chart === 'list' || !['month', 'weekday', 'hour'].includes(v.group) && v.chart !== 'bar') {
+    const top = rows.filter(r => r.value > 0).slice(0, 5), max = Math.max(1, ...top.map(r => r.value));
+    return `<div class="mv-rank">${top.map((r, i) => `<div><b>${i + 1}</b><span>${esc(r.label)}</span><b>${mvFmt(v, r.value)}</b><u><i style="width:${(r.value / max * 100).toFixed(1)}%"></i></u></div>`).join('')}</div>`;
+  }
+  const shown = ['month', 'weekday', 'hour'].includes(v.group) ? rows : rows.slice(0, 7);
+  const max = Math.max(1, ...shown.map(r => v.metric === 'both' ? Math.max(r.spend, r.income) : Math.abs(r.value)));
+  const hi = v.group === 'month' ? shown.length - 1 : shown.reduce((b, r, i) => (Math.abs(r.value) > Math.abs(shown[b].value) ? i : b), 0);
+  const h = x => Math.max(3, Math.abs(x) / max * 100).toFixed(1) + '%';
+  return `<div class="mv-bars">${shown.map((r, i) => `<div class="${i === hi ? 'on' : ''}"><em>${v.metric === 'both' || !r.value ? '' : mvShort(r.value)}</em><span class="pair">${v.metric === 'both' ? `<i class="inc" style="height:${h(r.income)}"></i><i style="height:${h(r.spend)}"></i>` : `<i style="height:${h(r.value)}"></i>`}</span>${esc(String(r.label).slice(0, 5))}</div>`).join('')}</div>
+    ${v.metric === 'both' ? '<div class="mv-leg"><span><i style="background:#22c55e"></i>들어온 돈</span><span><i style="background:var(--accent)"></i>쓴 돈</span></div>' : ''}`;
+}
+function mvCard(v, opt = {}) {
+  const d = mvCompute(v);
+  let big = '';
+  if (v.metric === 'both') { const last = d.rows[d.rows.length - 1] || { income: 0, spend: 0 }; big = `${mvFmt(v, last.income - last.spend)}<small>이번 달 남은 돈</small>`; }
+  else if (v.group === 'month' && d.rows.length > 1) {   // 평균은 내역이 있는 달만으로 (가계부를 쓰기 전 달은 빼요)
+    const has = d.rows.filter(r => r.value), avg = has.length ? d.total / has.length : 0;
+    big = `${mvFmt(v, Math.round(avg))}<small>한 달 평균${has.length < d.rows.length ? ` · ${has.length}달` : ''}</small>`;
+  }
+  else big = `${mvFmt(v, d.total)}${v.group !== 'none' && d.rows.length ? `<small>모두</small>` : ''}`;
+  return `<div class="mv-card"${opt.i != null ? ` data-mv="${opt.i}"` : ''}>${opt.i != null ? `<button class="x" data-mv-del="${opt.i}" aria-label="빼기">✕</button>` : ''}
+    <div class="t">${esc(v.title)}</div><div class="s">${esc(mvSub(v))}</div>${d.n ? `<div class="v">${big}</div>` : ''}${mvBody(v, d)}</div>`;
+}
+function renderMv() {
+  const el = $('#mv-list'); if (!el) return;
+  const vs = mvViews();
+  el.innerHTML = vs.length ? vs.map((v, i) => mvCard(v, { i })).join('') : '<div class="mv-empty">보고 싶은 걸 카드로 모아 둘 수 있어요<br>"월별 점심값 보여줘"처럼 말해도 돼요</div>';
+  $('#mv-edit').classList.toggle('hidden', !vs.length);
+  if (!vs.length) el.classList.remove('edit');
+  $('#mv-edit').textContent = el.classList.contains('edit') ? '완료' : '편집';
+  $('#mv-add').classList.toggle('hidden', readOnly());
+}
+async function mvSave(list) {
+  const settings = { ...((S.profile || {}).settings || {}), views: list.slice(0, 12) };
+  await api('profiles', { method: 'PATCH', body: { settings } }); S.profile.settings = settings;
+}
+async function mvAdd(v) {
+  if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
+  const list = mvViews();
+  if (list.length >= 12) return toast('모아보기는 12개까지예요. 하나를 빼고 추가해 주세요');
+  try { await mvSave([...list, mvClean(v)]); toast('모아보기에 추가했어요'); renderMv(); return true; } catch (e) { toast('저장 실패: ' + e.message); return false; }
+}
+$('#mv-edit').addEventListener('click', () => { $('#mv-list').classList.toggle('edit'); renderMv(); });
+$('#mv-list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-mv-del]'); if (!b) return;
+  const list = mvViews(); list.splice(+b.dataset.mvDel, 1);
+  try { await mvSave(list); renderMv(); } catch (er) { toast(er.message); }
+});
+// 모아보기에 추가: 말로 요청(AI) 또는 기본 카드 바로 넣기
+function openMvAdd() {
+  if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
+  const el = document.createElement('div'); el.className = 'mv-sh';
+  const have = new Set(mvViews().map(v => v.title));
+  el.innerHTML = `<div class="in" role="dialog" aria-modal="true" aria-label="모아보기에 추가">
+    <div class="hd"><button data-mv-close>닫기</button><b>모아보기에 추가</b><span style="width:52px"></span></div>
+    <div class="mv-ask"><textarea id="mv-q" rows="2" maxlength="200" placeholder="보고 싶은 내용을 적어 보세요. 여러 가지도 한 번에 요청할 수 있어요."></textarea>
+      <div class="row"><button class="btn primary small" id="mv-go">✨ AI로 만들기</button></div></div>
+    <div class="mv-chips">${MV_EX.map(x => `<button data-mv-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+    <div id="mv-out"></div>
+    <div class="mv-sec">AI 없이 바로 넣기 · 토큰 안 써요</div>
+    <div class="mv-pre">${MV_PRESETS.map(([ic, v, d], i) => `<div><i>${ic}</i><span><b>${esc(v.title)}</b><em>${esc(d)}</em></span><button data-mv-pre="${i}" ${have.has(v.title) ? 'disabled' : ''}>${have.has(v.title) ? '추가됨' : '추가'}</button></div>`).join('')}</div>
+  </div>`;
+  document.body.appendChild(el);
+  let preview = null;
+  const close = () => el.remove();
+  const go = async () => {
+    const q = $('#mv-q').value.trim(); if (!q) return toast('보고 싶은 내용을 적어 주세요');
+    if (aiQuota().left <= 0) { close(); return aiOutNotice(); }
+    const out = $('#mv-out');
+    out.innerHTML = '<div class="mv-wait"><span class="typing"><i></i><i></i><i></i></span> 요청을 살펴보고 있어요…</div>'; $('#mv-go').disabled = true;
+    try {
+      const r = await api('assistant', { method: 'POST', body: { messages: [{ role: 'user', content: '[모아보기] ' + q }] } });
+      setAi(r.ai);
+      if (!r.view) { out.innerHTML = `<div class="mv-wait">${esc(r.reply || '카드로 만들 수 없는 요청이에요. 다르게 말해 볼까요?')}</div>`; return; }
+      preview = mvClean(r.view);
+      out.innerHTML = `<div class="mv-prev">${mvCard(preview)}<button class="btn primary" id="mv-keep">모아보기에 추가</button></div>`;
+    } catch (e) { out.innerHTML = `<div class="mv-wait">⚠️ ${esc(e.message)}</div>`; }
+    finally { const b = $('#mv-go'); if (b) b.disabled = false; }
+  };
+  el.addEventListener('click', async e => {
+    if (e.target === el || e.target.closest('[data-mv-close]')) return close();
+    const ex = e.target.closest('[data-mv-ex]'); if (ex) { $('#mv-q').value = ex.dataset.mvEx; return go(); }
+    if (e.target.closest('#mv-go')) return go();
+    if (e.target.closest('#mv-keep') && preview) { if (await mvAdd(preview)) close(); return; }
+    const pb = e.target.closest('[data-mv-pre]');
+    if (pb && !pb.disabled) { pb.disabled = true; if (await mvAdd(MV_PRESETS[+pb.dataset.mvPre][1])) pb.textContent = '추가됨'; else pb.disabled = false; }
+  });
+}
+$('#mv-add').addEventListener('click', openMvAdd);
+const CH = { msgs: [], busy: false, proposal: null, view: null, shown: 0, pend: [] };
 function renderChat() {
   const log = $('#ch-log');
   log.innerHTML = CH.msgs.map((m, k) => `${m.imgs && m.imgs.length ? `<div class="chat-imgs${k >= CH.shown ? ' pop' : ''}">${m.imgs.map(u => `<img src="${u}" alt="보낸 사진">`).join('')}</div>` : ''}${m.text === '' ? '' : `<div class="chat-msg ${m.role === 'user' ? 'user' : 'bot'}${k >= CH.shown ? ' pop' : ''}">${esc(m.text != null ? m.text : m.content)}</div>${m.notice ? '<button class="btn ghost small ch-topup" data-ai-open>토큰 충전하기</button>' : ''}${m.spent ? `<div class="chat-cost">${m.spent.toLocaleString()} 토큰</div>` : ''}`}`).join('')
     + (CH.proposal ? `<div class="chat-prop"><div style="font-size:13px;font-weight:600;margin-bottom:4px">바꿀 내용</div>
         ${CH.proposal.changes.map((c, k) => `<label><input type="checkbox" data-ch-pick="${k}" ${c.on !== false ? 'checked' : ''}><span>${esc(c.label || `${c.action} ${c.table}`)}</span></label>`).join('')}
         <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost small" id="ch-skip" style="flex:1">안 할래요</button><button class="btn primary small" id="ch-apply" style="flex:1">적용</button></div></div>` : '')
+    + (CH.view ? `<div class="chat-view pop">${mvCard(CH.view)}<button class="btn primary small" id="ch-mv-keep">모아보기에 추가</button></div>` : '')
     + (CH.busy ? '<div class="chat-msg bot wait pop" aria-label="찾아보는 중"><span class="typing"><i></i><i></i><i></i></span></div>' : '');
   CH.shown = CH.msgs.length;
   const started = CH.msgs.length > 0;
   $('#ch-home').classList.toggle('hidden', started);
+  if (!started) renderMv();
   $('#ch-quick').classList.toggle('hidden', !started);
   $('#ch-send').disabled = CH.busy;
   if (started && S.tab === 'chat') requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }));
@@ -6227,7 +6523,7 @@ function chatAct(act) {
   if (act === 'scan') return openScan('tx');
   if (act === 'assets') return openScan('assets');
   if (act === 'goal') return openGoal();
-  if (act === 'new') { CH.msgs = []; CH.proposal = null; return renderChat(); }
+  if (act === 'new') { CH.msgs = []; CH.proposal = null; CH.view = null; return renderChat(); }
   go(act);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && b.closest('#v-chat')) chatAct(b.dataset.act); });
@@ -6285,6 +6581,7 @@ async function sendChat(text) {
   if (aiQuota().left <= 0) return aiOutNotice();
   if (files.length && readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
   if (CH.proposal) { CH.msgs.push({ role: 'assistant', content: '(제안은 적용하지 않았어요)' }); CH.proposal = null; }
+  CH.view = null;
   CH.pend = []; renderPend();
   let images = [], imgs = [];
   if (files.length) {
@@ -6312,6 +6609,7 @@ async function sendChat(text) {
     CH.msgs.push({ role: 'assistant', content: r.reply || '...', spent: r.spent });
     setAi(r.ai);
     CH.proposal = r.proposal && r.proposal.changes && r.proposal.changes.length ? r.proposal : null;
+    CH.view = r.view ? mvClean(r.view) : null;
   } catch (e) {
     if (e.data && e.data.needTokens) {   // 보낸 말과 사진은 입력칸으로 돌려놔요
       CH.msgs.pop(); setAi(e.data.ai);
@@ -6407,8 +6705,9 @@ async function applyChat() {
 $('#ch-send').addEventListener('click', () => sendChat($('#ch-text').value));
 // 엔터는 줄바꿈이에요. 보내기는 보내기 버튼으로만
 $('#ch-ex').addEventListener('click', e => { const b = e.target.closest('[data-ex]'); if (b) { $('#ch-text').value = b.dataset.ex; $('#ch-text').dispatchEvent(new Event('input')); $('#ch-text').focus(); } });
-$('#ch-log').addEventListener('click', e => {
+$('#ch-log').addEventListener('click', async e => {
   if (e.target.closest('#ch-apply')) applyChat();
+  else if (e.target.closest('#ch-mv-keep') && CH.view) { if (await mvAdd(CH.view)) { CH.view = null; CH.msgs.push({ role: 'assistant', content: '모아보기에 추가했어요. 채팅 첫 화면에서 볼 수 있어요.', local: true }); renderChat(); } }
   else if (e.target.closest('#ch-skip')) { CH.msgs.push({ role: 'assistant', content: '알겠어요. 바꾸지 않았어요.' }); CH.proposal = null; renderChat(); }
 });
 $('#ch-log').addEventListener('change', e => { const c = e.target.closest('[data-ch-pick]'); if (c && CH.proposal) CH.proposal.changes[+c.dataset.chPick].on = c.checked; });
@@ -6887,7 +7186,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v185';
+const APP_VER = 'gagyebu-v186';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
