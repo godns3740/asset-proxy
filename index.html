@@ -371,8 +371,9 @@ body.together .tabs,body.together .fab{display:none!important}
 .rc-bars i{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.22);overflow:hidden}
 .rc-bars i b{display:block;height:100%;width:0;background:#fff}
 .rc-bars i.done b{width:100%}
-.rc-bars i.now b{animation:rcBar 6s linear both}
+.rc-bars i.now b{animation:rcBar 7s linear both}
 @keyframes rcBar{to{width:100%}}
+@keyframes rcDraw{to{stroke-dashoffset:0}}
 .rc-x{position:absolute;right:12px;top:calc(var(--safe-t, 0px) + 24px);width:40px;height:40px;font-size:22px;color:#fff;z-index:2}
 .rc-slide{flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px 28px calc(var(--safe-b) + 40px);text-align:left;animation:rcIn .45s cubic-bezier(.2,.8,.2,1) both}
 @keyframes rcIn{from{opacity:0;transform:translateY(18px)}}
@@ -391,6 +392,38 @@ body.together .tabs,body.together .fab{display:none!important}
 .rc-card .facts{margin-top:16px;display:grid;gap:8px;font-size:14px;text-align:left;background:rgba(0,0,0,.18);border-radius:16px;padding:14px 16px}
 .rc-card .brand{margin-top:16px;font-size:12px;opacity:.7}
 .rc-acts{display:flex;gap:8px;margin-top:22px;position:relative;z-index:2}
+/* 리캡: 누적 그래프 · 순위 막대 · 요일 막대 */
+.rc-chart{margin-top:26px}
+.rc-chart svg{display:block;width:100%;height:auto;overflow:visible}
+.rc-leg{display:flex;gap:16px;justify-content:flex-end;font-size:13px;color:rgba(255,255,255,.7);margin-bottom:8px}
+.rc-leg i{display:inline-block;width:18px;height:3px;border-radius:3px;vertical-align:4px;margin-right:6px;background:var(--rc-c)}
+.rc-leg i.prev{background:rgba(255,255,255,.35)}
+.rc-ax{display:flex;justify-content:space-between;font-size:12px;color:rgba(255,255,255,.45);margin-top:8px}
+.rc-rank{margin-top:22px;display:grid;gap:16px;background:rgba(255,255,255,.06);border-radius:20px;padding:18px}
+.rc-rank .r{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start}
+.rc-rank .n{font-weight:800;font-size:17px;color:rgba(255,255,255,.55)}
+.rc-rank b{font-size:17px}
+.rc-rank .a{font-size:14px;color:rgba(255,255,255,.6);margin-top:2px}
+.rc-rank .bar{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:14px;font-weight:700;color:rgba(255,255,255,.6)}
+.rc-rank .bar i{display:block;height:8px;border-radius:8px;background:rgba(255,255,255,.22);transform-origin:left;animation:rcGrow .8s .2s cubic-bezier(.2,.8,.2,1) both}
+.rc-rank .r:first-child .bar i{background:var(--rc-c)}
+.rc-rank .r:first-child .bar{color:var(--rc-c)}
+@keyframes rcGrow{from{transform:scaleX(0)}}
+.rc-day{margin-top:22px;background:rgba(255,255,255,.06);border-radius:20px;padding:16px 18px}
+.rc-day .d{font-size:14px;color:rgba(255,255,255,.55);font-weight:600}
+.rc-day .row{display:flex;gap:12px;align-items:center;margin-top:12px}
+.rc-day .tm{border:1.5px solid var(--rc-c);color:var(--rc-c);border-radius:10px;padding:3px 8px;font-size:14px;font-weight:700;flex:none}
+.rc-day .row b{display:block;font-size:18px}
+.rc-day .row span{font-size:13px;color:rgba(255,255,255,.55)}
+.rc-wk{display:flex;gap:8px;align-items:flex-end;height:120px;margin-top:24px}
+.rc-wk div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;font-size:12px;color:rgba(255,255,255,.5)}
+.rc-wk i{display:block;width:100%;border-radius:8px 8px 4px 4px;background:rgba(255,255,255,.18);transform-origin:bottom;animation:rcRise .7s .15s cubic-bezier(.2,.8,.2,1) both}
+.rc-wk div.on i{background:var(--rc-c)}
+.rc-wk div.on{color:#fff;font-weight:700}
+@keyframes rcRise{from{transform:scaleY(0)}}
+.rc-pts{margin-top:18px;display:grid;gap:8px;font-size:15px;color:rgba(255,255,255,.75);line-height:1.5}
+.rc-pts div::before{content:'· ';color:rgba(255,255,255,.4)}
+.rc-pts em{font-style:normal;color:var(--rc-c);font-weight:700}
 .rc-acts .btn{flex:1}
 .h-recap{display:inline-block;margin:4px 0 14px;font-size:13px;font-weight:600;color:var(--accent)}
 
@@ -5394,21 +5427,79 @@ function recapData(key, who = S.me) {
     const ex = P.txs.filter(t => t.type === '지출' && !t.is_fixed && !isExcluded(t));
     const places = {};
     ex.forEach(t => { const n = memoName(t); if (!n || isTossUnknown(t) || NOT_PLACE.test(n)) return; const k = normName(n); (places[k] = places[k] || { name: n.replace(/\s*\(.*\)$/, ''), n: 0, sum: 0 }); places[k].n++; places[k].sum += t.amount; });
-    const top = Object.values(places).sort((a, b) => b.n - a.n || b.sum - a.sum)[0];
-    const topCat = cats[0] ? { name: cats[0][0], amt: cats[0][1], pct: P.variable > 0 ? Math.round(cats[0][1] / P.variable * 100) : 0, color: catColor(cats[0][0]) } : null;
-    return { key, who, P, PP, topCat, top: top && top.n >= 2 ? top : null, kept: P.salary ? P.income - P.fixed - P.variable : null, ...nickOf(topCat && topCat.name) };
+    const placeList = Object.values(places).sort((a, b) => b.n - a.n || b.sum - a.sum), top = placeList[0];
+    const pctOf = a => P.variable > 0 ? Math.round(a / P.variable * 100) : 0;
+    const topCat = cats[0] ? { name: cats[0][0], amt: cats[0][1], pct: pctOf(cats[0][1]), color: catColor(cats[0][0]) } : null;
+    const cats3 = cats.slice(0, 3).map(([name, amt]) => ({ name, amt, pct: pctOf(amt), ch: nickOf(name).ch }));
+    // 누적 그래프: 기간 첫날부터 하루씩 쌓은 쓴 돈 (그 전 달도 같은 날수만큼 겹쳐 봐요)
+    const cum = (S0, txs) => { const days = Math.round((parseD(S0.end) - parseD(S0.start)) / 864e5) + 1, by = new Array(days).fill(0);
+      txs.filter(t => t.type === '지출' && !t.is_fixed && !isExcluded(t)).forEach(t => { const k = Math.round((parseD(t.date) - parseD(S0.start)) / 864e5); if (k >= 0 && k < days) by[k] += t.amount; });
+      let s = 0; return by.map(v => (s += v)); };
+    const line = cum(P, P.txs), prevLine = PP.txs.length ? cum(PP, PP.txs) : null;
+    // 가장 크게 쓴 날, 그날 제일 큰 결제
+    const byDay = {}; ex.forEach(t => { (byDay[t.date] = byDay[t.date] || []).push(t); });
+    const bigDay = Object.entries(byDay).map(([d, l]) => ({ d, sum: l.reduce((s, t) => s + t.amount, 0), big: l.slice().sort((a, b) => b.amount - a.amount)[0] })).sort((a, b) => b.sum - a.sum)[0] || null;
+    // 요일·시간대
+    // 요일은 결제 횟수로 봐요 (병원비처럼 한 번 크게 쓴 날 때문에 한 요일만 튀지 않게)
+    const wk = new Array(7).fill(0), wkSum = new Array(7).fill(0); ex.forEach(t => { const k = parseD(t.date).getDay(); wk[k]++; wkSum[k] += t.amount; });
+    const slots = [['아침', 5, 11], ['점심', 11, 14], ['오후', 14, 18], ['저녁', 18, 22], ['밤', 22, 29]], slotN = {};
+    ex.forEach(t => { const m = /^(\d{2}):/.exec(memoTime(t)); if (!m) return; let h = +m[1]; if (h < 5) h += 24; const s = slots.find(([, a, b]) => h >= a && h < b); if (s) slotN[s[0]] = (slotN[s[0]] || 0) + 1; });
+    const slot = Object.entries(slotN).sort((a, b) => b[1] - a[1])[0] || null;
+    const days = line.length, perDay = days ? Math.round(P.variable / days) : 0;
+    return { key, who, P, PP, topCat, cats3, places3: placeList.filter(x => x.n >= 2).slice(0, 3), top: top && top.n >= 2 ? top : null, line, prevLine, bigDay, wk, wkSum, slot, cnt: ex.length, perDay,
+      kept: P.salary ? P.income - P.fixed - P.variable : null, ...nickOf(topCat && topCat.name) };
   });
 }
+// 누적 그래프 (이번 달 실선 + 그 전 달 점선). 높이는 둘 중 큰 값에 맞춰요
+function recapChart(r) {
+  const Wd = 300, H = 150, a = r.line, b = r.prevLine || [];
+  const max = Math.max(1, a[a.length - 1] || 0, b.length ? b[b.length - 1] : 0), n = Math.max(a.length, b.length, 2);
+  const pt = (v, i) => `${(i / (n - 1) * Wd).toFixed(1)},${(H - v / max * H).toFixed(1)}`;
+  const pa = a.map(pt).join(' '), pb = b.map(pt).join(' ');
+  const last = a.length - 1, lx = last / (n - 1) * Wd, ly = H - (a[last] || 0) / max * H;
+  const { start, end } = r.P, md = d => `${+d.slice(5, 7)}.${+d.slice(8, 10)}`;
+  return `<div class="rc-chart"><div class="rc-leg"><span><i></i>${esc(monthName(cycleMonth(r.key)))}</span>${b.length ? `<span><i class="prev"></i>그 전 달</span>` : ''}</div>
+    <svg viewBox="-4 -8 308 166" aria-hidden="true"><defs><linearGradient id="rcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--rc-c);stop-opacity:.35"/><stop offset="1" style="stop-color:var(--rc-c);stop-opacity:0"/></linearGradient></defs>
+      ${b.length ? `<polyline points="${pb}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2" stroke-dasharray="5 5" stroke-linejoin="round"/>` : ''}
+      <polygon points="0,${H} ${pa} ${lx.toFixed(1)},${H}" fill="url(#rcg)"/>
+      <polyline points="${pa}" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" pathLength="1" style="stroke:var(--rc-c);stroke-dasharray:1;stroke-dashoffset:1;animation:rcDraw 1.2s .2s ease-out forwards"/>
+      <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="5" stroke="#fff" stroke-width="2" style="fill:var(--rc-c)"/></svg>
+    <div class="rc-ax"><span>${md(start)}</span><span>${md(end)}</span></div></div>`;
+}
+const wdName = d => '일월화수목금토'[parseD(d).getDay()];
 function recapSlides(r) {
   const month = monthName(cycleMonth(r.key)), out = [];
   const diff = r.PP.variable ? r.P.variable - r.PP.variable : 0;
-  out.push({ c: '#3182f6', h: `<div class="rc-k">${esc(month)} 리캡</div><div class="rc-t">지난 한 달을<br>요약했어요</div><div class="rc-s">그때그때 쓴 돈 <b style="color:#fff">${W(r.P.variable)}</b>${diff ? `<br>그 전 달보다 ${W(Math.abs(diff))} ${diff < 0 ? '덜 썼어요 👏' : '더 썼어요'}` : ''}</div>` });
-  if (r.topCat) {
-    const eq = /카페|커피/.test(r.topCat.name) ? ['아메리카노', 4500, '잔', '☕'] : ['치킨', 20000, '마리', '🍗'];
-    const n = Math.floor(r.topCat.amt / eq[1]);
-    out.push({ c: r.topCat.color, h: `<div class="rc-big">${r.ch}</div><div class="rc-k">가장 많이 쓴 곳</div><div class="rc-t"><em>${esc(r.topCat.name)}</em>에<br>${W(r.topCat.amt)} 썼어요</div><div class="rc-s">쓴 돈의 ${r.topCat.pct}%${n >= 1 ? ` · ${eq[3]} ${eq[0]} ${n}${eq[2]} 값이에요` : ''}</div>` });
+  // 1. 한 달 요약 + 누적 그래프
+  out.push({ c: '#3182f6', h: `<div class="rc-k">${esc(month)} 리캡</div>
+    <div class="rc-t">${diff ? `그 전 달보다<br><em>${W(Math.abs(diff))}</em> ${diff < 0 ? '덜 썼어요 👏' : '더 썼어요'}` : `그때그때 쓴 돈<br><em>${W(r.P.variable)}</em>`}</div>
+    <div class="rc-s">${diff ? `그때그때 쓴 돈 <b style="color:#fff">${W(r.P.variable)}</b> · ` : ''}하루 평균 ${W(r.perDay)} · ${r.cnt}번 결제</div>
+    ${r.line.length > 1 ? recapChart(r) : ''}` });
+  // 2. 많이 쓴 카테고리 1~3위
+  if (r.cats3.length) {
+    const c0 = r.cats3[0], eq = /카페|커피/.test(c0.name) ? ['아메리카노', 4500, '잔', '☕'] : ['치킨', 20000, '마리', '🍗'], k = Math.floor(c0.amt / eq[1]);
+    out.push({ c: r.topCat.color, h: `<div class="rc-k">🔍 이렇게 썼어요</div><div class="rc-t">${r.ch} <em>${esc(c0.name)}</em>에<br>제일 많이 썼어요</div>
+      <div class="rc-rank">${r.cats3.map((c, j) => `<div class="r"><span class="n">${j + 1}</span><div><b>${c.ch} ${esc(c.name)}</b><div class="a">${W(c.amt)}</div><div class="bar"><i style="width:${Math.max(4, c.pct * 0.75)}%"></i>${c.pct}%</div></div></div>`).join('')}</div>
+      ${k >= 1 ? `<div class="rc-pts"><div>${esc(c0.name)}에 쓴 돈은 ${eq[3]} ${eq[0]} <em>${k}${eq[2]}</em> 값이에요</div></div>` : ''}` });
   }
-  if (r.top) out.push({ c: '#22c55e', h: `<div class="rc-big">📍</div><div class="rc-k">제일 자주 간 곳</div><div class="rc-t"><em>${esc(r.top.name)}</em>에<br>${r.top.n}번 갔어요</div><div class="rc-s">모두 ${W(r.top.sum)}</div>` });
+  // 3. 자주 간 곳 1~3위
+  if (r.places3.length) out.push({ c: '#22c55e', h: `<div class="rc-k">📍 자주 간 곳</div><div class="rc-t"><em>${esc(r.places3[0].name)}</em>에<br>${r.places3[0].n}번 갔어요</div>
+    <div class="rc-rank">${r.places3.map((p, j) => `<div class="r"><span class="n">${j + 1}</span><div><b>${esc(p.name)}</b><div class="a">${p.n}번 · ${W(p.sum)}</div></div></div>`).join('')}</div>` });
+  // 4. 가장 크게 쓴 날
+  if (r.bigDay) {
+    const d = r.bigDay, bt = memoTime(d.big);
+    out.push({ c: '#f97316', h: `<div class="rc-k">💸 가장 크게 쓴 날</div><div class="rc-t"><em>${+d.d.slice(5, 7)}월 ${+d.d.slice(8, 10)}일 ${wdName(d.d)}요일</em>에<br>${W(d.sum)} 썼어요</div>
+      <div class="rc-day"><div class="d">그날 제일 큰 결제</div><div class="row">${bt ? `<span class="tm">${bt}</span>` : ''}<div><b>${W(d.big.amount)}</b><span>${esc(memoName(d.big).replace(/\s*\(.*\)$/, '') || d.big.category)} · ${esc(d.big.category)}</span></div></div></div>` });
+  }
+  // 5. 언제 많이 썼는지 (요일 · 시간대)
+  if (r.cnt >= 5) {
+    const mx = Math.max(...r.wk), wi = r.wk.indexOf(mx), names = '일월화수목금토';
+    const order = [1, 2, 3, 4, 5, 6, 0];   // 월요일부터
+    out.push({ c: '#a78bfa', h: `<div class="rc-k">🕒 결제로 본 내 한 달</div><div class="rc-t">${mx >= 1.25 * (r.cnt / 7) ? `주로 <em>${names[wi]}요일</em>에<br>자주 결제했어요` : `요일 가리지 않고<br><em>고르게</em> 썼어요`}</div>
+      <div class="rc-wk">${order.map(k => `<div class="${k === wi ? 'on' : ''}"><i style="height:${mx ? Math.max(4, r.wk[k] / mx * 100) : 4}%"></i>${names[k]}</div>`).join('')}</div>
+      <div class="rc-pts">${r.slot ? `<div><em>${r.slot[0]}</em> 시간에 제일 자주 결제했어요 (${r.slot[1]}번)</div>` : ''}<div>${names[wi]}요일에 ${mx}번, 모두 ${W(r.wkSum[wi])} 썼어요</div></div>` });
+  }
+  // 6. 남긴 돈
   if (r.kept !== null) out.push(r.P.goal
     ? (r.P.remain >= 0
       ? { c: '#fbbf24', h: `<div class="rc-big">🐷</div><div class="rc-k">남기기 목표</div><div class="rc-t">${W(r.P.goal)} 남기기<br><em>성공!</em> 🎉</div><div class="rc-s">실제로 ${W(r.kept)} 남겼어요</div>` }
@@ -5435,7 +5526,7 @@ function openRecap(key, who = S.view && S.view !== 'together' ? S.view : S.me) {
     el.innerHTML = `<div class="rc-bars">${slides.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'now' : ''}"><b></b></i>`).join('')}</div><button class="rc-x" aria-label="닫기">✕</button>
       ${sl.share ? '' : '<div class="rc-tap"><button aria-label="이전" data-rc="-1"></button><button aria-label="다음" data-rc="1"></button></div>'}
       <div class="rc-slide" style="--rc-c:${sl.c}">${sl.h}</div>`;
-    if (!sl.share) timer = setTimeout(() => show(i + 1), 6000);
+    if (!sl.share) timer = setTimeout(() => show(i + 1), 7000);
     else el.querySelector('.rc-bars i.now').className = 'done';
   };
   el.addEventListener('click', e => {
@@ -6754,7 +6845,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v183';
+const APP_VER = 'gagyebu-v184';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
