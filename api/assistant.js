@@ -46,6 +46,9 @@ function systemPrompt(me, people, today) {
 - 결제를 취소하고 돌려받은 환불 입금은 지우지 말고, 그 입금을 category '정산', subcategory '정산:<원래 결제 id>' 로 바꾸자고 제안해요. 그러면 수입에서 빠지고 원래 결제와 상쇄돼요. 결제·환불 둘 다 지우는 건 사용자가 원할 때만 해요.
 - 가계부·소비·수입·자산·이 앱 사용법과 관계없는 부탁(일반 상식, 날씨, 코딩, 글쓰기, 번역, 잡담 등)은 도구를 쓰지 말고 한 문장으로 정중히 거절한 뒤, 대신 물어볼 만한 가계부 질문 예시를 하나 들어 줘요. 돈 관리 고민(저축, 예산 짜기 등)은 사용자 데이터를 바탕으로 짧게 도와줘요.
 - 금액이나 내역을 물어보기만 하면 찾아서 짧게 답하고 제안은 하지 않아요.
+- "~별로 보여줘", "그래프", "추이", "비교해서 보고 싶어"처럼 모아서 보고 싶어 하면 make_view 를 한 번 불러 카드를 만들어요. 말이 "[모아보기]"로 시작하면 꼭 make_view 로 답해요.
+  카테고리 조건이 필요하면 먼저 list_categories 로 실제 이름을 확인해요. 시간대 말은 이렇게 바꿔요: 아침 05:00~11:00, 점심 11:00~14:30, 저녁 17:00~22:00, 밤 22:00~05:00.
+  기간 말이 없으면 월별은 6달, 나머지는 이번 달(1)이에요.
 - 사진이 함께 오면 사용자가 사진과 같이 한 말을 먼저 따라요 (예: "이거 반반 나눈 거야", "이 중에 쿠팡만 넣어줘", "이 영수증 뭐 샀는지 알려줘").
   말이 "사진 속 내역을 읽어서 넣을 것을 제안해줘" 뿐이면 사진의 거래(은행·카드 앱 캡처, 영수증 등)를 읽어 transactions create 로 제안해요.
   넣기 전에 find_transactions 로 같은 날짜·금액이 이미 있는지 확인하고, 이미 있는 건 빼고 몇 건이 이미 있었는지 말해 줘요. 사진에서 날짜를 못 읽으면 물어봐요.
@@ -96,7 +99,7 @@ export default async function handler(req, res) {
     const people = (Array.isArray(profs) ? profs : []).map(p => `${p.owner} = ${p.display_name || p.owner}`).join(', ') || me;
     const ownerOf = o => { const who = o || me; if (!canSee(req, who)) throw new Error(`볼 수 없는 사용자예요: ${who}`); return who; };
     const rows = async path => { const r = await db(path); const d = await r.json(); if (!r.ok) throw new Error(d && d.message); return d; };
-    let proposal = null;
+    let proposal = null, view = null;
 
     const ownerProp = { type: 'string', description: '누구 데이터인지 (owner). 비우면 지금 사용자' };
     const tools = [
@@ -154,6 +157,24 @@ export default async function handler(req, res) {
         } },
         run: async a => { proposal = { summary: a.summary, changes: a.changes || [] }; return '사용자 화면에 제안을 보여 줬어요. 적용 버튼을 눌러야 반영돼요. 무엇을 바꾸는지 한두 문장으로 말하고 끝내요.'; },
       }),
+      betaTool({
+        name: 'make_view', description: '보고 싶은 내용을 그래프·목록 카드로 만들어 보여 줘요. 숫자는 앱이 사용자 기기에서 직접 계산해요 (데이터를 미리 찾을 필요 없음). 사용자는 카드를 모아보기에 추가할 수 있어요.',
+        inputSchema: { type: 'object', required: ['title', 'chart', 'metric', 'group', 'months'], additionalProperties: false, properties: {
+          title: { type: 'string', description: '카드 제목 (짧게, 예: "월별 점심 식대")' },
+          chart: { type: 'string', enum: ['bar', 'line', 'donut', 'list', 'number'], description: 'bar 막대, line 꺾은선, donut 비율 원, list 순위 목록, number 숫자 하나' },
+          metric: { type: 'string', enum: ['spend', 'income', 'both', 'net', 'count'], description: 'spend 쓴 돈, income 들어온 돈, both 들어온 돈과 쓴 돈 나란히, net 들어온 돈-쓴 돈, count 결제 횟수' },
+          group: { type: 'string', enum: ['month', 'category', 'weekday', 'hour', 'place', 'payment', 'card', 'none'], description: '무엇별로 나눌지 (month 는 월급날 기준 한 달)' },
+          months: { type: 'integer', minimum: 1, maximum: 12, description: '최근 몇 달 (이번 달 포함)' },
+          categories: { type: 'array', items: { type: 'string' }, description: '이 카테고리만 (list_categories 의 이름 그대로). 비우면 전부' },
+          keywords: { type: 'array', items: { type: 'string' }, description: '가게 이름에 이 글자가 들어간 것만 (예: 쿠팡이츠, 배민, 스타벅스)' },
+          timeFrom: { type: 'string', description: '이 시각부터 (HH:MM, 예: 점심은 11:00)' },
+          timeTo: { type: 'string', description: '이 시각까지 (HH:MM, 예: 점심은 14:30)' },
+          weekdays: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 }, description: '이 요일만 (0 일요일 ~ 6 토요일)' },
+          includeFixed: { type: 'boolean', description: '고정지출도 넣을지 (기본 빼요)' },
+          note: { type: 'string', description: '카드 아래 한 줄 설명 (어떤 조건인지)' },
+        } },
+        run: async a => { view = a; return '사용자 화면에 카드를 보여 줬어요. 무엇을 보여 주는지 한 문장으로만 말하고 끝내요. 숫자는 말하지 마요 (앱이 계산해요).'; },
+      }),
     ];
 
     res.statusCode = 200;
@@ -179,7 +200,7 @@ export default async function handler(req, res) {
     const ai = await getQuota(me).catch(() => null);
     if (!final || final.stop_reason === 'refusal') return send(200, { reply: '이 요청은 도와드리기 어려워요.', proposal: null, ai, spent: units });
     const reply = final.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
-    return send(200, { reply: reply || (proposal ? proposal.summary : '다시 말씀해 주세요.'), proposal, ai, spent: units });
+    return send(200, { reply: reply || (proposal ? proposal.summary : view ? `${view.title} 카드를 만들었어요.` : '다시 말씀해 주세요.'), proposal, view, ai, spent: units });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return send(500, { message: 'ANTHROPIC_API_KEY 가 올바르지 않아요' });
     if (e instanceof Anthropic.RateLimitError) return send(429, { message: '잠시 후 다시 시도해 주세요' });
