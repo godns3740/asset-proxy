@@ -93,6 +93,22 @@ def main():
     app = get(f'/v1/apps?filter[bundleId]={BUNDLE}')['data'][0]
     aid = app['id']
     say(f"앱: {app['attributes']['name']} ({aid})")
+    if MODE == 'status':   # 읽기만: 빌드 처리 상태·테스트 그룹·심사 상태
+        for b in get(f'/v1/builds?filter[app]={aid}&sort=-uploadedDate&limit=5')['data']:
+            a = b['attributes']
+            say(f"빌드 {a.get('version')}: {a.get('processingState')} · 올린 시각 {a.get('uploadedDate')} · 만료 {a.get('expired')} · 암호화 {a.get('usesNonExemptEncryption')}")
+            try:
+                d = get(f"/v1/builds/{b['id']}/buildBetaDetail")['data']['attributes']
+                say(f"   테스트플라이트: 내부 {d.get('internalBuildState')} · 외부 {d.get('externalBuildState')}")
+            except Exception as e:
+                say(f'   테스트플라이트 상태 못 읽음 {e}')
+        for g in get(f'/v1/apps/{aid}/betaGroups')['data']:
+            ga = g['attributes']
+            ids = [x['attributes'].get('version') for x in get(f"/v1/betaGroups/{g['id']}/builds?limit=10").get('data', [])]
+            say(f"그룹 {ga.get('name')}: 내부 {ga.get('isInternalGroup')} · 모든 빌드 {ga.get('hasAccessToAllBuilds')} · 빌드 {ids}")
+        for v in get(f'/v1/apps/{aid}/appStoreVersions?limit=3')['data']:
+            say(f"버전 {v['attributes']['versionString']}: {v['attributes'].get('appStoreState')}")
+        return
 
     # ── 앱 정보: 카테고리, 부제, 개인정보 처리방침 URL, 나이 등급
     infos = get(f'/v1/apps/{aid}/appInfos')['data']
