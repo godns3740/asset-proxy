@@ -2,7 +2,7 @@ import { requireAuth } from './_auth.js';
 import { parseSms, pickCategory } from './_sms-parse.js';
 import { parsePush } from './_push-parse.js';
 import { recordMissed } from './_support.js';
-import { instOf, cardOf, applyMyCards, billPaidText } from './_inst.js';
+import { instOf, instOfCard, cardOf, applyMyCards, billPaidText } from './_inst.js';
 import { findSettleTarget, SETTLE_CAT } from './_settle.js';
 import { expectedPayday, addDays, ymShift } from './_budget.js';
 
@@ -192,7 +192,25 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed', message: '방법(메소드)을 POST로 설정해 주세요' });
 
   const body = req.body;
-  const text = typeof body === 'string' ? body : (body?.text || body?.message || '');
+  let text = typeof body === 'string' ? body : (body?.text || body?.message || '');
+  // 아이폰 앱의 'Apple Pay 결제 기록' 동작: 단축어 자동화(거래 → Apple Pay로 결제할 때)가 금액·가게·카드 이름을 보내요
+  const applePay = body && typeof body === 'object' && body.source === 'applepay';
+  let apP = null;
+  if (applePay) {
+    const rawAmt = String(body.amount ?? '').trim(), merchant = String(body.merchant || '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Apple Pay';
+    const card = String(body.card || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    // 원화만: '₩2,500', '2,500원', '2500' 은 되고 '$11.50' 처럼 다른 돈은 기록하지 않아요
+    if (/[$€£¥]|USD|EUR|JPY/i.test(rawAmt)) return res.status(422).json({ ok: false, message: '원화 결제만 기록해요' });
+    const amount = Math.round(Number(rawAmt.replace(/[^\d.]/g, '')) || 0);
+    if (!(amount > 0)) return res.status(422).json({ ok: false, message: '금액을 읽지 못했어요' });
+    const k = new Date(Date.now() + 9 * 3600e3);
+    text = `${card} 승인 ${amount.toLocaleString('ko-KR')}원 ${merchant}`;
+    const issuer = instOfCard(card);
+    apP = { ok: true, labeled: true, kind: '승인', isCancel: false, type: '지출', amount, date: k.toISOString().slice(0, 10),
+      time: `${String(k.getUTCHours()).padStart(2, '0')}:${String(k.getUTCMinutes()).padStart(2, '0')}`, merchant,
+      payment: /체크/.test(card) || (issuer && !/카드$/.test(issuer)) ? '체크카드' : '신용카드',   // 은행 카드(카카오뱅크·토스뱅크)는 체크카드
+      isSelfTransfer: false, isSafebox: false, balance: null, bank: issuer || '', card, isCardSms: true };
+  }
   const base = `${SUPABASE_URL}/rest/v1`;
   const me = req.owner, mine = `&owner=eq.${enc(me)}`;
   const profile = await loadProfile(base, me);
@@ -211,7 +229,7 @@ export default async function handler(req, res) {
     } catch (e) { /* 표시를 못 해도 응답은 */ }
     return res.status(200).json({ ok: true, test: true, message: '연결 테스트 문자를 받았어요' });
   }
-  let p = parseSms(text, undefined, { ownerName: profile.owner_name });
+  let p = apP || parseSms(text, undefined, { ownerName: profile.owner_name });
   // 안드로이드 연결 앱이 보낸 은행·카드 앱 푸시: 문구가 앱마다 달라서 AI로 읽음 (은행 문자 [Web발신]은 문자 규칙 그대로)
   const fromApp = body && typeof body === 'object' && body.source === 'android';
   const appName = fromApp ? String(body.app || '').slice(0, 40) : '';
@@ -219,7 +237,7 @@ export default async function handler(req, res) {
   const looksMoney = MONEY_AMOUNT.test(text) && MONEY_WORD.test(text);
   // 항목 이름으로 정확히 읽힌 카드 알림(하나카드 RCS 등)은 AI를 다시 부르지 않음
   const sure = p.ok && p.labeled && !WEAK_MERCHANT.test(p.merchant || '');
-  if (!sure && ((fromApp && !/Web\s*발신/.test(text)) || (looksMoney && (!p.ok || WEAK_MERCHANT.test(p.merchant || ''))))) {
+  if (!applePay && !sure && ((fromApp && !/Web\s*발신/.test(text)) || (looksMoney && (!p.ok || WEAK_MERCHANT.test(p.merchant || ''))))) {
     const ai = await parsePush(text, profile.owner_name, appName);
     if (ai && (ai.ok || !p.ok)) p = ai;
   }
@@ -268,8 +286,8 @@ export default async function handler(req, res) {
     const hasCheck = Object.entries(profile.settings.cards || {}).some(([k, v]) => v && !v.same && (v.kind === 'check' || (!v.kind && k === '체크카드')) && instGuess && (v.issuer === instGuess || k.startsWith(instGuess)));
     const tx = { date: p.date, type: p.type, category, payment: guessPayment(p, ruleCategory, fixedHit, hasCheck), memo, amount: p.amount, is_fixed: !!fixedHit, owner: me };
     // 어느 은행·카드 알림인지(source), 어느 카드인지(card), 문자/앱 알림(via) — docs/supabase-cards.sql 의 칸
-    const via = fromApp && !/Web\s*발신/.test(text) ? 'push' : 'sms';
-    const source = instOf(text, appName) || (p.bank || null);
+    const via = applePay ? 'applepay' : fromApp && !/Web\s*발신/.test(text) ? 'push' : 'sms';
+    const source = applePay ? (p.bank || null) : instOf(text, appName) || (p.bank || null);
     Object.assign(tx, { source, via, card: cardOf(text, tx.payment, source) });
     // 처음 설정에서 등록한 카드로 신용/체크 바로잡기 (체크카드 문자에도 '일시불'이 찍히는 카드사가 있어서)
     Object.assign(tx, applyMyCards(tx, text, source, profile.settings.cards));
@@ -412,7 +430,7 @@ export default async function handler(req, res) {
         if (!twin.card && tx.card) fix.card = tx.card;
         if (!twin.source && tx.source) fix.source = tx.source;
         if (Object.keys(fix).length) await fetch(`${base}/transactions?id=eq.${twin.id}`, { method: 'PATCH', headers: headers(), body: JSON.stringify(fix) });
-        return res.status(200).json({ ok: true, duplicate: true, id: twin.id, message: `이미 기록됨 (${via === 'push' ? '문자' : '앱 알림'}로 먼저 옴): ${p.merchant} ${won(p.amount)}` });
+        return res.status(200).json({ ok: true, duplicate: true, id: twin.id, message: `이미 기록됨 (${({ sms: '문자', push: '앱 알림', applepay: 'Apple Pay' })[twin.via] || '다른 알림'}로 먼저 옴): ${p.merchant} ${won(p.amount)}` });
       }
     }
 

@@ -415,9 +415,16 @@ export default async function handler(req, res) {
       if (!ur.ok) return fail(res, 500, '저장하지 못했어요');
       return res.status(201).json({ ok: true, email });
     }
+    if (action === 'sms-status') {
+      // 기기별 문자 기록 키가 살아 있는지 (값은 안 보내요). 아이폰 앱이 키를 잃었으면 앱이 알아서 다시 연결하는 데 써요
+      const rows = await db(`app_tokens?select=label&owner=eq.${enc(me)}&kind=eq.sms`).then(r => r.json()).catch(() => []);
+      const labels = [...new Set((Array.isArray(rows) ? rows : []).map(r => r.label))];
+      return res.status(200).json({ ok: true, ios: labels.includes('아이폰 앱'), android: labels.includes('안드로이드'), shortcut: labels.includes('단축어') });
+    }
     if (action === 'sms-token') {
       // 기기마다 키가 따로: 아이폰 단축어('단축어')와 안드로이드 연결 앱('안드로이드'). 같은 기기의 예전 키만 사용 중지
-      const label = (req.body || {}).device === 'android' ? '안드로이드' : '단축어';
+      // 아이폰 앱 키는 '아이폰 앱'으로 따로: 예전엔 주소 방식 단축어와 이름이 같아서, 한쪽을 새로 만들면 다른 쪽이 끊겼어요
+      const dev = (req.body || {}).device, label = dev === 'android' ? '안드로이드' : dev === 'ios' ? '아이폰 앱' : '단축어';
       await db(`app_tokens?owner=eq.${enc(me)}&kind=eq.sms&label=eq.${enc(label)}`, { method: 'DELETE' });
       return res.status(201).json({ ok: true, token: await issueToken(me, 'sms', label) });
     }

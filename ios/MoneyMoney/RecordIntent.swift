@@ -34,6 +34,37 @@ struct RecordBankMessage: AppIntent {
     }
 }
 
+/// 단축어 동작 'Apple Pay 결제 기록': 단축어 앱 → 자동화 → 거래(Apple Pay로 결제할 때) → 즉시 실행 → 이 동작.
+/// 금액·판매자·카드 또는 패스를 '단축어 입력'에서 골라 넣어요. 문자를 기다리지 않고 결제하자마자 기록돼요.
+struct RecordApplePay: AppIntent {
+    static let title: LocalizedStringResource = "Apple Pay 결제 기록"
+    static let description = IntentDescription("Apple Pay 결제를 머니머니 가계부에 바로 기록해요.")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "금액") var amount: String
+    @Parameter(title: "가게") var merchant: String?
+    @Parameter(title: "카드") var card: String?
+
+    static var parameterSummary: some ParameterSummary { Summary("\(\.$merchant)에서 \(\.$card)로 \(\.$amount) 결제 머니머니에 기록") }
+
+    func perform() async throws -> some IntentResult {
+        let key = KeyStore.key
+        guard key.count > 10 else { throw RecordError.notLinked }
+        var c = URLComponents(url: Server.base.appendingPathComponent("api/sms"), resolvingAgainstBaseURL: false)!
+        c.queryItems = [URLQueryItem(name: "k", value: key)]
+        var req = URLRequest(url: c.url!, timeoutInterval: 25)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["source": "applepay", "amount": amount, "merchant": merchant ?? "", "card": card ?? ""])
+        guard let (data, res) = try? await URLSession.shared.data(for: req) else { return .result() }
+        let code = (res as? HTTPURLResponse)?.statusCode ?? 0
+        let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        if code == 201, let tx = obj?["transaction"] as? [String: Any] { Snapshot.spend(tx); WidgetCenter.shared.reloadAllTimelines() }
+        if code == 401 || code == 403 { throw RecordError.unlinked }
+        return .result()
+    }
+}
+
 enum RecordError: Error, CustomLocalizedStringResourceConvertible {
     case notLinked, unlinked
     var localizedStringResource: LocalizedStringResource {
@@ -51,6 +82,12 @@ struct MoneyMoneyShortcuts: AppShortcutsProvider {
             phrases: ["\(.applicationName)에 은행 문자 기록", "\(.applicationName) 문자 기록"],
             shortTitle: "은행 문자 기록",
             systemImageName: "wonsign.circle"
+        )
+        AppShortcut(
+            intent: RecordApplePay(),
+            phrases: ["\(.applicationName)에 Apple Pay 결제 기록"],
+            shortTitle: "Apple Pay 결제 기록",
+            systemImageName: "creditcard"
         )
     }
 }

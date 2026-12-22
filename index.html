@@ -1044,6 +1044,9 @@ body.onb .st-nav .btn{padding:17px;font-size:17px}
 .sg-nav{display:flex;align-items:center;gap:10px;padding:16px 16px 0}
 .sg-nav .btn{flex:1;padding:14px;font-size:16px}
 .sg-nav .sg-n{min-width:52px;text-align:center;color:var(--sub);font-size:14px;font-variant-numeric:tabular-nums}
+.ap-box{margin:14px 0 4px;padding:14px 16px;border-radius:16px;background:var(--surface2);text-align:left}
+.ap-head{display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;padding:0;color:inherit;font:inherit;font-size:15px;cursor:pointer}
+.ap-head span{color:var(--sub);font-size:13px}
 .sg-old{display:block;margin:2px auto 12px;color:var(--sub);font-size:13px;text-decoration:underline;text-underline-offset:3px;background:none;border:0}
 .ios-steps{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
 .ios-step{display:flex;gap:14px;background:var(--surface);border-radius:20px;padding:18px}
@@ -1253,6 +1256,10 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .t-say button:active{opacity:.6}
 .t-say .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:2px}
 .t-date-in{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+/* 날짜 글자 위에 진짜 날짜 칸을 투명하게 덮어요: 아이폰은 손가락으로 직접 눌러야 날짜 고르는 창이 떠요 */
+.t-say .say-dt{position:relative;display:inline-block;cursor:pointer;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px;text-decoration-color:color-mix(in srgb,var(--text) 30%,transparent)}
+.t-say .say-dt:active{opacity:.6}
+.t-say .say-dt .t-date-in{inset:0;width:100%;height:100%;opacity:0;pointer-events:auto;font-size:16px;-webkit-appearance:none;appearance:none;margin:0;padding:0;border:0;background:none;cursor:pointer}
 .t-sec.flash{animation:tFlash .9s ease}
 @keyframes tFlash{0%,100%{background:transparent}30%{background:color-mix(in srgb,var(--accent) 16%,transparent)}}
 .t-sec{border-radius:14px;margin-left:-8px;margin-right:-8px;padding:6px 8px}
@@ -4143,6 +4150,25 @@ const SMS_TEST = '[Web발신] 머니머니 연결 테스트';   // 단축어 연
 const stLine = (k, v) => `<div style="display:flex;justify-content:space-between;padding:4px 0"><span>${k}</span><b>${v}</b></div>`;
 const copyRow = v => `<div class="copy-row"><code>${esc(v)}</code><button class="btn ghost small" data-copy="${esc(v)}">복사</button></div>`;
 
+// Apple Pay 결제 자동 기록 안내 (아이폰 앱에 'Apple Pay 결제 기록' 동작이 있는 버전에서만)
+function applePayGuide() {
+  if (!IN_IOS_APP || !appStatus().applePay) return '';
+  const open = !!(S.setup && S.setup.howOpen && S.setup.howOpen.applepay);
+  return `<div class="ap-box">
+    <button class="ap-head" data-how="applepay"><b>Apple Pay 결제도 바로 기록하기</b><span>${open ? '접기' : '방법 보기'}</span></button>
+    ${open ? `<div class="sub" style="margin:6px 0 10px">Apple Pay(지갑 앱)로 결제하면 문자를 기다리지 않고 바로 기록돼요. 같은 결제 문자가 나중에 와도 한 번만 기록해요.</div>
+    <ol class="ios-ol">
+      <li><b>단축어</b> 앱 → 아래 <b>자동화</b> → 오른쪽 위 <b>＋</b></li>
+      <li><b>거래</b>를 눌러요 (Apple Pay 결제가 있을 때)</li>
+      <li>기록할 <b>카드</b>를 모두 고르고, <b>즉시 실행</b>을 골라 <b>다음</b></li>
+      <li>검색창에 <b>Apple Pay 결제 기록</b> → 머니머니 동작을 눌러요</li>
+      <li>흐린 <b>금액</b>을 누르고 <b>단축어 입력</b> → 다시 눌러 <b>금액</b>을 골라요</li>
+      <li><b>가게</b>는 <b>판매자</b>, <b>카드</b>는 <b>카드 또는 패스</b>로 똑같이 골라요</li>
+      <li>왼쪽 위 <b>&lt;</b> 로 저장하면 끝이에요</li>
+    </ol>
+    <div class="sub" style="font-size:12px">해외 결제(원화가 아닌 돈)는 기록하지 않아요. 실물 카드·계좌이체는 지금처럼 문자로 기록돼요.</div>` : ''}
+  </div>`;
+}
 // 아이폰 단축어 자동화 따라하기 (화면 캡처 + 누를 곳 표시). x·y 는 캡처 안 위치(%)
 const SG_STEPS = [
   ['01', 9.2, 3.6, '단축어 앱을 열어요', '<b>모든 단축어</b> 화면이 나오면 왼쪽 위 <b>&lt;</b> 를 눌러요.'],
@@ -4385,7 +4411,7 @@ function renderSetup() {
       } else
       b.innerHTML = `<div class="st-title">${done ? '자동 기록이<br>연결됐어요 🎉' : onb ? '문자가 오면<br>알아서 기록되게 해요' : '자동 기록 연결'}</div>
       <div class="st-desc">${done ? '이제 은행·카드 문자가 오면 알아서 가계부에 기록돼요.' : '단축어 앱에서 자동화를 한 번만 만들면 돼요. 화면을 넘기면서 <b>노란 동그라미</b>를 차례로 눌러 주세요.'}</div>
-      ${done ? '<div class="allow-ok">✓ 연결 확인됐어요</div><button class="sg-old" data-how="redo" style="margin-top:14px">자동화를 지웠거나 휴대폰을 바꿨다면 다시 설정하기</button>' : `
+      ${done ? '<div class="allow-ok">✓ 연결 확인됐어요</div>' + applePayGuide() + '<button class="sg-old" data-how="redo" style="margin-top:14px">자동화를 지웠거나 휴대폰을 바꿨다면 다시 설정하기</button>' : `
       <button class="btn ghost small ios-btn" id="st-ios-open" style="margin:0 0 16px">단축어 앱 열기</button>
       ${onb && linked ? '' : `<div class="ios-link-row">${link}</div>`}
       ${shortcutGuide()}`}`;
@@ -4847,13 +4873,15 @@ function paintSay() {
   const tok = (k, label, empty, extra = '') => `<button type="button" data-say="${k}" class="${empty ? 'empty' : ''}">${extra}${esc(label)}</button>`;
   const tm = /(\d{2}:\d{2})$/.exec(txDraft.memoTail || '');
   const dateL = sayDate($('#t-date').value) + (tm ? ' ' + tm[1] : '');
-  const dateT = tok('date', dateL, false);   // 상세에서도 눌러서 날짜를 고칠 수 있어요 (시간은 그대로)
+  const dateT = `<span class="say-dt" data-say="date">${esc(dateL)}</span>`;   // 상세에서도 눌러서 날짜를 고칠 수 있어요 (시간은 그대로)
   const payT = tok('pay', pay || '결제수단', !pay) + (pay ? josa(pay, '로') : '으로');
   const catT = tok('cat', cat || '카테고리', !cat, c ? `<span class="dot" style="background:${esc(c.color)}"></span>` : '');
   const verbT = tok('type', inc ? '받았어요' : '썼어요', false);
+  const di = $('#t-date'); $('#t-say').after(di);   // 다시 그리기 전에 날짜 칸을 밖으로 빼 두고 (값 유지)
   $('#t-say').innerHTML = inc
     ? `${dateT}<br>${payT} ${catT}${cat ? josa(cat, '을', '를') : '을'} ${verbT}`
     : `${dateT}<br>${payT} ${catT}에 ${verbT}`;
+  $('#t-say .say-dt').appendChild(di);
   $('#t-sign').textContent = inc ? '+' : '-';
   $('#t-sign').classList.toggle('inc', inc);
 }
@@ -4864,7 +4892,7 @@ function flashSec(sel) {
 $('#t-say').addEventListener('click', e => {
   const b = e.target.closest('[data-say]'); if (!b) return;
   const k = b.dataset.say;
-  if (k === 'date') { const d = $('#t-date'); try { d.showPicker(); } catch (err) { d.focus(); d.click(); } }
+  if (k === 'date') { if (e.target.id === 't-date') return; const d = $('#t-date'); try { d.showPicker(); } catch (err) { d.focus(); d.click(); } }
   else if (k === 'pay') flashSec('#t-pay-sec');
   else if (k === 'cat') flashSec('#t-cat-sec');
   else if (k === 'type') pickTxType();
@@ -5248,6 +5276,7 @@ async function boot() {
     }
     { const tm = /[#&]tab=(\w+)/.exec(location.hash); if (tm) { history.replaceState(null, '', location.pathname); window.openTab(tm[1]); } }
     hideSplash();
+    iosKeyHeal();
     setTimeout(() => { const h = location.hash; if (h === '#mm-salary') checkMoments('salary'); else if (h === '#mm-fail') checkMoments('fail'); else if (h === '#mm-recap') openRecap(ymShift(cycleOf(today()), -1)); else checkMoments(); }, 700);
   }
   catch (e) { unboot(); hideSplash(); if (e.message !== 'unauthorized') toast('불러오기 실패: ' + e.message); }
@@ -6762,6 +6791,17 @@ async function iosLink(say) {
   try { window.GagyebuApp.setKey((await api('account?action=sms-token', { method: 'POST', body: { device: 'ios' } })).token); if (say) toast('연결했어요. 이제 자동화를 만들어 주세요'); }
   catch (er) { d.linkFail = true; toast(er.message); }
   d.linking = false; if (S.setup === d && d.step === 2) renderSetup();
+}
+// 아이폰 앱: 이 기기에 저장된 문자 기록 키가 서버에서 사라졌으면(다른 곳에서 새 키를 만들었거나 예전 키 이름이 겹쳐서) 조용히 다시 연결.
+//  단축어 동작은 실행할 때마다 앱에 저장된 키를 읽어서, 자동화는 다시 만들 필요 없어요. 앱을 켤 때 확인 (10분에 한 번까지)
+async function iosKeyHeal() {
+  if (!IN_IOS_APP || S.view !== S.me || !appStatus().linked) return;
+  const k = 'mm_keyheal', now = Date.now();
+  try { if (now - Number(localStorage.getItem(k) || 0) < 6e5) return; localStorage.setItem(k, String(now)); } catch (e) {}
+  try {
+    const st = await api('account?action=sms-status', { method: 'POST', body: {} });
+    if (st && st.ios === false) window.GagyebuApp.setKey((await api('account?action=sms-token', { method: 'POST', body: { device: 'ios' } })).token);
+  } catch (e) { try { localStorage.removeItem(k); } catch (er) {} }
 }
 function stGo(pos) {
   const d = S.setup, back = pos < d.pos;
