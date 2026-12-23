@@ -447,7 +447,8 @@ body.together .tabs,body.together .fab{display:none!important}
 .rc-acts .btn{flex:1}
 .h-recap{display:flex;align-items:center;gap:12px;width:100%;margin:6px 0 16px;padding:14px 14px 14px 16px;border-radius:18px;text-align:left;color:var(--text);background:var(--surface)}
 .h-recap.hidden{display:none}
-.h-recap .hr-ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-family:Tossface,sans-serif;font-size:24px;background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.h-recap .hr-ic{flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-family:Tossface,sans-serif;font-size:24px;line-height:1;background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.h-recap .hr-ic i{display:block;font-style:normal;line-height:1;height:1em;transform:translateY(2px)}
 .h-recap b{flex:1;min-width:0;font-size:15px;font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .h-recap .hr-go{flex:none;padding:8px 14px;border-radius:10px;background:var(--accent);color:#fff;font-size:14px;font-weight:700}
 
@@ -1667,7 +1668,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
         </div>
       </div>
       <div class="cycle-label num" id="home-period"></div>
-      <button class="h-recap hidden" id="h-recap"><span class="hr-ic" aria-hidden="true">💌</span><b id="h-recap-t">리캡이 도착했어요</b><span class="hr-go">보기</span></button>
+      <button class="h-recap hidden" id="h-recap"><span class="hr-ic" aria-hidden="true"><i>💌</i></span><b id="h-recap-t">리캡이 도착했어요</b><span class="hr-go">보기</span></button>
 
       <div id="h-next" class="hidden">
         <div class="card nx">
@@ -7249,7 +7250,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v194';
+const APP_VER = 'gagyebu-v195';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
