@@ -390,9 +390,11 @@ body.together .tabs,body.together .fab{display:none!important}
 .rc.paused .rc-slide *{animation-play-state:paused!important}
 .rc-bars,.rc-x{transition:opacity .2s}
 .rc.paused .rc-bars,.rc.paused .rc-x{opacity:0}
-.rc-card2{width:min(330px,100%,calc((100dvh - 230px) * .8));aspect-ratio:4/5;margin:20px auto 0;border-radius:26px;overflow:hidden;background:color-mix(in srgb,var(--rc-c,#3182f6) 30%,#0b0d12);box-shadow:0 24px 70px color-mix(in srgb,var(--rc-c,#3182f6) 35%,transparent)}
+.rc-slide.share{justify-content:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;pointer-events:auto;padding:64px 20px calc(var(--safe-b) + 112px)}
+.rc-card2{flex:none;width:min(360px,100%);aspect-ratio:1080/1700;margin:auto;border-radius:26px;overflow:hidden;background:color-mix(in srgb,var(--rc-c,#3182f6) 30%,#0b0d12);box-shadow:0 24px 70px color-mix(in srgb,var(--rc-c,#3182f6) 35%,transparent)}
 .rc-card2 img{display:block;width:100%;height:100%;opacity:0;transition:opacity .35s}
 .rc-card2 img.on{opacity:1;animation:rcPop .5s cubic-bezier(.3,1.4,.5,1) both}
+.rc-acts.fix{position:fixed;left:0;right:0;bottom:0;z-index:3;margin:0;padding:24px 20px calc(var(--safe-b) + 16px);background:linear-gradient(180deg,transparent,#0b0d12 45%)}
 .rc-card{position:relative;margin:36px auto 0;width:100%;max-width:330px;border-radius:30px;padding:26px 22px 20px;overflow:hidden;text-align:center;color:#fff;
   background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--rc-c,#3182f6) 75%,#fff 0%),color-mix(in srgb,var(--rc-c,#3182f6) 35%,#0b0d12) 55%,#0b0d12);
   border:1px solid rgba(255,255,255,.14);box-shadow:0 24px 70px color-mix(in srgb,var(--rc-c,#3182f6) 35%,transparent)}
@@ -443,14 +445,16 @@ body.together .tabs,body.together .fab{display:none!important}
 .rc-pts div::before{content:'· ';color:rgba(255,255,255,.4)}
 .rc-pts em{font-style:normal;color:var(--rc-c);font-weight:700}
 .rc-acts .btn{flex:1}
-.h-recap{display:flex;align-items:center;gap:14px;width:100%;margin:6px 0 16px;padding:14px 16px;border-radius:18px;text-align:left;color:var(--text);
-  background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 22%,var(--surface)),var(--surface) 70%);border:1px solid color-mix(in srgb,var(--accent) 25%,transparent)}
+.h-recap{position:relative;display:flex;align-items:stretch;width:100%;min-height:132px;margin:6px 0 16px;padding:18px 20px;border-radius:22px;text-align:left;color:#fff;overflow:hidden;
+  background:radial-gradient(130% 120% at 100% 0%,color-mix(in srgb,var(--hr-c,#3182f6) 80%,#fff 0%),color-mix(in srgb,var(--hr-c,#3182f6) 40%,#0b0d12) 55%,#0b0d12);box-shadow:0 10px 30px color-mix(in srgb,var(--hr-c,#3182f6) 28%,transparent)}
 .h-recap.hidden{display:none}
-.h-recap .hr-ic{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-family:Tossface,sans-serif;font-size:28px;background:color-mix(in srgb,var(--accent) 18%,transparent)}
-.h-recap .hr-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.h-recap .hr-t b{font-size:15px;font-weight:700}
-.h-recap .hr-t span{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.h-recap .hr-go{flex:none;color:var(--sub);font-size:20px}
+.h-recap::after{content:'';position:absolute;inset:0;background:radial-gradient(60% 50% at 20% 0%,rgba(255,255,255,.18),transparent);pointer-events:none}
+.h-recap .hr-t{position:relative;z-index:1;flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding-right:112px}
+.h-recap .hr-k{font-size:11px;font-weight:800;letter-spacing:.12em;opacity:.75}
+.h-recap .hr-t b{font-size:19px;font-weight:800;letter-spacing:-.03em;line-height:1.3;word-break:keep-all}
+.h-recap .hr-s{font-size:13px;opacity:.75}
+.h-recap .hr-go{margin-top:auto;padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.18);font-size:13px;font-weight:700}
+.h-recap .hr-img{position:absolute;right:6px;bottom:-14px;width:122px;height:122px;object-fit:contain;transform:rotate(-6deg);filter:drop-shadow(0 8px 16px rgba(0,0,0,.35));animation:mcBob 2.6s ease-in-out infinite}
 
 /* 설정 화면: 아래 탭 숨기고 버튼은 화면 아래에 붙여요 (위에 살짝 그라데이션 = 더 내릴 수 있어요) */
 body.no-nav .tabs{display:none}
@@ -1668,7 +1672,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
         </div>
       </div>
       <div class="cycle-label num" id="home-period"></div>
-      <button class="h-recap hidden" id="h-recap"><span class="hr-ic" aria-hidden="true">🎬</span><span class="hr-t"><b id="h-recap-t">이 달 리캡 보기</b><span>그 전 달과 비교 · 자주 간 곳 · 가장 크게 쓴 날</span></span><span class="hr-go" aria-hidden="true">›</span></button>
+      <button class="h-recap hidden" id="h-recap"><span class="hr-t"><span class="hr-k">MONTHLY RECAP</span><b id="h-recap-t">이 달 리캡이 도착했어요</b><span class="hr-s">이번 달 나는 어떤 캐릭터였을까?</span><span class="hr-go">보러 가기 ›</span></span><img class="hr-img" id="h-recap-img" alt="" aria-hidden="true"></button>
 
       <div id="h-next" class="hidden">
         <div class="card nx">
@@ -2805,8 +2809,14 @@ function renderHome() {
     : `<div class="tip"><div class="ic">${t[0]}</div><div><b>${esc(t[1])}</b><span>${esc(t[2])}</span></div></div>`).join('') || '<div class="empty">내역이 쌓이면 절약 포인트를 알려 드려요</div>';
 
   renderWeek();
-  $('#h-recap').classList.toggle('hidden', !(key < cur && s.txs.length));
+  const showRc = key < cur && s.txs.length;
+  $('#h-recap').classList.toggle('hidden', !showRc);
   $('#h-recap-t').textContent = `${monthName(cycleMonth(key))} 리캡이 도착했어요`;
+  if (showRc) try {
+    const r = recapData(key, S.view && S.view !== 'together' ? S.view : S.me), im = $('#h-recap-img');
+    $('#h-recap').style.setProperty('--hr-c', r.color);
+    if (im.getAttribute('src') !== r.img) im.src = r.img;
+  } catch (e) {}
 }
 // ─── 이번 주 누가 더 아꼈나 (월~일, 그때그때 쓴 돈) ───
 function weekRange(off = 0) {
@@ -5650,14 +5660,13 @@ function recapYM(r) { const [y, m] = cycleMonth(r.key).split('-'); return `${y.s
 function recapHead(r) { return `${recapYM(r)} RECAP`; }
 // 마지막 장: 저장되는 그림을 그대로 보여 줘요 (화면과 저장본이 똑같게)
 function recapCard(r) {
-  return `<div class="rc-card2"><img id="rc-img" alt="${esc(recapHead(r))} 카드"></div>
-    <div class="rc-acts"><button class="btn ghost" data-rc-close>닫기</button><button class="btn primary" data-rc-share>공유하기</button></div>`;
+  return `<div class="rc-card2"><img id="rc-img" alt="${esc(recapHead(r))} 카드"></div>`;
 }
 // 공유 카드 그림 (1080×1350, 금액 없음). 한 번 그리면 다시 쓰기
 function recapImage(r) {
   if (r._img) return r._img;
   return (r._img = (async () => {
-    const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
+    const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1700;
     const x = cv.getContext('2d'), c = r.color, FF = '"Pretendard Variable", Pretendard, Tossface, sans-serif', F = (w, sz) => `${w} ${sz}px ${FF}`;
     const facts = recapFacts(r), head = recapHead(r), top3 = r.cats3, pill = `🏅 ${r.nick}`;
     const txt = [head, r.say[0], r.say[1], pill, '많이 쓴 곳 TOP 3', 'MONEYMONEY · 머니머니', ...top3.map(t => t.name + t.pct + '%'), ...facts.flatMap(f => [f[1], f[2]])].join('') + '…0123456789';
@@ -5666,47 +5675,48 @@ function recapImage(r) {
     const fit = (t, w, max, min, wt) => { let z = max; do { x.font = F(wt, z); } while (x.measureText(t).width > w && (z -= 2) > min); return z; };
     const clip = (t, w) => { let u = t; while (x.measureText(u).width > w && u.length > 2) u = u.slice(0, -2) + '…'; return u; };
     const rr = (X, Y, w, h, rad) => { x.beginPath(); x.moveTo(X + rad, Y); x.arcTo(X + w, Y, X + w, Y + h, rad); x.arcTo(X + w, Y + h, X, Y + h, rad); x.arcTo(X, Y + h, X, Y, rad); x.arcTo(X, Y, X + w, Y, rad); x.closePath(); };
-    x.fillStyle = '#0b0d12'; x.fillRect(0, 0, 1080, 1350);
-    const g = x.createRadialGradient(540, 0, 40, 540, 0, 1100); g.addColorStop(0, c); g.addColorStop(.55, c + '59'); g.addColorStop(1, '#0b0d12');
-    x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+    const H0 = 1700;
+    x.fillStyle = '#0b0d12'; x.fillRect(0, 0, 1080, H0);
+    const g = x.createRadialGradient(540, 0, 40, 540, 0, 1250); g.addColorStop(0, c); g.addColorStop(.55, c + '59'); g.addColorStop(1, '#0b0d12');
+    x.fillStyle = g; x.fillRect(0, 0, 1080, H0);
     x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-    ls('0px'); x.fillStyle = 'rgba(255,255,255,.85)'; x.font = F(700, 38); x.fillText(head, 540, 112);
-    try { const img = new Image(); img.src = r.img; await img.decode(); x.drawImage(img, 540 - 190, 145, 380, 380); }
-    catch (e) { x.font = '200px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(r.ch, 540, 400); }
-    ls('-2px'); x.fillStyle = '#fff'; fit(r.say[0], 920, 70, 40, 800); x.fillText(r.say[0], 540, 604);
-    ls('-0.5px'); fit(r.say[1], 920, 38, 26, 500); x.fillStyle = 'rgba(255,255,255,.72)'; x.fillText(r.say[1], 540, 662);
+    ls('0px'); x.fillStyle = 'rgba(255,255,255,.85)'; x.font = F(700, 42); x.fillText(head, 540, 112);
+    try { const img = new Image(); img.src = r.img; await img.decode(); x.drawImage(img, 540 - 205, 148, 410, 410); }
+    catch (e) { x.font = '220px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(r.ch, 540, 440); }
+    ls('-2px'); x.fillStyle = '#fff'; fit(r.say[0], 940, 82, 44, 800); x.fillText(r.say[0], 540, 660);
+    ls('-0.5px'); fit(r.say[1], 940, 46, 30, 500); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillText(r.say[1], 540, 730);
     // 칭호
-    ls('0px'); x.font = F(700, 32); const pw = Math.min(900, x.measureText(pill).width + 64);
-    x.fillStyle = 'rgba(255,255,255,.16)'; rr(540 - pw / 2, 700, pw, 64, 32); x.fill();
-    x.fillStyle = '#fff'; x.fillText(clip(pill, pw - 48), 540, 744);
-    const M = 72, IW = 1080 - 2 * M;
-    let Y = 800;
+    ls('0px'); x.font = F(700, 40); const pw = Math.min(940, x.measureText(pill).width + 80);
+    x.fillStyle = 'rgba(255,255,255,.16)'; rr(540 - pw / 2, 780, pw, 84, 42); x.fill();
+    x.fillStyle = '#fff'; x.fillText(clip(pill, pw - 60), 540, 836);
+    const M = 64, IW = 1080 - 2 * M, PAD = 52;
+    let Y = 912;
     // 많이 쓴 곳 TOP 3 (비율만)
     if (top3.length) {
-      const H = 96 + top3.length * 64;
-      x.fillStyle = 'rgba(255,255,255,.09)'; rr(M, Y, IW, H, 40); x.fill(); x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 3; x.stroke();
-      x.textAlign = 'left'; x.font = F(600, 28); x.fillStyle = 'rgba(255,255,255,.62)'; x.fillText('많이 쓴 곳 TOP 3', M + 40, Y + 60);
+      const RH = 80, H = 112 + top3.length * RH + 16;
+      x.fillStyle = 'rgba(255,255,255,.09)'; rr(M, Y, IW, H, 44); x.fill(); x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 3; x.stroke();
+      x.textAlign = 'left'; x.font = F(600, 34); x.fillStyle = 'rgba(255,255,255,.65)'; x.fillText('많이 쓴 곳 TOP 3', M + PAD, Y + 78);
       const mx = Math.max(...top3.map(t => t.pct), 1);
       top3.forEach((t, j) => {
-        const yy = Y + 120 + j * 64;
-        x.textAlign = 'left'; x.font = F(700, 34); x.fillStyle = '#fff'; ls('-0.5px'); x.fillText(clip(`${t.ch} ${t.name}`, 330), M + 40, yy);
-        const bx = M + 400, bw = IW - 400 - 150;
-        x.fillStyle = 'rgba(255,255,255,.12)'; rr(bx, yy - 22, bw, 20, 10); x.fill();
-        x.fillStyle = j ? 'rgba(255,255,255,.55)' : '#fff'; rr(bx, yy - 22, Math.max(20, bw * t.pct / mx), 20, 10); x.fill();
-        x.textAlign = 'right'; x.font = F(800, 34); x.fillStyle = '#fff'; ls('0px'); x.fillText(`${t.pct}%`, M + IW - 40, yy);
+        const yy = Y + 160 + j * RH;
+        x.textAlign = 'left'; x.font = F(700, 44); x.fillStyle = '#fff'; ls('-0.5px'); x.fillText(clip(`${t.ch} ${t.name}`, 380), M + PAD, yy);
+        const bx = M + PAD + 400, bw = IW - 2 * PAD - 400 - 150;
+        x.fillStyle = 'rgba(255,255,255,.12)'; rr(bx, yy - 26, bw, 22, 11); x.fill();
+        x.fillStyle = j ? 'rgba(255,255,255,.55)' : '#fff'; rr(bx, yy - 26, Math.max(22, bw * t.pct / mx), 22, 11); x.fill();
+        x.textAlign = 'right'; x.font = F(800, 44); x.fillStyle = '#fff'; ls('0px'); x.fillText(`${t.pct}%`, M + IW - PAD, yy);
       });
-      Y += H + 24;
+      Y += H + 28;
     }
     // 이야기 두 칸
-    const TH = 150, GAP = 24;
+    const TH = 210, GAP = 28;
     facts.forEach(([ic, k, v], j) => {
       const one = facts.length === 1, w = one ? IW : (IW - GAP) / 2, X = M + (one ? 0 : j * (w + GAP));
-      x.fillStyle = 'rgba(255,255,255,.09)'; rr(X, Y, w, TH, 40); x.fill(); x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 3; x.stroke();
-      x.textAlign = 'left'; ls('0px'); x.font = '44px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(ic, X + 32, Y + 62);
-      x.font = F(500, 26); x.fillStyle = 'rgba(255,255,255,.65)'; x.fillText(clip(k, w - 120), X + 96, Y + 56);
-      ls('-1px'); fit(v, w - 64, 38, 28, 800); x.fillStyle = '#fff'; x.fillText(clip(v, w - 64), X + 32, Y + 122);
+      x.fillStyle = 'rgba(255,255,255,.09)'; rr(X, Y, w, TH, 44); x.fill(); x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 3; x.stroke();
+      x.textAlign = 'left'; ls('0px'); x.font = '52px Tossface, sans-serif'; x.fillStyle = '#fff'; x.fillText(ic, X + 44, Y + 86);
+      x.font = F(500, 32); x.fillStyle = 'rgba(255,255,255,.68)'; x.fillText(clip(k, w - 2 * 44 - 72), X + 44 + 72, Y + 80);
+      ls('-1px'); fit(v, w - 2 * 44, 50, 32, 800); x.fillStyle = '#fff'; x.fillText(clip(v, w - 2 * 44), X + 44, Y + 162);
     });
-    x.textAlign = 'center'; ls('0px'); x.font = F(700, 28); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillText('MONEYMONEY · 머니머니', 540, 1306);
+    x.textAlign = 'center'; ls('0.5px'); x.font = F(700, 32); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillText('MONEYMONEY · 머니머니', 540, H0 - 58);
     return await new Promise(res => cv.toBlob(res, 'image/png'));
   })());
 }
@@ -5723,7 +5733,8 @@ function openRecap(key, who = S.view && S.view !== 'together' ? S.view : S.me) {
     el.style.background = `linear-gradient(180deg, color-mix(in srgb, ${sl.c} 32%, #0b0d12), #0b0d12 70%)`;
     el.innerHTML = `<div class="rc-bars">${slides.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'now' : ''}"><b></b></i>`).join('')}</div><button class="rc-x" aria-label="닫기">✕</button>
       ${sl.share ? '' : '<div class="rc-tap"><button aria-label="이전" data-rc="-1"></button><button aria-label="다음" data-rc="1"></button></div>'}
-      <div class="rc-slide" style="--rc-c:${sl.c}">${typeof sl.h === 'function' ? sl.h() : sl.h}</div>`;
+      <div class="rc-slide${sl.share ? ' share' : ''}" style="--rc-c:${sl.c}">${typeof sl.h === 'function' ? sl.h() : sl.h}</div>
+      ${sl.share ? '<div class="rc-acts fix"><button class="btn ghost" data-rc-close>닫기</button><button class="btn primary" data-rc-share>공유하기</button></div>' : ''}`;
     if (!sl.share) run();
     else {
       el.querySelector('.rc-bars i.now').className = 'done';
@@ -7247,7 +7258,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v192';
+const APP_VER = 'gagyebu-v193';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
