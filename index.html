@@ -445,16 +445,11 @@ body.together .tabs,body.together .fab{display:none!important}
 .rc-pts div::before{content:'· ';color:rgba(255,255,255,.4)}
 .rc-pts em{font-style:normal;color:var(--rc-c);font-weight:700}
 .rc-acts .btn{flex:1}
-.h-recap{position:relative;display:flex;align-items:stretch;width:100%;min-height:132px;margin:6px 0 16px;padding:18px 20px;border-radius:22px;text-align:left;color:#fff;overflow:hidden;
-  background:radial-gradient(130% 120% at 100% 0%,color-mix(in srgb,var(--hr-c,#3182f6) 80%,#fff 0%),color-mix(in srgb,var(--hr-c,#3182f6) 40%,#0b0d12) 55%,#0b0d12);box-shadow:0 10px 30px color-mix(in srgb,var(--hr-c,#3182f6) 28%,transparent)}
+.h-recap{display:flex;align-items:center;gap:12px;width:100%;margin:6px 0 16px;padding:14px 14px 14px 16px;border-radius:18px;text-align:left;color:var(--text);background:var(--surface)}
 .h-recap.hidden{display:none}
-.h-recap::after{content:'';position:absolute;inset:0;background:radial-gradient(60% 50% at 20% 0%,rgba(255,255,255,.18),transparent);pointer-events:none}
-.h-recap .hr-t{position:relative;z-index:1;flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding-right:112px}
-.h-recap .hr-k{font-size:11px;font-weight:800;letter-spacing:.12em;opacity:.75}
-.h-recap .hr-t b{font-size:19px;font-weight:800;letter-spacing:-.03em;line-height:1.3;word-break:keep-all}
-.h-recap .hr-s{font-size:13px;opacity:.75}
-.h-recap .hr-go{margin-top:auto;padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.18);font-size:13px;font-weight:700}
-.h-recap .hr-img{position:absolute;right:6px;bottom:-14px;width:122px;height:122px;object-fit:contain;transform:rotate(-6deg);filter:drop-shadow(0 8px 16px rgba(0,0,0,.35));animation:mcBob 2.6s ease-in-out infinite}
+.h-recap .hr-ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-family:Tossface,sans-serif;font-size:24px;background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.h-recap b{flex:1;min-width:0;font-size:15px;font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h-recap .hr-go{flex:none;padding:8px 14px;border-radius:10px;background:var(--accent);color:#fff;font-size:14px;font-weight:700}
 
 /* 설정 화면: 아래 탭 숨기고 버튼은 화면 아래에 붙여요 (위에 살짝 그라데이션 = 더 내릴 수 있어요) */
 body.no-nav .tabs{display:none}
@@ -1672,7 +1667,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
         </div>
       </div>
       <div class="cycle-label num" id="home-period"></div>
-      <button class="h-recap hidden" id="h-recap"><span class="hr-t"><span class="hr-k">MONTHLY RECAP</span><b id="h-recap-t">이 달 리캡이 도착했어요</b><span class="hr-s">이번 달 나는 어떤 캐릭터였을까?</span><span class="hr-go">보러 가기 ›</span></span><img class="hr-img" id="h-recap-img" alt="" aria-hidden="true"></button>
+      <button class="h-recap hidden" id="h-recap"><span class="hr-ic" aria-hidden="true">💌</span><b id="h-recap-t">리캡이 도착했어요</b><span class="hr-go">보기</span></button>
 
       <div id="h-next" class="hidden">
         <div class="card nx">
@@ -2809,14 +2804,10 @@ function renderHome() {
     : `<div class="tip"><div class="ic">${t[0]}</div><div><b>${esc(t[1])}</b><span>${esc(t[2])}</span></div></div>`).join('') || '<div class="empty">내역이 쌓이면 절약 포인트를 알려 드려요</div>';
 
   renderWeek();
-  const showRc = key < cur && s.txs.length;
+  // 리캡은 그 다음 달 화면에서: 'n월 리캡이 도착했어요'
+  const rcKey = ymShift(key, -1), showRc = key <= cur && cycleSummary(rcKey).txs.length > 0;
   $('#h-recap').classList.toggle('hidden', !showRc);
-  $('#h-recap-t').textContent = `${monthName(cycleMonth(key))} 리캡이 도착했어요`;
-  if (showRc) try {
-    const r = recapData(key, S.view && S.view !== 'together' ? S.view : S.me), im = $('#h-recap-img');
-    $('#h-recap').style.setProperty('--hr-c', r.color);
-    if (im.getAttribute('src') !== r.img) im.src = r.img;
-  } catch (e) {}
+  $('#h-recap-t').textContent = `${monthName(cycleMonth(rcKey))} 리캡이 도착했어요`;
 }
 // ─── 이번 주 누가 더 아꼈나 (월~일, 그때그때 쓴 돈) ───
 function weekRange(off = 0) {
@@ -5777,7 +5768,7 @@ async function shareRecap(r) {
   el.innerHTML = `<img src="${url}" alt="리캡 카드" style="max-width:86%;max-height:62vh;border-radius:20px"><div class="mm-s">이미지를 길게 눌러 저장하거나 공유해 주세요</div><button class="btn primary">확인</button>`;
   document.body.appendChild(el); el.querySelector('button').addEventListener('click', () => { mmClose(el); URL.revokeObjectURL(url); });
 }
-$('#h-recap').addEventListener('click', () => openRecap(S.cycle));
+$('#h-recap').addEventListener('click', () => openRecap(ymShift(S.cycle, -1)));
 // 미리 보기: 주소 끝에 #mm-salary · #mm-fail · #mm-recap
 window.addEventListener('hashchange', () => { const h = location.hash; if (h === '#mm-salary') checkMoments('salary'); else if (h === '#mm-fail') checkMoments('fail'); else if (h === '#mm-recap') openRecap(ymShift(cycleOf(today()), -1)); });
 
@@ -7258,7 +7249,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v193';
+const APP_VER = 'gagyebu-v194';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
