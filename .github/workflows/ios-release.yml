@@ -51,7 +51,7 @@ jobs:
           set -o pipefail
           xcodebuild -project MoneyMoney.xcodeproj -scheme MoneyMoney -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/MoneyMoney.xcarchive" \
-            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$BUILD_NO" \
+            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$BUILD_NO" TARGETED_DEVICE_FAMILY=1 \
             -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey.p8" \
             -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
             archive | tail -40

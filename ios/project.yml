@@ -29,6 +29,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.gagyebu
         PRODUCT_NAME: MoneyMoney
+        TARGETED_DEVICE_FAMILY: "1"   # 아이폰 전용 (아이패드 스크린샷 없이 심사)
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: NO
@@ -72,6 +73,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.gagyebu.widget
         PRODUCT_NAME: MoneyMoneyWidget
+        TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         SKIP_INSTALL: YES
     info:
