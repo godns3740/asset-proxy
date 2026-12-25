@@ -11,7 +11,7 @@
       "maxDuration": 30
     },
     "api/scan.js": {
-      "maxDuration": 60
+      "maxDuration": 180
     },
     "api/assistant.js": {
       "maxDuration": 180

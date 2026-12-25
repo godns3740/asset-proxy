@@ -90,7 +90,7 @@ const ASSET_SCHEMA = {
   },
 };
 
-function prompt(kind, hint, today) {
+function prompt(kind, hint, today, banks = []) {
   if (kind === 'sms') return `이 휴대폰 캡처는 은행·카드 결제 문자(또는 앱 알림) 화면이에요. 돈이 오간 문자·알림을 하나씩 빠짐없이 적어 주세요.
 - text 에는 말풍선(알림) 하나의 본문을 화면 글자 그대로, 줄바꿈도 그대로 적어요. 고치거나 요약하지 말아요.
 - 광고, 인증번호, 대화 문자처럼 돈이 오간 내용이 아니면 빼요.
@@ -109,7 +109,8 @@ function prompt(kind, hint, today) {
 - 화면 맨 위가 날짜 머리글 없이 시작하면, 그 거래들은 앞 화면에서 이어지는 거래예요.${hint ? ` 그 거래들의 날짜는 앞 화면의 마지막 날짜인 ${hint}예요 (date_guessed 는 false).` : ' 그 날짜는 이 화면만으로는 알 수 없어요. 아래쪽 머리글 날짜를 그대로 쓰지 말고, 목록이 최신순이면 그 머리글보다 하루 뒤 날짜를 넣고 date_guessed 를 true 로 해요.'}
 - 위아래로 잘려서 금액이나 이름이 다 보이지 않는 거래는 빼요.
 - 명세서 맨 위 총액, 적립 예정, "분할결제 신청하기" 같은 안내는 거래가 아니에요.
-- 입금(파란 글씨, + 표시)은 "입금", 빠져나간 돈은 "출금", 카드 명세서의 사용 내역은 "결제", 취소는 "취소"예요.`;
+- 입금(파란 글씨, + 표시)은 "입금", 빠져나간 돈은 "출금", 카드 명세서의 사용 내역은 "결제", 취소는 "취소"예요.
+- source 는 어느 은행·카드 앱 화면인지예요. 화면에 이름이 없어도 계좌 이름, 로고, 앱 고유의 색과 화면 구성(예: 카카오뱅크는 노란색, 토스뱅크는 파란색과 흰 화면, 신한 SOL은 파란색)으로 판단해요.${banks.length ? ` 이 사람이 쓰는 곳은 ${banks.join(', ')} 이에요. 이 중 하나일 가능성이 높아요.` : ''} 정말 알 수 없을 때만 빈 문자열이에요.`;
 }
 
 export default async function handler(req, res) {
@@ -121,7 +122,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ message: 'POST로 보내 주세요' });
   if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ message: '서버에 ANTHROPIC_API_KEY 가 설정되지 않았어요 (Vercel 환경변수)' });
 
-  const { kind = 'tx', image, mediaType = 'image/jpeg', hint = '', cats: draftCats } = req.body || {};
+  const { kind = 'tx', image, mediaType = 'image/jpeg', hint = '', cats: draftCats, banks: bankHint } = req.body || {};
+  const banks = Array.isArray(bankHint) ? bankHint.filter(b => typeof b === 'string' && /^[0-9A-Za-z가-힣 ]{2,12}$/.test(b)).slice(0, 12) : [];
   if (!image || typeof image !== 'string') return res.status(400).json({ message: '이미지가 없어요' });
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(mediaType)) return res.status(400).json({ message: 'JPEG·PNG 이미지만 읽을 수 있어요' });
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -136,12 +138,13 @@ export default async function handler(req, res) {
       max_tokens: 16000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',   // 드물게 거절되면 다른 모델이 이어서 처리
-      output_config: { format: { type: 'json_schema', schema: kind === 'assets' ? ASSET_SCHEMA : kind === 'sms' ? SMS_SCHEMA : TX_SCHEMA } },
+      // 화면 글자 옮겨 적기라 깊게 생각할 필요가 없어요: 낮은 effort 로 빨리 (오래 걸리면 서버 시간 초과로 실패해요)
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: kind === 'assets' ? ASSET_SCHEMA : kind === 'sms' ? SMS_SCHEMA : TX_SCHEMA } },
       messages: [{
         role: 'user',
         content: [
           { type: 'image', source: { type: 'base64', media_type: mediaType, data: image } },
-          { type: 'text', text: prompt(kind, String(hint).slice(0, 20), today) },
+          { type: 'text', text: prompt(kind, String(hint).slice(0, 20), today, banks) },
         ],
       }],
     });

@@ -884,6 +884,19 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 .attach-row em{display:block;font-style:normal;font-size:13px;color:var(--sub);margin-top:2px}
 
 /* 캡처 읽기 진행 */
+.sc-bg{display:block;margin:12px auto 0}
+.sc-prog .sc-bg{order:9}
+.scan-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 84px);z-index:70;display:flex;align-items:center;gap:8px;padding:11px 16px;border-radius:99px;background:var(--accent);color:#fff;font-size:14px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);white-space:nowrap}
+.scan-pill.ok .typing{display:none}
+.scan-pill.ok::before{content:'✓';font-weight:800}
+.scan-pill .typing i{background:#fff}
+.sc-gshots{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:8px 0 4px;padding-left:2px}
+.sc-gshots button{position:relative;flex:none;margin:0;width:52px;height:74px;border-radius:9px;overflow:hidden;background:var(--surface2);padding:0}
+.sc-gshots img{width:100%;height:100%;object-fit:cover;object-position:top}
+.sc-gshots button i{position:absolute;left:0;right:0;bottom:0;font-style:normal;font-size:10px;font-weight:700;color:#fff;background:rgba(0,0,0,.55);text-align:center;padding:2px 0}
+.bp-imgs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:10px 0 4px}
+.bp-imgs img{flex:none;height:min(38vh,300px);max-width:70%;border-radius:12px;object-fit:contain;object-position:top;background:var(--surface2)}
+.bp-imgs.many img{height:150px}
 .sc-thumbs{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;scrollbar-width:none}
 .sc-thumbs img{width:56px;height:80px;object-fit:cover;object-position:top;border-radius:10px;flex-shrink:0;background:var(--surface2)}
 .sc-thumbs span{width:56px;height:80px;border-radius:10px;background:var(--surface2);display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:13px;flex-shrink:0}
@@ -1290,9 +1303,9 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .sc-grp .bic{width:30px;height:30px;font-size:13px}
 .sc-grp b{font-size:15px;font-weight:700}
 .sc-grp .sc-gn{font-size:13px;color:var(--sub)}
-.sc-grp button{margin-left:auto;flex:none;padding:7px 12px;border-radius:10px;background:var(--surface3,rgba(255,255,255,.08));color:var(--text);font-size:13px;font-weight:600}
+.sc-grp>button{margin-left:auto;flex:none;padding:7px 12px;border-radius:10px;background:var(--surface3,rgba(255,255,255,.08));color:var(--text);font-size:13px;font-weight:600}
 .sc-grp.unk{background:color-mix(in srgb,var(--yellow) 14%,var(--surface2))}
-.sc-grp.unk button{background:var(--accent);color:#fff}
+.sc-grp.unk>button{background:var(--accent);color:#fff}
 #tx-type{align-items:center}
 .tx-fbtn{margin-left:auto;flex:none;display:flex;align-items:center;gap:4px;height:32px;padding:0 10px;border-radius:99px;color:var(--sub);font-size:13px;font-weight:600}
 .tx-fbtn svg{width:18px;height:18px}
@@ -2137,13 +2150,14 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
   <button class="attach-row" id="at-paste"><i>📋</i><span><b>복사한 캡처 붙여넣기</b><em>캡처 후 '복사'를 눌러 뒀다면 바로 넣어요</em></span></button>
 </div>
 
+<button class="scan-pill hidden" id="scan-pill"><span class="typing"><i></i><i></i><i></i></span><b id="scan-pill-t">캡처 읽는 중</b></button>
 <div class="sheet" id="sh-scan" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <h3 id="sc-title">캡처로 내역 넣기</h3>
   <label class="scan-drop" id="sc-drop"><input type="file" id="sc-file" accept="image/*" multiple hidden><b id="sc-drop-t">캡처 고르기</b><span id="sc-drop-s">은행·카드 앱의 거래내역 화면을 여러 장 골라도 돼요. 길게 캡처한 화면도 괜찮아요.</span></label>
   <button class="btn ghost paste-btn" id="sc-paste">📋 복사한 캡처 붙여넣기</button>
   <div id="sc-thumbs" class="sc-thumbs hidden"></div>
-  <div id="sc-prog" class="sc-prog hidden"><div class="sc-prog-h"><span class="typing"><i></i><i></i><i></i></span><b id="sc-prog-t">사진을 읽고 있어요</b></div><div class="sc-bar"><i id="sc-bar"></i></div><div class="sc-prog-s" id="sc-prog-s">한 장에 10~30초 걸려요. 이 화면을 닫지 말아 주세요.</div></div>
+  <div id="sc-prog" class="sc-prog hidden"><div class="sc-prog-h"><span class="typing"><i></i><i></i><i></i></span><b id="sc-prog-t">사진을 읽고 있어요</b></div><div class="sc-bar"><i id="sc-bar"></i></div><button class="btn ghost small sc-bg" id="sc-bg" data-close>닫고 다른 일 하기</button><div class="sc-prog-s" id="sc-prog-s">한 장에 10~30초 걸려요. 이 화면을 닫지 말아 주세요.</div></div>
   <div id="sc-err"></div>
   <div id="sc-banks" class="hidden"></div>
   <div id="sc-done" class="sc-done hidden"></div>
@@ -4279,23 +4293,30 @@ function acctOf(t) {
   return '';
 }
 // 은행·카드 고르기 바텀시트: groups [{ t, items: [{ k, label?, n? }] }] → 고른 k (닫으면 null)
-function openPick({ title, desc, groups, cur }) {
+function openPick({ title, desc, groups, cur, imgs }) {
   return new Promise(res => {
     const w = document.createElement('div'); w.className = 'bp-wrap';
     const row = x => `<button class="bp-row ${x.k === cur ? 'on' : ''}" data-bp="${esc(x.k)}">${x.k && x.k !== '?' ? brandIc(x.k) : `<span class="bp-none">${x.k === '?' ? '?' : '☰'}</span>`}<span>${esc(x.label || x.k)}</span>${x.n != null ? `<span class="bp-n">${x.n}건</span>` : ''}</button>`;
     w.innerHTML = `<div class="bp" role="dialog" aria-modal="true"><div class="grab"></div><h3>${esc(title)}</h3>${desc ? `<div class="sub" style="font-size:14px">${esc(desc)}</div>` : ''}
+      ${imgs && imgs.length ? `<div class="bp-imgs ${imgs.length > 1 ? 'many' : ''}">${imgs.slice(0, 12).map(u => `<img src="${u}" alt="캡처">`).join('')}</div>` : ''}
       ${groups.filter(g => g.items.length).map(g => `${g.t ? `<div class="bp-sec">${esc(g.t)}</div>` : ''}${g.items.map(row).join('')}`).join('')}</div>`;
     const done = v => { w.remove(); res(v); };
     w.addEventListener('click', e => { const b = e.target.closest('[data-bp]'); if (b) return done(b.dataset.bp); if (e.target === w) done(null); });
     document.body.appendChild(w);
   });
 }
+// AI에게 알려 줄 '이 사람이 쓰는 곳'
+function myBankHint() {
+  const st = (S.profile && S.profile.settings) || {}, d = S.setup;
+  const fromTx = Object.entries((S.tx || []).reduce((a, t) => { const k = acctOf(t); if (k) a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  return [...new Set([...(st.banks || []), ...(d ? Object.keys(d.banks || {}).filter(k => d.banks[k].on) : []), ...(d ? (d.cardList || []).map(c => c.issuer) : []), ...SC.rows.map(r => r.source), ...fromTx].filter(k => k && ST_BANKS.some(b => b.k === k)))].slice(0, 10);
+}
 // 캡처 결과의 은행 고르기: 내가 고른 곳 → 은행 → 카드 → 간편결제
-function pickBankFor(cur) {
+function pickBankFor(cur, imgs) {
   const st = (S.profile && S.profile.settings) || {}, d = S.setup;
   const mine = [...new Set([...(st.banks || []), ...(d ? Object.keys(d.banks || {}).filter(k => d.banks[k].on) : []), ...(d ? (d.cardList || []).map(c => c.issuer) : []), ...SC.rows.map(r => r.source)].filter(k => k && ST_BANKS.some(b => b.k === k)))];
   const of = kind => ST_PICK.concat(ST_BANKS.map(b => b.k)).filter((k, i, a) => a.indexOf(k) === i && (ST_BANKS.find(b => b.k === k) || {}).kind === kind && !mine.includes(k)).map(k => ({ k }));
-  return openPick({ title: '어느 은행·카드 캡처인가요?', cur, groups: [{ t: mine.length ? '내가 쓰는 곳' : '', items: mine.map(k => ({ k })) }, { t: '은행', items: of('bank') }, { t: '카드', items: of('card') }, { t: '간편결제', items: of('pay') }, { t: '', items: [{ k: '?', label: '잘 모르겠어요' }] }] });
+  return openPick({ title: '어느 은행·카드 캡처인가요?', cur, imgs, groups: [{ t: mine.length ? '내가 쓰는 곳' : '', items: mine.map(k => ({ k })) }, { t: '은행', items: of('bank') }, { t: '카드', items: of('card') }, { t: '간편결제', items: of('pay') }, { t: '', items: [{ k: '?', label: '잘 모르겠어요' }] }] });
 }
 function stCardsFrom(st) {
   const conf = st.cards || {}, out = [], seen = new Set();
@@ -4771,6 +4792,7 @@ function showLoading(title, sub, dim) {
   return el;
 }
 async function saveSetup() {
+  if (SC.mode === 'setup' && (SC.busy || SC.pending)) { openSheet('#sh-scan'); return toast(SC.busy ? '캡처를 아직 읽고 있어요. 다 읽으면 시작할 수 있어요' : '읽은 캡처를 먼저 확인해 주세요'); }
   const d = S.setup, btn = $('#st-next'); btn.disabled = true;
   // 온보딩을 마칠 땐 저장·불러오기에 몇 초 걸려서 로딩 화면을 덮어 둬요
   const ld = !S.profile.setup_done ? showLoading('가계부를 준비하고 있어요', '잠깐이면 돼요') : null;
@@ -7019,7 +7041,8 @@ $('#sm-go').addEventListener('click', async () => {
 });
 function openScan(kind, mode = 'save') {
   if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
-  SC.kind = kind; SC.mode = mode; SC.rows = []; SC.balNote = []; SC.busy = false; SC.files = []; SC.shotN = 0;
+  if (SC.busy || SC.pending) { openSheet('#sh-scan'); if (SC.busy) toast('앞에 올린 캡처를 다 읽고 나서 더 올릴 수 있어요'); return false; }
+  SC.kind = kind; SC.mode = mode; SC.rows = []; SC.balNote = []; SC.busy = false; SC.pending = false; SC.files = []; SC.shotN = 0; SC.urls = {};
   $('#sc-save').textContent = mode === 'setup' ? '다음 단계에 반영' : '저장';
   $('#sc-title').textContent = kind === 'assets' ? '캡처로 자산 맞추기' : '캡처로 내역 넣기';
   $('#sc-drop-s').textContent = kind === 'assets' ? '토스 "내 계좌"나 은행 앱의 계좌 목록 화면을 골라 주세요.' : '은행·카드 앱의 거래내역 화면을 여러 장 골라도 돼요. 길게 캡처한 화면도 괜찮아요.';
@@ -7053,7 +7076,8 @@ async function runScan(files) {
   SC.shotN = base + files.length;
   let fail = 0, lastErr = '', done = 0, stop = false;
   const wake = await wakeOn();   // 읽는 동안 화면이 꺼지지 않게
-  const tick = () => scanProgress(true, slices.length > 1 ? `읽는 중 ${Math.min(done + 1, slices.length)} / ${slices.length}` : '사진을 읽고 있어요', `${SC.rows.length ? `지금까지 ${SC.rows.length}건 찾았어요 · ` : ''}여러 장을 같이 읽고 있어요. 화면을 켜 두고 이 화면을 닫지 말아 주세요.`, Math.max(3, Math.round(done / slices.length * 100)));
+  scanPillLoop();
+  const tick = () => scanProgress(true, slices.length > 1 ? `읽는 중 ${Math.min(done + 1, slices.length)} / ${slices.length}` : '사진을 읽고 있어요', `${SC.rows.length ? `지금까지 ${SC.rows.length}건 찾았어요 · ` : ''}여러 장을 같이 읽고 있어요. 닫고 다른 일을 해도 돼요 (머니머니 앱은 켜 두세요).`, Math.max(3, Math.round(done / slices.length * 100)));
   tick();
   // 사진 한 장 읽기: 조각은 순서대로 (앞 조각 날짜를 이어 써야 해서), 사진끼리는 동시에 3장씩
   const readShot = async k => {
@@ -7061,7 +7085,13 @@ async function runScan(files) {
     for (const img of shotsOf[k]) {
       if (stop) { fail++; continue; }
       try {
-        const r = await api('scan', { method: 'POST', body: { kind: SC.kind, image: img, mediaType: 'image/jpeg', hint, cats: SC.mode === 'setup' ? ST_CATS : undefined } });
+        const body = { kind: SC.kind, image: img, mediaType: 'image/jpeg', hint, cats: SC.mode === 'setup' ? ST_CATS : undefined, banks: myBankHint() };
+        // 시간 초과·연결 끊김·잠깐 몰림은 한 번 더 해 봐요
+        const r = await api('scan', { method: 'POST', body }).catch(async e => {
+          if ((e.data && e.data.needTokens) || e.message === 'unauthorized' || (e.status && e.status < 500 && e.status !== 429)) throw e;
+          await new Promise(z => setTimeout(z, 1500 + Math.random() * 1500));
+          return api('scan', { method: 'POST', body });
+        });
         if (SC.kind === 'assets') addAssetResult(r);
         else {
           r.items.forEach(t => { if (!SC.rows.some(x => scKey(x) === scKey(t))) SC.rows.push({ ...txRowFromScan(t), source: bankKeyOf(r.source), srcRaw: r.source || '', shot }); });   // 겹친 부분 중복 제거
@@ -7074,6 +7104,11 @@ async function runScan(files) {
       }
       done++; resolveGuessedDates(); renderScan(); tick();
     }
+    // 긴 캡처는 조각마다 은행을 알아본 결과가 달라요: 한 조각이라도 알아봤으면 그 사진 전체에 써요
+    const mine = SC.rows.filter(r => r.shot === shot), cnt = {};
+    mine.forEach(r => { if (r.source) cnt[r.source] = (cnt[r.source] || 0) + 1; });
+    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+    if (top) mine.forEach(r => { if (!r.source) r.source = top; });
   };
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(3, files.length) }, async () => { while (next < files.length) await readShot(next++); }));
@@ -7093,28 +7128,50 @@ async function runScan(files) {
   $('#sc-save').textContent = SC.mode === 'setup' ? '다음 단계에 반영' : '저장';
   if (fail) scanError(`${slices.length}조각 중 ${fail}조각을 못 읽었어요: ${lastErr}`, files);
   renderScan();
-  if (SC.rows.length && SC.kind === 'tx') { scanProgress(false); $('#sc-drop').classList.add('hidden'); $('#sc-paste').classList.add('hidden'); renderScanBanks(); }   // 은행별로 나눈 걸 보여 주고 확인받아요
+  if (SC.rows.length && SC.kind === 'tx') {   // 은행별로 나눈 걸 보여 주고 확인받아요
+    scanProgress(false); $('#sc-drop').classList.add('hidden'); $('#sc-paste').classList.add('hidden'); SC.pending = true; $('#sc-thumbs').classList.add('hidden'); renderScanBanks();
+    if (!$('#sh-scan').classList.contains('open')) toast('캡처를 다 읽었어요. 아래 버튼을 눌러 확인해 주세요');
+  }
   else if (SC.rows.length) { scanProgress(true, '저장하고 있어요', '거의 다 됐어요', 100); await saveScan(); scanProgress(false); $('#sc-drop').classList.add('hidden'); $('#sc-paste').classList.add('hidden'); }
   else $('#sc-status').textContent = fail ? '' : '이 사진에서는 거래내역이나 계좌·주식을 찾지 못했어요. 은행·카드·증권 앱 화면이 맞는지 확인해 주세요.';
 }
-// 캡처 결과 확인: 사진마다 어느 은행·카드인지 (AI가 고른 것도 바꿀 수 있어요) → 저장
+// 읽는 동안 시트를 닫아도: 아래 떠 있는 버튼으로 진행 상황 보기 · 다 읽으면 '확인하기'
+let scanPillT = null;
+function scanPillLoop() {
+  clearInterval(scanPillT);
+  const up = () => {
+    const pill = $('#scan-pill'), open = $('#sh-scan').classList.contains('open');
+    const on = (SC.busy || SC.pending) && !open && !document.querySelector('.st-loading');
+    pill.classList.toggle('hidden', !on); pill.classList.toggle('ok', !SC.busy && SC.pending);
+    if (on) $('#scan-pill-t').textContent = SC.busy ? `캡처 읽는 중 ${$('#sc-bar').style.width || ''}` : '캡처 다 읽었어요 · 확인하기';
+    if (!SC.busy && !SC.pending) { clearInterval(scanPillT); pill.classList.add('hidden'); }
+  };
+  scanPillT = setInterval(up, 700); up();
+}
+$('#scan-pill').addEventListener('click', () => openSheet('#sh-scan'));
+$('#sc-bg').addEventListener('click', () => setTimeout(scanPillLoop, 50));
+const shotUrl = sh => { SC.urls = SC.urls || {}; const f = (SC.files || [])[sh - 1]; return SC.urls[sh] || (f ? (SC.urls[sh] = URL.createObjectURL(f)) : ''); };
+// 캡처 결과 확인: 은행·카드별로 묶어서 (사진 미리보기를 눌러 그 사진만 바꿀 수도 있어요) → 저장
 function renderScanBanks() {
   const el = $('#sc-banks'), rows = SC.rows;
   if (!rows.length || SC.kind !== 'tx') { el.innerHTML = ''; el.classList.add('hidden'); return; }
   const shots = [...new Set(rows.map(r => r.shot))].sort((a, b) => a - b);
-  const unk = shots.filter(sh => !rows.find(r => r.shot === sh).source).length;
+  const srcOf = sh => (rows.find(r => r.shot === sh) || {}).source || '';
+  const banks = [...new Set(shots.map(srcOf))].sort((a, b) => (a ? 0 : 1) - (b ? 0 : 1) || shots.filter(x => srcOf(x) === b).length - shots.filter(x => srcOf(x) === a).length);
+  const unk = shots.filter(sh => !srcOf(sh)).length;
   el.classList.remove('hidden');
-  el.innerHTML = `<div class="sc-bk-h"><b>내역 ${rows.filter(r => r.on).length}건을 읽었어요</b><span>${unk ? `은행을 모르는 사진이 ${unk}장 있어요. 골라 주면 은행별로 나눠 볼 수 있어요.` : '사진마다 은행·카드를 알아봤어요. 다르면 바꿔 주세요.'}</span></div>
-    ${shots.map((sh, k) => {
-      const g = rows.filter(r => r.shot === sh), src = g[0].source, on = g.filter(r => r.on);
+  el.innerHTML = `<div class="sc-bk-h"><b>내역 ${rows.filter(r => r.on).length}건을 읽었어요</b><span>${unk ? `은행을 모르는 사진이 ${unk}장 있어요. 사진을 보고 골라 주세요.` : '은행·카드별로 나눴어요. 다르면 바꿔 주세요.'} 사진을 누르면 그 사진만 바꿀 수 있어요.</span></div>
+    ${banks.map(src => {
+      const ss = shots.filter(sh => srcOf(sh) === src), g = rows.filter(r => ss.includes(r.shot)), on = g.filter(r => r.on);
       const out = on.filter(r => r.type === '지출').reduce((a, r) => a + r.amount, 0), inc = on.filter(r => r.type === '수입').reduce((a, r) => a + r.amount, 0);
-      return `<div class="sc-grp ${src ? '' : 'unk'}">${src ? brandIc(src) : '<span class="bp-none">?</span>'}<span class="grow"><b>${esc(src || '어느 은행인지 몰라요')}</b><span class="sc-gn" style="display:block">${shots.length > 1 ? `사진 ${k + 1} · ` : ''}${on.length}건${out ? ` · 지출 ${W(out)}` : ''}${inc ? ` · 수입 ${W(inc)}` : ''}</span></span><button data-sc-bank="${sh}">${src ? '바꾸기' : '은행 선택하기'}</button></div>`;
+      return `<div class="sc-grp ${src ? '' : 'unk'}" style="flex-wrap:wrap">${src ? brandIc(src) : '<span class="bp-none">?</span>'}<span class="grow"><b>${esc(src || '어느 은행인지 몰라요')}</b><span class="sc-gn" style="display:block">사진 ${ss.length}장 · ${on.length}건${out ? ` · 지출 ${W(out)}` : ''}${inc ? ` · 수입 ${W(inc)}` : ''}</span></span><button data-sc-bank="${src || '?'}">${src ? '바꾸기' : '은행 선택하기'}</button>
+        <div class="sc-gshots" style="flex-basis:100%">${ss.map(sh => `<button data-sc-shot="${sh}" aria-label="사진 ${shots.indexOf(sh) + 1}">${shotUrl(sh) ? `<img src="${shotUrl(sh)}" alt="">` : ''}<i>${shots.indexOf(sh) + 1}</i></button>`).join('')}</div></div>`;
     }).join('')}
     <button class="btn primary" id="sc-bank-save" style="width:100%;margin-top:16px">${SC.mode === 'setup' ? '다음 단계에 반영' : '저장하기'}</button>`;
 }
 document.addEventListener('click', async e => {
   if (!e.target.closest('#sc-bank-save')) return;
-  $('#sc-banks').classList.add('hidden');
+  $('#sc-banks').classList.add('hidden'); SC.pending = false;
   scanProgress(true, '저장하고 있어요', '거의 다 됐어요', 100); await saveScan(); scanProgress(false);
   $('#sc-drop').classList.add('hidden'); $('#sc-paste').classList.add('hidden');
 });
@@ -7252,6 +7309,7 @@ async function saveScan() {
     const d = setupDraft();
     if (SC.kind === 'assets') on.forEach(r => { if (!d.scanAssets.some(x => x.name === r.name && x.amount === r.amount)) d.scanAssets.push(r); });
     else { on.forEach(r => { if (!d.scanTx.some(x => scKey(x) === scKey(r))) d.scanTx.push(r); }); d.scanShots.push(...(SC.files || []).map(f => URL.createObjectURL(f))); }
+    if (d.step !== -1 && !d.scanApplied) applyScanToSetup(d);   // 읽는 동안 다음 단계로 넘어갔으면 지금 미리 채워요
     closeSheets(); renderSetup(); toast(`${on.length}${SC.kind === 'assets' ? '개 계좌를' : '건을'} 읽었어요`);
     return;
   }
@@ -7306,12 +7364,16 @@ $('#sc-list').addEventListener('change', e => {
   const dt = e.target.closest('[data-sc-date]'); if (dt && dt.value) { const row = SC.rows[+dt.dataset.scDate]; const same = SC.rows.filter(r => r === row || (r.guessed && r.shot === row.shot && r.date === row.date)); same.forEach(r => { r.date = dt.value; r.guessed = false; r.on = !r.note; r.memo = r.time ? `${r.merchant} · ${r.time}` : r.merchant; }); if (same.length > 1) toast(`같은 캡처 ${same.length}건 날짜를 같이 바꿨어요`); renderScan(); }
 });
 $('#sc-save').addEventListener('click', saveScan);
+// 묶음 전체 바꾸기 (data-sc-bank = 그 묶음의 은행, '?' 는 모름) · 사진 하나만 바꾸기 (data-sc-shot)
 document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-sc-bank]'); if (!b) return;
+  const b = e.target.closest('[data-sc-bank],[data-sc-shot]'); if (!b) return;
   e.preventDefault();
-  const sh = +b.dataset.scBank, cur = (SC.rows.find(r => r.shot === sh) || {}).source || '';
-  const k = await pickBankFor(cur); if (k == null) return;
-  SC.rows.filter(r => r.shot === sh).forEach(r => { r.source = k === '?' ? '' : k; });
+  let shots;
+  if (b.dataset.scShot) shots = [+b.dataset.scShot];
+  else { const src = b.dataset.scBank === '?' ? '' : b.dataset.scBank; shots = [...new Set(SC.rows.filter(r => (r.source || '') === src).map(r => r.shot))]; }
+  const cur = (SC.rows.find(r => r.shot === shots[0]) || {}).source || '';
+  const k = await pickBankFor(cur, shots.map(shotUrl).filter(Boolean)); if (k == null) return;
+  SC.rows.filter(r => shots.includes(r.shot)).forEach(r => { r.source = k === '?' ? '' : k; });
   renderScan(); renderScanBanks();
 });
 
@@ -7397,7 +7459,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v200';
+const APP_VER = 'gagyebu-v201';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
@@ -7450,7 +7512,7 @@ $('#st-next').addEventListener('click', () => {
 $('#st-body').addEventListener('change', e => {
   const f = e.target.closest('[data-scan-file]'); if (!f || !f.files.length) return;
   const files = [...f.files]; f.value = '';
-  readSetupInputs(); openScan(f.dataset.scanFile, 'setup'); runScan(files);
+  readSetupInputs(); if (openScan(f.dataset.scanFile, 'setup') === false) return; runScan(files);
 });
 // 카테고리 직접 추가: 바텀시트에서 이름 입력
 function openCatAdd(type) {
