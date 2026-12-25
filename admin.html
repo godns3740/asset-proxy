@@ -19,7 +19,7 @@
 body{background:var(--bg);color:var(--text);font-family:'Pretendard',-apple-system,system-ui,sans-serif;font-size:14px;line-height:1.5;word-break:keep-all;-webkit-font-smoothing:antialiased}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
-.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 60px}
+.wrap{max-width:1080px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 60px) calc(env(safe-area-inset-left) + 16px)}
 header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
 header h1{font-size:20px;font-weight:700;letter-spacing:-.02em}
 header .who{color:var(--muted);font-size:13px}
@@ -73,7 +73,7 @@ header .sp{flex:1}
 .row-acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .drawer{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;z-index:10}
 .drawer.open{display:block}
-.drawer .panel{position:absolute;right:0;top:0;bottom:0;width:min(480px,100%);background:var(--bg);overflow-y:auto;padding:20px 16px 40px}
+.drawer .panel{position:absolute;right:0;top:0;bottom:0;width:min(480px,100%);background:var(--bg);overflow-y:auto;padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 40px)}
 .drawer h3{font-size:19px;font-weight:700;margin-bottom:4px}
 .empty{color:var(--muted);padding:20px 0;text-align:center}
 .banner{background:rgba(251,191,36,.12);color:var(--yellow);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:13px}
