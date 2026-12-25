@@ -152,11 +152,20 @@ export default async function handler(req, res) {
     };
     let response;
     if (fast) {
-      // 빠른 모드가 몰리거나(429) 안 되면 보통 속도로 다시 읽어요
+      // 빠른 모드가 몰리거나(429) 거절되면(400) 보통 속도로 다시 읽어요
       try { response = await client.beta.messages.create({ ...params, speed: 'fast' }, { maxRetries: 0 }); }
-      catch (e) { if (e.status !== 429 && !(e.status === 400 && /speed|fast/i.test(String(e.message)))) throw e; }
+      catch (e) { if (e.status !== 429 && e.status !== 400) throw e; console.warn('scan fast fallback', e.status, String(e.message).slice(0, 300)); }
     }
-    if (!response) response = await client.beta.messages.create(params);
+    if (!response) {
+      try { response = await client.beta.messages.create(params); }
+      catch (e) {
+        // effort 설정이 거절되면 기본값으로 한 번 더
+        if (e.status !== 400) throw e;
+        console.warn('scan effort fallback', String(e.message).slice(0, 300));
+        const { effort, ...oc } = params.output_config;
+        response = await client.beta.messages.create({ ...params, output_config: oc });
+      }
+    }
     await charge(req.owner, unitsOf(response.usage)).catch(() => {});
     if (response.stop_reason === 'refusal') return res.status(422).json({ message: '이 이미지는 읽을 수 없었어요' });
     if (response.stop_reason === 'max_tokens') return res.status(422).json({ message: '내역이 너무 많아요. 캡처를 나눠서 올려 주세요' });
@@ -216,7 +225,7 @@ export default async function handler(req, res) {
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return res.status(500).json({ message: 'ANTHROPIC_API_KEY 가 올바르지 않아요' });
     if (e instanceof Anthropic.RateLimitError) return res.status(429).json({ message: '잠시 후 다시 시도해 주세요 (요청이 많아요)' });
-    if (e instanceof Anthropic.APIError) return res.status(502).json({ message: `이미지 읽기 실패 (${e.status})`, error: e.message });
+    if (e instanceof Anthropic.APIError) return res.status(502).json({ message: `이미지 읽기 실패 (${e.status}) ${String(e.message).replace(/\s+/g, ' ').slice(0, 120)}`, error: e.message });
     return res.status(500).json({ message: `서버 오류: ${e.message}` });
   }
 }
