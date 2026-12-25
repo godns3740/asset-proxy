@@ -832,6 +832,7 @@ body.on-chat{padding-bottom:calc(var(--tab-h) + var(--safe-b) + 84px)}
 .md-btns{display:flex;gap:8px;margin-top:22px}
 .md-btns .btn{flex:1;padding:14px 0}
 .md-btns .btn.danger{background:var(--red);color:#fff}
+.md-btns.stack{flex-direction:column-reverse}
 
 /* 채팅 다듬기 */
 .input,textarea.input{color:var(--text);-webkit-text-fill-color:var(--text);caret-color:var(--accent)}
@@ -4970,6 +4971,7 @@ function ask(o) {
   $('#md-cancel').textContent = o.cancel || '취소';
   mdCancel = 'cancelValue' in o ? o.cancelValue : null;
   $('#md-ok').classList.toggle('danger', !!o.danger);
+  $('.md-btns').classList.toggle('stack', !!o.stack);   // 버튼 이름이 길면 위아래로
   $('#modal').classList.add('open');
   setTimeout(() => (o.input ? inp : $('#md-ok')).focus(), 60);
   return new Promise(res => { mdResolve = v => { mdResolve = null; $('#modal').classList.remove('open'); res(v); }; });
@@ -7073,7 +7075,7 @@ function openScan(kind, mode = 'save') {
   if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
   if (SC.pending && !SC.busy && mode !== 'setup' && !SC.asked) {   // 저장하지 않은 이전 결과가 있으면 이어서 볼지, 버리고 새로 올릴지
     SC.asked = true;
-    ask({ title: '저장하지 않은 캡처 결과가 있어요', body: `전에 읽은 내역 ${SC.rows.length}건이 아직 저장되지 않았어요.`, ok: '이어서 확인하기', cancel: '버리고 새로 올리기', cancelValue: 'new' }).then(v => {
+    ask({ title: '저장하지 않은 캡처 결과가 있어요', body: `전에 읽은 내역 ${SC.rows.length}건이 아직 저장되지 않았어요.`, ok: '이어서 확인하기', cancel: '버리고 새로 올리기', cancelValue: 'new', stack: true }).then(v => {
       SC.asked = false;
       if (v === 'new') { scanJobEnd(); SC.pending = false; SC.rows = []; openScan(kind, mode); }
       else if (v) openSheet('#sh-scan');
@@ -7673,7 +7675,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v208';
+const APP_VER = 'gagyebu-v209';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
