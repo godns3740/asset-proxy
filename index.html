@@ -886,6 +886,7 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 /* 캡처 읽기 진행 */
 .sc-bg{display:block;margin:12px auto 0}
 .sc-prog .sc-bg{order:9}
+#sc-bg{display:none!important}
 #sh-scan.setup .sc-bg{display:none}
 .scan-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 84px);z-index:70;display:flex;align-items:center;gap:8px;padding:11px 16px;border-radius:99px;background:var(--accent);color:#fff;font-size:14px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);white-space:nowrap}
 .scan-pill.ok .typing{display:none}
@@ -4321,7 +4322,7 @@ function openPick({ title, desc, groups, cur, imgs }) {
 function myBankHint() {
   const st = (S.profile && S.profile.settings) || {}, d = S.setup;
   const fromTx = Object.entries((S.tx || []).reduce((a, t) => { const k = acctOf(t); if (k) a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).map(([k]) => k);
-  return [...new Set([...(st.banks || []), ...(d ? Object.keys(d.banks || {}).filter(k => d.banks[k].on) : []), ...(d ? (d.cardList || []).map(c => c.issuer) : []), ...SC.rows.map(r => r.source), ...fromTx].filter(k => k && ST_BANKS.some(b => b.k === k)))].slice(0, 10);
+  return [...new Set([...(st.banks || []), ...(d ? Object.keys(d.banks || {}).filter(k => d.banks[k].on) : []), ...(d ? (d.cardList || []).map(c => c.issuer) : []), ...Object.keys(st.cards || {}).map(k => bankKeyOf(k)), ...fromTx].filter(k => k && ST_BANKS.some(b => b.k === k)))].slice(0, 10);
 }
 // 캡처 결과의 은행 고르기: 내가 고른 곳 → 은행 → 카드 → 간편결제
 function pickBankFor(cur, imgs) {
@@ -7094,7 +7095,7 @@ async function runScan(files) {
   let done = 0, shotsDone = 0, stop = false;
   const wake = await wakeOn();   // 읽는 동안 화면이 꺼지지 않게
   scanPillLoop();
-  const tick = () => scanProgress(true, files.length > 1 ? `사진 ${shotsDone} / ${files.length}장 읽었어요` : '사진을 읽고 있어요', `${SC.rows.length ? `지금까지 ${SC.rows.length}건 찾았어요 · ` : ''}닫고 다른 일을 해도 돼요 (머니머니 앱은 켜 두세요).`, Math.max(3, Math.round(done / slices.length * 100)));
+  const tick = () => scanProgress(true, files.length > 1 ? `사진 ${shotsDone} / ${files.length}장 읽었어요` : '사진을 읽고 있어요', `${SC.rows.length ? `지금까지 ${SC.rows.length}건 찾았어요 · ` : ''}다 읽을 때까지 이 화면을 닫지 말고 기다려 주세요.`, Math.max(3, Math.round(done / slices.length * 100)));
   if (SC.kind === 'tx') {   // 거래내역은 서버에서 읽어요: 다 올리고 나면 앱을 나가도 돼요
     wakeOff(wake);
     await scanQueue(shotsOf, base, st);
@@ -7203,7 +7204,7 @@ async function scanQueue(shotsOf, base, st) {
   scanJobSave();
   // 1) 올리기: 동시에 3개씩. 올리는 동안만 앱을 켜 두면 돼요
   let up = 0, stop = false;
-  const upTick = () => scanProgress(true, `사진 올리는 중 ${Math.min(up, todo.length)} / ${todo.length}`, '다 올리면 앱을 나가도 서버에서 계속 읽어요. 올리는 동안만 기다려 주세요.', Math.max(3, Math.round(up / todo.length * 30)));
+  const upTick = () => scanProgress(true, `사진 올리는 중 ${Math.min(up, todo.length)} / ${todo.length}`, '다 읽을 때까지 이 화면을 닫지 말고 기다려 주세요.', Math.max(3, Math.round(up / todo.length * 30)));
   upTick();
   const send = async ([part, shot, slices]) => {
     const body = { job: j.id, part, shot, slices, kind: 'tx', mediaType: 'image/jpeg', cats: SC.mode === 'setup' ? ST_CATS : undefined, banks: myBankHint() };
@@ -7235,7 +7236,7 @@ async function scanPoll(st) {
   const tick = () => {
     const doneN = Object.values(j.parts).filter(p => p.state === 'done' || p.state === 'fail').reduce((a, p) => a + p.n, 0);
     const shotsAll = Object.keys(j.shots).length, shotsDone = Object.keys(j.shots).filter(sh => Object.values(j.parts).filter(p => p.shot == sh).every(p => p.state === 'done' || p.state === 'fail')).length;
-    scanProgress(true, `사진 ${shotsDone} / ${shotsAll}장 읽었어요`, `${SC.rows.length ? `지금까지 ${SC.rows.length}건 찾았어요 · ` : ''}서버에서 읽고 있어요. 앱을 나가도 괜찮아요. 다시 열면 이어서 보여 드려요.`, 30 + Math.round(doneN / total * 70));
+    scanProgress(true, `사진 ${shotsDone} / ${shotsAll}장 읽었어요`, `${SC.rows.length ? `지금까지 ${SC.rows.length}건 찾았어요 · ` : ''}다 읽을 때까지 이 화면을 닫지 말고 기다려 주세요.`, 30 + Math.round(doneN / total * 70));
   };
   tick();
   while (left().length && SC.job === j) {
@@ -7623,7 +7624,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v205';
+const APP_VER = 'gagyebu-v206';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
