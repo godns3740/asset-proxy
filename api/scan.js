@@ -13,7 +13,8 @@ const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 const headers = () => ({ apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` });
 const enc = encodeURIComponent;
-const MODEL = 'claude-opus-5-5';
+// 비용 때문에 가장 싼 모델(Haiku)로 읽어요. 화면·알림 글자를 옮겨 적는 일이라 충분해요
+const MODEL = 'claude-haiku-5-5';
 
 const TX_SCHEMA = {
   type: 'object', additionalProperties: false, required: ['source', 'items'],
@@ -207,8 +208,6 @@ async function readOne(req, res) {
     const params = {
       model: MODEL,
       max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',   // 드물게 거절되면 다른 모델이 이어서 처리
       // 화면 글자 옮겨 적기라 깊게 생각할 필요가 없어요: 낮은 effort 로 빨리 (오래 걸리면 서버 시간 초과로 실패해요)
       output_config: { effort: 'low', format: { type: 'json_schema', schema: kind === 'assets' ? ASSET_SCHEMA : kind === 'sms' ? SMS_SCHEMA : TX_SCHEMA } },
       messages: [{

@@ -2,7 +2,8 @@ import Anthropic from '@anthropic-ai/sdk';
 
 // 안드로이드 '가계부 연결' 앱이 보낸 은행·카드 앱 알림(푸시)을 읽음.
 // 푸시 문구는 앱마다 제각각이라 문자 규칙(_sms-parse) 대신 Claude 로 읽고, 문자와 같은 모양으로 돌려줌.
-const MODEL = 'claude-opus-5-5';
+// 비용 때문에 가장 싼 모델(Haiku)로 읽어요. 화면·알림 글자를 옮겨 적는 일이라 충분해요
+const MODEL = 'claude-haiku-5-5';
 
 const SCHEMA = {
   type: 'object', additionalProperties: false,
@@ -32,8 +33,6 @@ export async function parsePush(text, ownerName = '', appName = '') {
     const res = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 2000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',   // 드물게 거절되면 다른 모델이 이어서 처리
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
       messages: [{
         role: 'user',
