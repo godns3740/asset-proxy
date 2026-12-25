@@ -7266,18 +7266,18 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v197';
+const APP_VER = 'gagyebu-v198';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
   verAt = Date.now();
   try {
     const v = (/gagyebu-v\d+/.exec(await (await fetch('/sw.js', { cache: 'no-store' })).text()) || [])[0];
-    const busy = document.querySelector('.sheet.open') || ['setup', 'chat'].includes(S.tab) || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
+    const busy = pickingFile() || document.querySelector('.sheet.open') || ['setup', 'chat'].includes(S.tab) || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
     if (v && v !== APP_VER && !busy) location.reload();
   } catch (e) {}
 });
-document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && getToken() && !$('#app').classList.contains('hidden')) { try { await loadAll(); render(); } catch (e) {} } });
+document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && getToken() && !$('#app').classList.contains('hidden') && !pickingFile()) { try { await loadAll(); render(); } catch (e) {} } });
 
 $('#rv-body').addEventListener('click', e => {
   const kd = e.target.closest('[data-kind]'), fp = e.target.closest('[data-fxpick]'), fc = e.target.closest('[data-fxcat]'), rp = e.target.closest('[data-rvpay]');
@@ -7387,10 +7387,16 @@ async function appAllow() {
     const k = (await api('account?action=sms-token', { method: 'POST', body: { device: 'android' } })).token;
     window.GagyebuApp.setKey(k);
   }
+  filePicking = 0;
   window.GagyebuApp.openListenerSettings();
 }
+// 사진 고르기 창에서 돌아올 때는 화면을 다시 그리지 않아요 (다시 그리면 고른 사진을 받을 칸이 사라져서 사진이 안 들어가요)
+let filePicking = 0;
+document.addEventListener('click', e => { if (e.target.closest('input[type=file]')) filePicking = Date.now(); }, true);
+['change', 'cancel'].forEach(ev => document.addEventListener(ev, e => { if (e.target.matches && e.target.matches('input[type=file]')) setTimeout(() => { filePicking = 0; }, 1500); }, true));
+const pickingFile = () => filePicking && Date.now() - filePicking < 5 * 60e3;
 // 설정에서 돌아오면 화면 다시 그리기
-window.onAppResume = () => { if (S.tab === 'setup' && S.setup) renderSetup(); else if (S.tab) render(); };
+window.onAppResume = () => { if (pickingFile()) return; if (S.tab === 'setup' && S.setup) renderSetup(); else if (S.tab) render(); };
 // 휴대폰 뒤로 가기: 열린 창 → 닫기, 다른 탭 → 홈, 홈이면 앱 닫기
 window.appBack = () => {
   if ($('#modal').classList.contains('open')) { if (mdResolve) mdResolve(null); return true; }
