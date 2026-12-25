@@ -133,7 +133,9 @@ export default async function handler(req, res) {
 
   try {
     const client = new Anthropic();
-    const response = await client.beta.messages.create({
+    // 처음 설정 중(카테고리 목록을 같이 보냄)에는 빠른 모드로 읽어요: 같은 모델을 더 빠르게, 비용은 2배
+    const fast = Array.isArray(draftCats);
+    const params = {
       model: MODEL,
       max_tokens: 16000,
       betas: ['server-side-fallback-2026-07-01'],
@@ -147,7 +149,14 @@ export default async function handler(req, res) {
           { type: 'text', text: prompt(kind, String(hint).slice(0, 20), today, banks) },
         ],
       }],
-    });
+    };
+    let response;
+    if (fast) {
+      // 빠른 모드가 몰리거나(429) 안 되면 보통 속도로 다시 읽어요
+      try { response = await client.beta.messages.create({ ...params, speed: 'fast' }, { maxRetries: 0 }); }
+      catch (e) { if (e.status !== 429 && !(e.status === 400 && /speed|fast/i.test(String(e.message)))) throw e; }
+    }
+    if (!response) response = await client.beta.messages.create(params);
     await charge(req.owner, unitsOf(response.usage)).catch(() => {});
     if (response.stop_reason === 'refusal') return res.status(422).json({ message: '이 이미지는 읽을 수 없었어요' });
     if (response.stop_reason === 'max_tokens') return res.status(422).json({ message: '내역이 너무 많아요. 캡처를 나눠서 올려 주세요' });
