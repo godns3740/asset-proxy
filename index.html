@@ -4387,7 +4387,8 @@ const PLATFORM = (() => {
 const IS_STANDALONE = () => window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 // 처음 설정 순서 (단계 이름): 소개 → 캡처 → 카테고리 → 월급날 → 월급 통장·카드·알림 → (아이폰) 단축어 / (안드로이드) 앱 설치·알림 허용 → 완료
 // 남길 돈은 홈의 '남길 돈 정하기'에서
-const ONB_FLOW = () => ['intro', -1, 3, 'pay', ...(PLATFORM === 'ios' ? [1, 2] : PLATFORM === 'android' ? [1, 'android'] : [1]), 6];
+// 처음 설정에서 캡처 올리기(-1)는 뺐어요 (AI 비용). 캡처로 내역 넣기는 설정을 마친 뒤 메뉴에서 그대로 쓸 수 있어요
+const ONB_FLOW = () => ['intro', 3, 'pay', ...(PLATFORM === 'ios' ? [1, 2] : PLATFORM === 'android' ? [1, 'android'] : [1]), 6];
 const APK_URL = '/download/gagyebu.apk';
 const SHORTCUT_URL = '';   // 예: 'https://www.icloud.com/shortcuts/…' — 있으면 '단축어 받기' 버튼으로 바뀜
 // 브라우저 → 앱으로 넘어가기: 로그인 상태를 같이 넘겨서 앱에서 다시 로그인하지 않게. 앱이 없으면 설치 파일로
@@ -7622,7 +7623,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v204';
+const APP_VER = 'gagyebu-v205';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
