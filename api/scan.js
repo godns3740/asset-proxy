@@ -202,8 +202,8 @@ async function readOne(req, res) {
 
   try {
     const client = new Anthropic({ maxRetries: req.queued ? 5 : 2 });   // 서버에서 읽을 땐 몰려도 기다렸다 다시
-    // 처음 설정 중(카테고리 목록을 같이 보냄)에는 빠른 모드로 읽어요: 같은 모델을 더 빠르게, 비용은 2배
-    const fast = Array.isArray(draftCats);
+    // 빠른 모드(같은 모델을 더 빠르게, 비용 2배)는 비용 때문에 꺼 뒀어요. 다시 쓰려면 true 로
+    const fast = false;
     const params = {
       model: MODEL,
       max_tokens: 16000,
