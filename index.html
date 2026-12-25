@@ -5565,6 +5565,7 @@ async function boot() {
     { const tm = /[#&]tab=(\w+)/.exec(location.hash); if (tm) { history.replaceState(null, '', location.pathname); window.openTab(tm[1]); } }
     hideSplash();
     iosKeyHeal();
+    scanResume();   // 서버에서 읽던 캡처가 있으면 이어서 받아요
     setTimeout(() => { const h = location.hash; if (h === '#mm-salary') checkMoments('salary'); else if (h === '#mm-fail') checkMoments('fail'); else if (h === '#mm-recap') openRecap(ymShift(cycleOf(today()), -1)); else checkMoments(); }, 700);
   }
   catch (e) { unboot(); hideSplash(); if (e.message !== 'unauthorized') toast('불러오기 실패: ' + e.message); }
@@ -7056,7 +7057,7 @@ $('#sm-go').addEventListener('click', async () => {
 function openScan(kind, mode = 'save') {
   if (readOnly()) return toast(`${nameOf(S.view)}님 것은 보기만 할 수 있어요`);
   if (SC.busy || SC.pending) { openSheet('#sh-scan'); if (SC.busy) toast('앞에 올린 캡처를 다 읽고 나서 더 올릴 수 있어요'); return false; }
-  $('#sh-scan').classList.toggle('setup', mode === 'setup'); SC.errMsg = ''; SC.kind = kind; SC.mode = mode; SC.rows = []; SC.balNote = []; SC.busy = false; SC.pending = false; SC.files = []; SC.shotN = 0; SC.urls = {};
+  $('#sh-scan').classList.toggle('setup', mode === 'setup'); SC.errMsg = ''; SC.kind = kind; SC.mode = mode; SC.rows = []; SC.balNote = []; SC.busy = false; SC.pending = false; SC.files = []; SC.shotN = 0; SC.urls = {}; SC.job = null;
   $('#sc-save').textContent = mode === 'setup' ? '다음 단계에 반영' : '저장';
   $('#sc-title').textContent = kind === 'assets' ? '캡처로 자산 맞추기' : '캡처로 내역 넣기';
   $('#sc-drop-s').textContent = kind === 'assets' ? '토스 "내 계좌"나 은행 앱의 계좌 목록 화면을 골라 주세요.' : '은행·카드 앱의 거래내역 화면을 여러 장 골라도 돼요. 길게 캡처한 화면도 괜찮아요.';
@@ -7088,12 +7089,19 @@ async function runScan(files) {
   try { for (const [k, f] of files.entries()) { const sl = await imageSlices(f); shotsOf.push(sl); sl.forEach(b => slices.push([b, base + k + 1])); } }
   catch (e) { SC.busy = false; scanProgress(false); $('#sc-save').textContent = SC.mode === 'setup' ? '다음 단계에 반영' : '저장'; scanError('사진을 열 수 없어요. 스크린샷(PNG·JPG)으로 다시 골라 주세요. (' + e.message + ')'); return; }
   SC.shotN = base + files.length;
-  let fail = 0, lastErr = '', done = 0, shotsDone = 0, stop = false; const failShots = new Set();
+  const st = { fail: 0, lastErr: '', failShots: new Set(), files, base, slices };
+  let done = 0, shotsDone = 0, stop = false;
   const wake = await wakeOn();   // 읽는 동안 화면이 꺼지지 않게
   scanPillLoop();
-  const tick = () => scanProgress(true, files.length > 1 ? `사진 ${shotsDone} / ${files.length}장 읽었어요` : '사진을 읽고 있어요', `${SC.rows.length ? `지금까지 ${SC.rows.length}건 찾았어요 · ` : ''}여러 장을 같이 읽고 있어요. 닫고 다른 일을 해도 돼요 (머니머니 앱은 켜 두세요).`, Math.max(3, Math.round(done / slices.length * 100)));
+  const tick = () => scanProgress(true, files.length > 1 ? `사진 ${shotsDone} / ${files.length}장 읽었어요` : '사진을 읽고 있어요', `${SC.rows.length ? `지금까지 ${SC.rows.length}건 찾았어요 · ` : ''}닫고 다른 일을 해도 돼요 (머니머니 앱은 켜 두세요).`, Math.max(3, Math.round(done / slices.length * 100)));
+  if (SC.kind === 'tx') {   // 거래내역은 서버에서 읽어요: 다 올리고 나면 앱을 나가도 돼요
+    wakeOff(wake);
+    await scanQueue(shotsOf, base, st);
+    return;
+  }
   tick();
-  // 사진 한 장 읽기: 조각은 순서대로 (앞 조각 날짜를 이어 써야 해서), 사진끼리는 동시에 3장씩
+  let fail = 0, lastErr = ''; const failShots = st.failShots;
+  // (자산 캡처) 사진 한 장 읽기: 조각은 순서대로 (앞 조각 날짜를 이어 써야 해서), 사진끼리는 동시에 3장씩
   const readShot = async k => {
     const shot = base + k + 1; let hint = '';
     for (const img of shotsOf[k]) {
@@ -7128,8 +7136,14 @@ async function runScan(files) {
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(3, files.length) }, async () => { while (next < files.length) await readShot(next++); }));
   wakeOff(wake);
+  st.fail = fail; st.lastErr = lastErr;
+  await scanFinish(st);
+}
+// 읽기가 끝나면: 실패 안내, 은행 확인(거래내역) 또는 저장(자산)
+async function scanFinish(st) {
+  const { files, base, slices } = st; let { fail, lastErr } = st;
   // 거래내역으로 읽었는데 하나도 없으면: 계좌·주식 잔고 화면일 수 있어서 자산으로 다시 읽음
-  if (SC.kind === 'tx' && !SC.rows.length && !fail && SC.mode !== 'setup') {
+  if (SC.kind === 'tx' && !SC.rows.length && !fail && SC.mode !== 'setup' && slices && slices.length) {
     SC.kind = 'assets'; $('#sc-title').textContent = '캡처로 자산 맞추기';
     for (let i = 0; i < slices.length; i++) {
       scanProgress(true, '계좌·주식 화면 같아요. 자산으로 다시 읽고 있어요', '조금만 더 기다려 주세요', Math.round((i + 0.5) / slices.length * 100));
@@ -7141,15 +7155,120 @@ async function runScan(files) {
   SC.busy = false; scanProgress(false);
   api('assistant?action=quota', { method: 'POST', body: {} }).then(r => setAi(r.ai)).catch(() => {});
   $('#sc-save').textContent = SC.mode === 'setup' ? '다음 단계에 반영' : '저장';
-  if (fail) scanError(`사진 ${files.length}장 중 ${failShots.size}장을 못 읽었어요: ${lastErr}`, [...failShots].map(sh => files[sh - base - 1]).filter(Boolean));   // 다시 읽기는 못 읽은 사진만
+  const n = files ? files.length : Object.keys(SC.job ? SC.job.shots : {}).length;
+  if (fail) scanError(`사진 ${n}장 중 ${st.failShots.size}장을 못 읽었어요: ${lastErr}`, files ? [...st.failShots].map(sh => files[sh - base - 1]).filter(Boolean) : null);   // 다시 읽기는 못 읽은 사진만
   renderScan();
   if (SC.rows.length && SC.kind === 'tx') {   // 은행별로 나눈 걸 보여 주고 확인받아요
     scanProgress(false); $('#sc-drop').classList.add('hidden'); $('#sc-paste').classList.add('hidden'); SC.pending = true; $('#sc-thumbs').classList.add('hidden'); renderScanBanks();
     if (SC.mode === 'setup') openSheet('#sh-scan');   // 은행 확인은 시트에서
     else if (!$('#sh-scan').classList.contains('open')) toast('캡처를 다 읽었어요. 아래 버튼을 눌러 확인해 주세요');
   }
-  else if (SC.rows.length) { scanProgress(true, '저장하고 있어요', '거의 다 됐어요', 100); await saveScan(); scanProgress(false); $('#sc-drop').classList.add('hidden'); $('#sc-paste').classList.add('hidden'); }
-  else $('#sc-status').textContent = fail ? '' : '이 사진에서는 거래내역이나 계좌·주식을 찾지 못했어요. 은행·카드·증권 앱 화면이 맞는지 확인해 주세요.';
+  else {
+    scanJobEnd();
+    if (SC.rows.length) { scanProgress(true, '저장하고 있어요', '거의 다 됐어요', 100); await saveScan(); scanProgress(false); $('#sc-drop').classList.add('hidden'); $('#sc-paste').classList.add('hidden'); }
+    else $('#sc-status').textContent = fail ? '' : '이 사진에서는 거래내역이나 계좌·주식을 찾지 못했어요. 은행·카드·증권 앱 화면이 맞는지 확인해 주세요.';
+  }
+  scanLive();
+}
+
+// ─── 서버에서 읽기 ───────────────────────────────────────────
+// 사진을 조각 4개씩 서버에 올리면 서버가 알아서 읽어 둬요. 앱은 결과를 가져오기만 해서, 다 올린 뒤에는 앱을 나가도 돼요.
+// 읽는 중인 일(job)은 이 폰에 적어 둬서, 앱이 꺼졌다 켜져도 결과를 이어서 받아요.
+const SCAN_JOB_KEY = 'gagyebu.scanJob';
+const scanJobSave = () => { try { localStorage.setItem(SCAN_JOB_KEY, JSON.stringify({ ...SC.job, mode: SC.mode, kind: SC.kind, shotN: SC.shotN })); } catch (e) {} };
+function scanJobEnd() {
+  const j = SC.job; if (!j) return;
+  api('scan?action=done', { method: 'POST', body: { job: j.id } }).catch(() => {});
+  try { localStorage.removeItem(SCAN_JOB_KEY); } catch (e) {}
+  SC.job = null;
+}
+function scanMergePart(p) {
+  const counts = {}; (p.sources || []).forEach(x => { const k = bankKeyOf(x); if (k) counts[k] = (counts[k] || 0) + 1; });
+  const src = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || '', raw = (p.sources || []).find(Boolean) || '';
+  (p.items || []).forEach(t => { if (!SC.rows.some(x => scKey(x) === scKey(t))) SC.rows.push({ ...txRowFromScan(t), source: src, srcRaw: raw, shot: p.shot }); });
+  // 긴 캡처는 조각마다 은행을 알아본 결과가 달라요: 한 조각이라도 알아봤으면 그 사진 전체에 써요
+  const mine = SC.rows.filter(r => r.shot === p.shot), cnt = {};
+  mine.forEach(r => { if (r.source) cnt[r.source] = (cnt[r.source] || 0) + 1; });
+  const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+  if (top) mine.forEach(r => { if (!r.source) r.source = top; });
+}
+async function scanQueue(shotsOf, base, st) {
+  const j = SC.job = SC.job || { id: (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).toLowerCase(), parts: {}, shots: {}, nextPart: 0, at: Date.now(), me: S.me };
+  const todo = [];
+  shotsOf.forEach((sl, k) => {
+    const shot = base + k + 1; j.shots[shot] = 1;
+    for (let i = 0; i < sl.length; i += 4) { const part = j.nextPart++; j.parts[part] = { shot, n: Math.min(4, sl.length - i), state: 'up' }; todo.push([part, shot, sl.slice(i, i + 4)]); }
+  });
+  scanJobSave();
+  // 1) 올리기: 동시에 3개씩. 올리는 동안만 앱을 켜 두면 돼요
+  let up = 0, stop = false;
+  const upTick = () => scanProgress(true, `사진 올리는 중 ${Math.min(up, todo.length)} / ${todo.length}`, '다 올리면 앱을 나가도 서버에서 계속 읽어요. 올리는 동안만 기다려 주세요.', Math.max(3, Math.round(up / todo.length * 30)));
+  upTick();
+  const send = async ([part, shot, slices]) => {
+    const body = { job: j.id, part, shot, slices, kind: 'tx', mediaType: 'image/jpeg', cats: SC.mode === 'setup' ? ST_CATS : undefined, banks: myBankHint() };
+    if (stop) { j.parts[part].state = 'fail'; j.parts[part].err = st.lastErr; up++; upTick(); return; }
+    try {
+      await api('scan?action=queue', { method: 'POST', body }).catch(async e => {
+        if ((e.data && e.data.needTokens) || e.message === 'unauthorized' || (e.status && e.status < 500 && e.status !== 429)) throw e;
+        await new Promise(z => setTimeout(z, 1500 + Math.random() * 1500));
+        return api('scan?action=queue', { method: 'POST', body });
+      });
+      j.parts[part].state = 'run'; j.parts[part].since = Date.now();
+    } catch (e) {
+      if (e.data && e.data.needTokens) { if (!stop) { setAi(e.data.ai); openAi(); } stop = true; st.lastErr = 'AI 토큰을 다 썼어요'; }
+      else st.lastErr = e.message === 'Failed to fetch' || /^HTTP 50/.test(e.message) ? '사진을 올리다가 연결이 끊겼어요' : e.message;
+      if (e.message === 'unauthorized') stop = true;
+      j.parts[part].state = 'fail'; j.parts[part].err = st.lastErr;
+    }
+    up++; upTick(); scanJobSave();
+  };
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(3, todo.length) }, async () => { while (next < todo.length) await send(todo[next++]); }));
+  await scanPoll(st);
+}
+// 2) 결과 받기: 다 읽을 때까지 몇 초마다 물어봐요 (앱을 나가 있으면 돌아와서 이어서)
+async function scanPoll(st) {
+  const j = SC.job; if (!j) return;
+  const total = Object.values(j.parts).reduce((a, p) => a + p.n, 0) || 1;
+  const left = () => Object.values(j.parts).filter(p => p.state === 'up' || p.state === 'run');
+  const tick = () => {
+    const doneN = Object.values(j.parts).filter(p => p.state === 'done' || p.state === 'fail').reduce((a, p) => a + p.n, 0);
+    const shotsAll = Object.keys(j.shots).length, shotsDone = Object.keys(j.shots).filter(sh => Object.values(j.parts).filter(p => p.shot == sh).every(p => p.state === 'done' || p.state === 'fail')).length;
+    scanProgress(true, `사진 ${shotsDone} / ${shotsAll}장 읽었어요`, `${SC.rows.length ? `지금까지 ${SC.rows.length}건 찾았어요 · ` : ''}서버에서 읽고 있어요. 앱을 나가도 괜찮아요. 다시 열면 이어서 보여 드려요.`, 30 + Math.round(doneN / total * 70));
+  };
+  tick();
+  while (left().length && SC.job === j) {
+    await new Promise(z => setTimeout(z, document.hidden ? 8000 : 2500));
+    if (document.hidden) continue;
+    let r; try { r = await api('scan?action=poll', { method: 'POST', body: { job: j.id } }); } catch (e) { continue; }
+    (r.parts || []).forEach(p => {
+      const me = j.parts[p.part]; if (!me || me.state === 'done' || me.state === 'fail') return;
+      if (p.status === 'run') { me.state = 'run'; me.since = me.since || Date.now(); return; }
+      if (p.status !== 'done') return;
+      scanMergePart(p); me.state = 'done';
+      if (p.fail) { me.fail = p.fail; st.fail += p.fail; st.failShots.add(p.shot); st.lastErr = p.err || st.lastErr; if (p.need) { setAi && api('assistant?action=quota', { method: 'POST', body: {} }).then(x => setAi(x.ai)).catch(() => {}); } }
+    });
+    // 서버가 끝내 답을 못 남긴 조각 (4분 넘게 그대로)
+    Object.values(j.parts).forEach(p => { if ((p.state === 'run' || p.state === 'up') && p.since && Date.now() - p.since > 4 * 60e3) { p.state = 'fail'; st.fail += p.n; st.failShots.add(p.shot); st.lastErr = '시간이 너무 오래 걸렸어요'; } });
+    resolveGuessedDates(); renderScan(); tick(); scanJobSave();
+  }
+  Object.values(j.parts).forEach(p => { if (p.state === 'fail' && !p.fail && !st.failShots.has(p.shot)) { st.fail += p.n; st.failShots.add(p.shot); st.lastErr = p.err || st.lastErr; } });
+  if (SC.job !== j) return;
+  await scanFinish(st);
+}
+// 앱을 다시 열었을 때: 읽던 게 있으면 이어서 받아요
+function scanResume() {
+  let j; try { j = JSON.parse(localStorage.getItem(SCAN_JOB_KEY) || 'null'); } catch (e) { j = null; }
+  if (!j || !j.id || Date.now() - (j.at || 0) > 20 * 3600e3 || (j.me && j.me !== S.me)) { try { localStorage.removeItem(SCAN_JOB_KEY); } catch (e) {} return; }
+  if (SC.busy || SC.job) return;
+  const { mode, kind, shotN, ...job } = j;
+  SC.kind = 'tx'; SC.mode = mode || 'save'; SC.rows = []; SC.balNote = []; SC.files = []; SC.urls = {}; SC.shotN = shotN || 0; SC.pending = false; SC.errMsg = '';
+  $('#sh-scan').classList.toggle('setup', SC.mode === 'setup'); $('#sh-scan').classList.remove('done');
+  $('#sc-title').textContent = '캡처로 내역 넣기'; $('#sc-banks').innerHTML = ''; $('#sc-banks').classList.add('hidden'); $('#sc-done').classList.add('hidden'); $('#sc-thumbs').classList.add('hidden');
+  Object.values(job.parts || {}).forEach(p => { if (p.state === 'done') p.state = 'run'; if (p.state === 'run') p.since = Date.now(); });   // 결과는 다시 받아요
+  SC.job = job; SC.busy = true; $('#sc-save').disabled = true; scanError('');
+  scanPillLoop();
+  scanPoll({ fail: 0, lastErr: '', failShots: new Set(), files: null, base: 0, slices: null });
 }
 // 처음 설정의 캡처 단계: 읽는 중이거나 확인을 기다리면 그 상태를 카드로 (다른 단계에 갔다 와도 보여요)
 function scanLive() {
@@ -7165,13 +7284,13 @@ function scanLive() {
   }
   if (!el) return;
   if (SC.mode !== 'setup' || !(SC.busy || SC.pending || SC.errMsg)) { el.innerHTML = ''; return; }
-  const n = (SC.files || []).length, found = SC.rows.filter(r => r.on).length, pct = $('#sc-bar').style.width || '3%';
+  const n = SC.job ? Object.keys(SC.job.shots).length : (SC.files || []).length, found = SC.rows.filter(r => r.on).length, pct = $('#sc-bar').style.width || '3%';
   const prog = $('#sc-prog-t').textContent;
   el.innerHTML = busy ? `<div class="card st-live">
       <div class="st-live-h"><span class="typing"><i></i><i></i><i></i></span><b>${esc(prog || `캡처 ${n}장을 읽고 있어요`)}</b></div>
       <div class="sc-bar"><i style="width:${pct}"></i></div>
       <div class="st-live-shots">${(SC.files || []).slice(0, 12).map((f, k) => `<img src="${shotUrl(k + 1)}" alt="">`).join('')}${n > 12 ? `<span>+${n - 12}</span>` : ''}</div>
-      <span class="st-live-s">${found ? `지금까지 내역 ${found}건을 찾았어요 · ` : ''}다 읽을 때까지 화면을 켜 두고 앱을 나가지 말아 주세요.</span></div>`
+      <span class="st-live-s">${found ? `지금까지 내역 ${found}건을 찾았어요 · ` : ''}${/^사진 올리는 중/.test(prog) ? '다 올릴 때까지만 앱을 켜 두세요. 그다음엔 나가도 서버에서 계속 읽어요.' : SC.job ? '서버에서 읽고 있어요. 앱을 나가도 괜찮아요.' : '다 읽을 때까지 화면을 켜 두고 앱을 나가지 말아 주세요.'}</span></div>`
     : SC.pending ? `<button class="card st-live ok" data-scan-open><div class="st-live-h"><span class="st-live-ic">✓</span><b>캡처 ${n}장을 다 읽었어요</b><span class="st-live-go">확인하기</span></div>
       <span class="st-live-s">내역 ${found}건 · 은행을 확인하면 다음 단계에 채워 둘게요</span></button>`
     : '';
@@ -7215,7 +7334,7 @@ function renderScanBanks() {
 }
 document.addEventListener('click', async e => {
   if (!e.target.closest('#sc-bank-save')) return;
-  $('#sc-banks').classList.add('hidden'); SC.pending = false;
+  $('#sc-banks').classList.add('hidden'); SC.pending = false; scanJobEnd();
   scanProgress(true, '저장하고 있어요', '거의 다 됐어요', 100); await saveScan(); scanProgress(false);
   $('#sc-drop').classList.add('hidden'); $('#sc-paste').classList.add('hidden');
 });
@@ -7503,7 +7622,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v203';
+const APP_VER = 'gagyebu-v204';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
