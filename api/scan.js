@@ -121,7 +121,76 @@ export default async function handler(req, res) {
   if (!(await requireAuth(req, res))) return;
   if (req.method !== 'POST') return res.status(405).json({ message: 'POST로 보내 주세요' });
   if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ message: '서버에 ANTHROPIC_API_KEY 가 설정되지 않았어요 (Vercel 환경변수)' });
+  const action = (req.query && req.query.action) || '';
+  if (action === 'queue') return queueShot(req, res);
+  if (action === 'poll') return pollJob(req, res);
+  if (action === 'done') return doneJob(req, res);
+  return readOne(req, res);
+}
 
+// ─── 서버에서 읽기 (앱을 나가도 계속 읽어요) ───────────────────
+// 앱이 사진 한 장(조각 최대 4개)을 보내면 바로 202로 답하고, 응답 뒤에 서버가 조각을 차례로 읽어
+// 결과를 app_tokens(kind 'scan')에 남겨요. 앱은 poll 로 결과를 받아 가고, 다 받으면 done 으로 지워요.
+// 이미지는 Claude API 로만 보내고 저장하지 않아요 (결과 글자만 잠깐 남겼다가 지움).
+const JOB_RE = /^[a-z0-9]{8,40}$/;
+const scanKey = (job, part) => `scan:${job}:${part}`;
+const dbFetch = (path, init = {}) => fetch(`${SUPABASE_URL}/rest/v1/${path}`, { ...init, headers: { ...headers(), 'Content-Type': 'application/json', Prefer: 'return=minimal', ...(init.headers || {}) } });
+// 응답을 보낸 뒤 서버가 계속 일하게 (Vercel). 없으면 응답 전에 다 하고 답해요
+async function later(fn) {
+  try { const { waitUntil } = await import('@vercel/functions'); waitUntil(fn()); return true; } catch (e) { return false; }
+}
+// 다른 함수(readOne)를 그대로 쓰려고 만든 가짜 응답
+function fakeRes() {
+  const r = { code: 200, body: null, headers: {} };
+  r.setHeader = () => r; r.status = c => { r.code = c; return r; }; r.json = b => { r.body = b; return r; }; r.end = () => r;
+  return r;
+}
+async function queueShot(req, res) {
+  const { job, part, shot, slices, kind = 'tx', mediaType = 'image/jpeg', cats, banks } = req.body || {};
+  if (!JOB_RE.test(String(job || '')) || !Number.isInteger(part) || part < 0 || part > 999) return res.status(400).json({ message: '잘못된 요청이에요' });
+  if (!Array.isArray(slices) || !slices.length || slices.length > 4 || slices.some(x => typeof x !== 'string')) return res.status(400).json({ message: '사진 조각이 없어요' });
+  if (kind !== 'tx') return res.status(400).json({ message: '거래내역만 서버에서 읽어요' });
+  const q0 = await getQuota(req.owner);
+  if (q0.credits <= 0 && q0.used >= AI_WEEKLY + 200_000) return res.status(402).json(noTokens(q0));
+  const key = scanKey(job, part), owner = req.owner;
+  const put = label => dbFetch(`app_tokens?on_conflict=token_hash`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ token_hash: key, owner, kind: 'scan', label: JSON.stringify(label) }) });
+  await put({ shot, part, n: slices.length, status: 'run' });
+  const work = async () => {
+    const out = { shot, part, n: slices.length, status: 'done', items: [], sources: [], fail: 0, err: '' };
+    let hint = '';
+    for (const image of slices) {
+      const r = fakeRes();
+      try { await readOne({ ...req, queued: true, body: { kind, image, mediaType, hint, cats, banks } }, r); }
+      catch (e) { r.code = 500; r.body = { message: e.message }; }
+      if (r.code === 200 && r.body) {
+        out.items.push(...(r.body.items || [])); out.sources.push(r.body.source || '');
+        if (r.body.items && r.body.items.length) hint = r.body.items[r.body.items.length - 1].date;
+      } else { out.fail++; out.err = (r.body && r.body.message) || `HTTP ${r.code}`; if (r.code === 402) { out.need = true; break; } }
+    }
+    await put(out).catch(() => {});
+    // 하루 넘은 읽기 결과는 지워요 (앱이 done 을 못 보냈을 때)
+    if (Math.random() < 0.1) await dbFetch(`app_tokens?kind=eq.scan&created_at=lt.${enc(new Date(Date.now() - 86400e3).toISOString())}`, { method: 'DELETE' }).catch(() => {});
+  };
+  if (await later(work)) return res.status(202).json({ ok: true, queued: true });
+  await work(); return res.status(200).json({ ok: true, queued: false });
+}
+async function pollJob(req, res) {
+  const { job } = req.body || {};
+  if (!JOB_RE.test(String(job || ''))) return res.status(400).json({ message: '잘못된 요청이에요' });
+  const r = await dbFetch(`app_tokens?select=label&kind=eq.scan&owner=eq.${enc(req.owner)}&token_hash=like.${enc(`scan:${job}:*`)}`, { headers: { Prefer: '' } });
+  const rows = await r.json().catch(() => []);
+  const parts = (Array.isArray(rows) ? rows : []).map(x => { try { return JSON.parse(x.label); } catch (e) { return null; } }).filter(Boolean);
+  return res.status(200).json({ ok: true, parts });
+}
+async function doneJob(req, res) {
+  const { job } = req.body || {};
+  if (!JOB_RE.test(String(job || ''))) return res.status(400).json({ message: '잘못된 요청이에요' });
+  await dbFetch(`app_tokens?kind=eq.scan&owner=eq.${enc(req.owner)}&token_hash=like.${enc(`scan:${job}:*`)}`, { method: 'DELETE' }).catch(() => {});
+  return res.status(200).json({ ok: true });
+}
+
+// 캡처 한 조각 읽기
+async function readOne(req, res) {
   const { kind = 'tx', image, mediaType = 'image/jpeg', hint = '', cats: draftCats, banks: bankHint } = req.body || {};
   const banks = Array.isArray(bankHint) ? bankHint.filter(b => typeof b === 'string' && /^[0-9A-Za-z가-힣 ]{2,12}$/.test(b)).slice(0, 12) : [];
   if (!image || typeof image !== 'string') return res.status(400).json({ message: '이미지가 없어요' });
@@ -132,7 +201,7 @@ export default async function handler(req, res) {
   if (q0.credits <= 0 && q0.used >= AI_WEEKLY + 200_000) return res.status(402).json(noTokens(q0));
 
   try {
-    const client = new Anthropic();
+    const client = new Anthropic({ maxRetries: req.queued ? 5 : 2 });   // 서버에서 읽을 땐 몰려도 기다렸다 다시
     // 처음 설정 중(카테고리 목록을 같이 보냄)에는 빠른 모드로 읽어요: 같은 모델을 더 빠르게, 비용은 2배
     const fast = Array.isArray(draftCats);
     const params = {
