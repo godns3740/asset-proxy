@@ -1007,11 +1007,21 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 #sh-scan.done #sc-foot,#sh-scan.done .sheet-actions{display:none}
 .sc-done{text-align:center;padding:18px 4px 8px}
 .sc-done-ic{width:64px;height:64px;border-radius:50%;background:var(--accent);color:#fff;font-size:32px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;animation:spIn .45s cubic-bezier(.2,.8,.2,1.3) both}
-.sc-done > b{display:block;font-size:22px;font-weight:700;letter-spacing:-.03em}
-.sc-done > span{display:block;font-size:15px;color:var(--sub);margin-top:8px;line-height:1.5}
+.sc-done-mid > b{display:block;font-size:22px;font-weight:700;letter-spacing:-.03em}
+.sc-done-mid > span{display:block;font-size:15px;color:var(--sub);margin-top:8px;line-height:1.5}
 .sc-done-q{color:var(--text)!important}
 .sc-done-q b{color:var(--accent)}
 .sc-done-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:24px}
+.sc-done-more{margin:22px auto 0;padding:11px 18px;font-size:14px;background:var(--surface2);color:var(--sub)}
+/* 풀화면: 닫기·저장은 맨 아래, 완료 화면은 가운데 */
+#sh-scan.full.open{display:flex;flex-direction:column}
+#sh-scan.full>*{flex-shrink:0}
+#sh-scan.full .sheet-actions{margin-top:auto}
+#sh-scan.full #sc-paste{align-self:flex-start}
+#sh-scan.done #sc-bankstep,#sh-scan.done #sc-drop,#sh-scan.done #sc-paste,#sh-scan.done #sc-banks,#sh-scan.done #sc-list,#sh-scan.done #sc-sum,#sh-scan.done #sc-warn{display:none!important}
+#sh-scan.full.done #sc-done{flex:1;display:flex;flex-direction:column;padding:0}
+#sh-scan.full.done .sc-done-mid{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center}
+#sh-scan.full.done .sc-done-btns{margin-top:auto;padding-bottom:4px}
 
 .fx-cycle{display:flex;width:100%}
 .fx-cycle button{flex:1;padding:10px 0}
@@ -7561,13 +7571,16 @@ function reviewTotal() { return reviewAll().length + refundCandidates().length +
 function scanDone(saved, skipped) {
   const n = reviewTotal(), unit = SC.kind === 'assets' ? '개' : '건';
   $('#sc-status').textContent = ''; $('#sc-thumbs').classList.add('hidden');
-  $('#sc-done').innerHTML = `<div class="sc-done-ic">${saved ? '✓' : 'i'}</div>
+  const ic = saved ? '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 11v6M12 7.2v.1"/></svg>';
+  $('#sc-done').innerHTML = `<div class="sc-done-mid"><div class="sc-done-ic">${ic}</div>
     <b>${saved ? '완료했어요!' : '새로 넣을 게 없어요'}</b>
-    <span>${saved ? `${saved}${unit} 저장했어요` : ''}${skipped ? `${saved ? ' · ' : ''}${skipped}${unit}${unit === '개' ? '는' : '은'} 이미 있거나 넣지 않아도 돼서 뺐어요` : ''}</span>
+    <span>${saved ? `${saved}${unit} 저장했어요` : ''}${skipped ? `${saved ? '<br>' : ''}${skipped}${unit}${unit === '개' ? '는' : '은'} 이미 있거나 넣지 않아도 돼서 뺐어요` : ''}</span>
     ${(SC.balNote || []).map(x => `<span class="sc-done-q">${esc(x)}</span>`).join('')}
     ${n ? `<span class="sc-done-q">확인이 필요한 게 <b>${n}건</b> 있어요</span>` : ''}
+    ${SC.kind === 'tx' && SC.bank ? '<button class="btn ghost sc-done-more" data-scan="tx">다른 은행도 추가하기</button>' : ''}</div>
     <div class="sc-done-btns">${n ? '<button class="btn ghost" data-close>닫기</button><button class="btn primary" id="sc-go-review">확인하러 가기</button>' : '<button class="btn primary" data-close style="grid-column:1/-1">닫기</button>'}</div>
-    ${SC.kind === 'tx' && SC.bank ? '<button class="btn ghost" data-scan="tx" style="width:100%;margin-top:8px">다른 은행·카드 캡처도 올리기</button>' : ''}`;
+`;
   $('#sc-done').classList.remove('hidden');
   $('#sh-scan').classList.add('done');
 }
@@ -7682,7 +7695,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v211';
+const APP_VER = 'gagyebu-v212';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
