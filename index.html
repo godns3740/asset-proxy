@@ -878,6 +878,13 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 @keyframes spIn{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
 
 .paste-btn{width:100%;margin-top:8px}
+/* 캡처 고르기: 사진 넣기처럼 정사각형 + 칸, 붙여넣기는 작은 글자 버튼 */
+#sc-drop{display:flex;align-items:center;gap:16px;border:0;background:none;padding:4px 0;text-align:left}
+#sc-drop .sc-plus{flex:none;width:96px;height:96px;border-radius:16px;border:1.5px dashed var(--surface3);background:var(--surface);display:grid;place-items:center;font-style:normal;font-size:40px;font-weight:300;color:var(--sub);line-height:1}
+#sc-drop:active .sc-plus{background:var(--surface2)}
+#sc-drop .sc-drop-x{flex:1;min-width:0}
+#sc-drop .sc-drop-x>span{display:block;font-size:13px;line-height:1.5}
+#sc-paste{width:auto;display:block;margin:0 0 8px;padding:6px 0;background:none;color:var(--sub);font-size:13px;text-decoration:underline;text-underline-offset:3px}
 .attach-row{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:14px 4px;border-radius:14px}
 .attach-row:active{background:var(--surface2)}
 .attach-row i{font-style:normal;font-size:24px;width:44px;height:44px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
@@ -2178,8 +2185,8 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
   <div class="grab"></div>
   <h3 id="sc-title">캡처로 내역 넣기</h3>
   <div id="sc-bankstep"></div>
-  <label class="scan-drop" id="sc-drop"><input type="file" id="sc-file" accept="image/*" multiple hidden><b id="sc-drop-t">캡처 고르기</b><span id="sc-drop-s">은행·카드 앱의 거래내역 화면을 여러 장 골라도 돼요. 길게 캡처한 화면도 괜찮아요.</span></label>
-  <button class="btn ghost paste-btn" id="sc-paste">📋 복사한 캡처 붙여넣기</button>
+  <label class="scan-drop" id="sc-drop"><input type="file" id="sc-file" accept="image/*" multiple hidden><i class="sc-plus" aria-hidden="true">+</i><span class="sc-drop-x"><b id="sc-drop-t">캡처 고르기</b><span id="sc-drop-s">은행·카드 앱의 거래내역 화면을 여러 장 골라도 돼요. 길게 캡처한 화면도 괜찮아요.</span></span></label>
+  <button class="paste-btn" id="sc-paste">복사한 캡처 붙여넣기</button>
   <div id="sc-thumbs" class="sc-thumbs hidden"></div>
   <div id="sc-prog" class="sc-prog hidden"><div class="sc-prog-h"><span class="typing"><i></i><i></i><i></i></span><b id="sc-prog-t">사진을 읽고 있어요</b></div><div class="sc-bar"><i id="sc-bar"></i></div><button class="btn ghost small sc-bg" id="sc-bg" data-close>닫고 다른 일 하기</button><div class="sc-prog-s" id="sc-prog-s">한 장에 10~30초 걸려요. 이 화면을 닫지 말아 주세요.</div></div>
   <div id="sc-err"></div>
@@ -7675,7 +7682,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v210';
+const APP_VER = 'gagyebu-v211';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
