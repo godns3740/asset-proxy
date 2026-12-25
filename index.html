@@ -7046,26 +7046,38 @@ async function runScan(files) {
   $('#sc-thumbs').innerHTML = files.slice(0, 8).map((f, k) => `<img src="${URL.createObjectURL(f)}" alt="올린 캡처 ${k + 1}">`).join('') + (files.length > 8 ? `<span>+${files.length - 8}</span>` : '');
   $('#sc-thumbs').classList.remove('hidden'); $('#sc-status').textContent = '';
   scanProgress(true, `사진 ${files.length}장을 준비하고 있어요`, '한 장에 10~30초 걸려요. 이 화면을 닫지 말아 주세요.', 3);
-  const slices = [];   // [base64, 새 파일의 첫 조각인지]
-  try { for (const f of files) (await imageSlices(f)).forEach((b, k) => slices.push([b, k === 0])); }
+  const slices = [], shotsOf = [];   // slices: [base64, 사진 번호] · shotsOf: 사진마다 조각들
+  const base = SC.shotN || 0;
+  try { for (const [k, f] of files.entries()) { const sl = await imageSlices(f); shotsOf.push(sl); sl.forEach(b => slices.push([b, base + k + 1])); } }
   catch (e) { SC.busy = false; scanProgress(false); $('#sc-save').textContent = SC.mode === 'setup' ? '다음 단계에 반영' : '저장'; scanError('사진을 열 수 없어요. 스크린샷(PNG·JPG)으로 다시 골라 주세요. (' + e.message + ')'); return; }
-  let hint = '', fail = 0, lastErr = '';
-  for (let i = 0; i < slices.length; i++) {
-    scanProgress(true, slices.length > 1 ? `읽는 중 ${i + 1} / ${slices.length}` : '사진을 읽고 있어요', `${SC.rows.length ? `지금까지 ${SC.rows.length}건 찾았어요 · ` : ''}한 조각에 10~30초 걸려요. 이 화면을 닫지 말아 주세요.`, Math.round((i + 0.3) / slices.length * 100));
-    try {
-      if (slices[i][1]) { hint = ''; SC.shotN = (SC.shotN || 0) + 1; }   // 다른 캡처로 넘어가면 앞 날짜를 이어 쓰지 않음
-      const r = await api('scan', { method: 'POST', body: { kind: SC.kind, image: slices[i][0], mediaType: 'image/jpeg', hint, cats: SC.mode === 'setup' ? ST_CATS : undefined } });
-      if (SC.kind === 'assets') addAssetResult(r);
-      else {
-        r.items.forEach(t => { if (!SC.rows.some(x => scKey(x) === scKey(t))) SC.rows.push({ ...txRowFromScan(t), source: bankKeyOf(r.source), srcRaw: r.source || '', shot: SC.shotN || 0 }); });   // 겹친 부분 중복 제거
-        if (r.items.length) hint = r.items[r.items.length - 1].date;
+  SC.shotN = base + files.length;
+  let fail = 0, lastErr = '', done = 0, stop = false;
+  const wake = await wakeOn();   // 읽는 동안 화면이 꺼지지 않게
+  const tick = () => scanProgress(true, slices.length > 1 ? `읽는 중 ${Math.min(done + 1, slices.length)} / ${slices.length}` : '사진을 읽고 있어요', `${SC.rows.length ? `지금까지 ${SC.rows.length}건 찾았어요 · ` : ''}여러 장을 같이 읽고 있어요. 화면을 켜 두고 이 화면을 닫지 말아 주세요.`, Math.max(3, Math.round(done / slices.length * 100)));
+  tick();
+  // 사진 한 장 읽기: 조각은 순서대로 (앞 조각 날짜를 이어 써야 해서), 사진끼리는 동시에 3장씩
+  const readShot = async k => {
+    const shot = base + k + 1; let hint = '';
+    for (const img of shotsOf[k]) {
+      if (stop) { fail++; continue; }
+      try {
+        const r = await api('scan', { method: 'POST', body: { kind: SC.kind, image: img, mediaType: 'image/jpeg', hint, cats: SC.mode === 'setup' ? ST_CATS : undefined } });
+        if (SC.kind === 'assets') addAssetResult(r);
+        else {
+          r.items.forEach(t => { if (!SC.rows.some(x => scKey(x) === scKey(t))) SC.rows.push({ ...txRowFromScan(t), source: bankKeyOf(r.source), srcRaw: r.source || '', shot }); });   // 겹친 부분 중복 제거
+          if (r.items.length) hint = r.items[r.items.length - 1].date;
+        }
+      } catch (e) {
+        if (e.data && e.data.needTokens) { if (!stop) { setAi(e.data.ai); openAi(); } stop = true; lastErr = 'AI 토큰을 다 썼어요'; }
+        else { lastErr = e.message === 'Failed to fetch' || /^HTTP 50/.test(e.message) ? '연결이 끊겼거나 시간이 너무 오래 걸렸어요' : e.message; if (e.message === 'unauthorized') stop = true; }
+        fail++;
       }
-    } catch (e) {
-      if (e.data && e.data.needTokens) { setAi(e.data.ai); openAi(); fail += slices.length - i; lastErr = 'AI 토큰을 다 썼어요'; break; }
-      fail++; lastErr = e.message === 'Failed to fetch' || /^HTTP 50/.test(e.message) ? '연결이 끊겼거나 시간이 너무 오래 걸렸어요' : e.message; if (e.message === 'unauthorized') break;
+      done++; resolveGuessedDates(); renderScan(); tick();
     }
-    resolveGuessedDates(); renderScan();
-  }
+  };
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(3, files.length) }, async () => { while (next < files.length) await readShot(next++); }));
+  wakeOff(wake);
   // 거래내역으로 읽었는데 하나도 없으면: 계좌·주식 잔고 화면일 수 있어서 자산으로 다시 읽음
   if (SC.kind === 'tx' && !SC.rows.length && !fail && SC.mode !== 'setup') {
     SC.kind = 'assets'; $('#sc-title').textContent = '캡처로 자산 맞추기';
@@ -7106,6 +7118,11 @@ document.addEventListener('click', async e => {
   scanProgress(true, '저장하고 있어요', '거의 다 됐어요', 100); await saveScan(); scanProgress(false);
   $('#sc-drop').classList.add('hidden'); $('#sc-paste').classList.add('hidden');
 });
+// 화면 꺼짐 막기 (지원하는 폰만). 앱으로 돌아오면 다시 켜요
+let wakeLock = null;
+async function wakeOn() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) { wakeLock = null; } return wakeLock; }
+function wakeOff() { try { wakeLock?.release(); } catch (e) {} wakeLock = null; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && SC.busy && (!wakeLock || wakeLock.released)) wakeOn(); });
 function addAssetResult(r) {
   (r.accounts || []).forEach(a => { const row = assetRow(a); if (!SC.rows.some(x => !x.stock && x.amount === row.amount && (normName(x.name).includes(normName(a.name)) || normName(a.name).includes(normName(x.raw))))) SC.rows.push(row); });
   (r.stocks || []).forEach(st => { if (!SC.rows.some(x => x.stock && normName(x.name) === normName(st.name))) SC.rows.push(stockRow(st)); });
@@ -7380,7 +7397,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v199';
+const APP_VER = 'gagyebu-v200';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
