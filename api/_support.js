@@ -1,3 +1,4 @@
+import { weekOf } from './_ai.js';
 import { randomBytes } from 'crypto';
 import { dbHeaders, DB, isLegacyUser, primaryOwner, hashPassword } from './_auth.js';
 import { sendMail } from './_mail.js';
@@ -231,6 +232,14 @@ export async function adminAction(req, res, action, body, helpers) {
     if (!owner) return fail(res, 400, '회원을 골라 주세요');
     if (action === 'admin-logout') {
       await db(`app_tokens?owner=eq.${enc(owner)}&kind=in.(login,reset,kstate)`, { method: 'DELETE' });
+      return res.status(200).json({ ok: true });
+    }
+    if (action === 'admin-ai-reset') {
+      // 이번 주 무료 AI 사용량만 0으로 (산 토큰·일별 기록은 그대로)
+      const pr = (await rows(`profiles?select=settings&owner=eq.${enc(owner)}&limit=1`))[0];
+      if (!pr) return fail(res, 404, '회원을 찾을 수 없어요');
+      const settings = { ...(pr.settings || {}), aiUsage: { week: weekOf(new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)), used: 0 } };
+      await db(`profiles?owner=eq.${enc(owner)}`, { method: 'PATCH', body: JSON.stringify({ settings }) });
       return res.status(200).json({ ok: true });
     }
     if (action === 'admin-reset') {

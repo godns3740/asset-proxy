@@ -239,7 +239,8 @@ async function readOne(req, res) {
         response = await client.beta.messages.create({ ...params, output_config: oc });
       }
     }
-    await charge(req.owner, unitsOf(response.usage)).catch(() => {});
+    // 토큰 단위는 Opus 가격 기준이라, Haiku 로 읽으면 가격 비율(1/40)만큼만 깎아요
+    await charge(req.owner, Math.ceil(unitsOf(response.usage) / 40)).catch(() => {});
     if (response.stop_reason === 'refusal') return res.status(422).json({ message: '이 이미지는 읽을 수 없었어요' });
     if (response.stop_reason === 'max_tokens') return res.status(422).json({ message: '내역이 너무 많아요. 캡처를 나눠서 올려 주세요' });
     const textBlock = response.content.find(b => b.type === 'text');

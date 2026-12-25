@@ -325,6 +325,7 @@ async function openUser(owner) {
     <div class="card"><h2>관리</h2>
       <div class="row-acts">
         <button class="btn" data-ua="logout">모든 기기 로그아웃</button>
+        <button class="btn" data-ua="aireset">이번 주 AI 사용량 되돌리기</button>
         ${u.email ? '<button class="btn" data-ua="reset">비밀번호 재설정 메일</button>' : ''}
         ${!u.legacy && !u.admin ? '<button class="btn danger" data-ua="delete">회원 삭제</button>' : ''}
       </div>
@@ -338,6 +339,7 @@ $('#panel').addEventListener('click', async e => {
   const owner = $('#panel').dataset.owner, a = b.dataset.ua;
   try {
     if (a === 'logout') { if (!confirm(`${owner} 님을 모든 기기에서 로그아웃할까요?`)) return; await api('admin-logout', { owner }); toast('로그아웃했어요'); }
+    if (a === 'aireset') { if (!confirm(`${owner} 님의 이번 주 AI 사용량을 0으로 되돌릴까요?`)) return; await api('admin-ai-reset', { owner }); toast('되돌렸어요'); }
     if (a === 'reset') { const r = await api('admin-reset', { owner }); toast(`${r.email} 로 보냈어요`); }
     if (a === 'delete') {
       const v = prompt(`정말 삭제할까요? 되돌릴 수 없어요.\n확인을 위해 회원 이름 "${owner}" 을(를) 그대로 입력해 주세요.`);
