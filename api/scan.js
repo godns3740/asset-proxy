@@ -283,7 +283,8 @@ async function readOne(req, res) {
       const alias = type === '지출' ? fixedList.find(f => f.is_active !== false && (aliasMap[f.name] || []).some(k => k && merchant.includes(k))) : null;
       const fixed = alias || (type === '지출' ? matchFixed(merchant, fixedList, t.amount) : null);
       if (fixed && fixed.category && names.includes(fixed.category)) category = fixed.category;
-      const self = !!ownerName && merchant.replace(/\s/g, '') === ownerName;
+      // 내 통장끼리 옮긴 돈: 예금주 본인 이름이거나 카카오뱅크 세이프박스·저금통 (문자 규칙과 같게)
+      const self = /세이프박스|저금통/.test(merchant) || (!!ownerName && merchant.replace(/\s/g, '') === ownerName);
       const cardBill = type === '지출' && cardBills.some(c => merchant.includes(c));
       const payment = isCardStatement || /카드|일시불|할부/.test(t.method) ? (isCardStatement ? (data.source || '신용카드') : '체크카드') : '계좌이체';
       return { date: t.date, guessed: !!t.date_guessed, time: /^\d{2}:\d{2}$/.test(t.time) ? t.time : '', type, cancel: t.kind === '취소', merchant, amount: t.amount, balance: t.balance, method: t.method,
