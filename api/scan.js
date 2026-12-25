@@ -39,6 +39,11 @@ const TX_SCHEMA = {
     },
   },
 };
+// 쓰는 은행·카드를 알면 그중에서만 고르게 해요 (작은 모델이 비슷한 다른 은행으로 잘못 고르지 않게)
+function txSchema(banks) {
+  if (!banks.length) return TX_SCHEMA;
+  return { ...TX_SCHEMA, properties: { ...TX_SCHEMA.properties, source: { type: 'string', enum: [...banks, ''], description: '어느 은행·카드 앱 화면인지. 목록에서만 골라요. 확실하지 않으면 빈 문자열' } } };
+}
 const SMS_SCHEMA = {
   type: 'object', additionalProperties: false, required: ['messages'],
   properties: {
@@ -111,7 +116,7 @@ function prompt(kind, hint, today, banks = []) {
 - 위아래로 잘려서 금액이나 이름이 다 보이지 않는 거래는 빼요.
 - 명세서 맨 위 총액, 적립 예정, "분할결제 신청하기" 같은 안내는 거래가 아니에요.
 - 입금(파란 글씨, + 표시)은 "입금", 빠져나간 돈은 "출금", 카드 명세서의 사용 내역은 "결제", 취소는 "취소"예요.
-- source 는 어느 은행·카드 앱 화면인지예요. 화면에 이름이 없어도 계좌 이름, 로고, 앱 고유의 색과 화면 구성(예: 카카오뱅크는 노란색, 토스뱅크는 파란색과 흰 화면, 신한 SOL은 파란색)으로 판단해요.${banks.length ? ` 이 사람이 쓰는 곳은 ${banks.join(', ')} 이에요. 이 중 하나일 가능성이 높아요.` : ''} 정말 알 수 없을 때만 빈 문자열이에요.`;
+- source 는 어느 은행·카드 앱 화면인지예요. 화면에 이름이 없어도 계좌 이름, 로고, 앱 고유의 색과 화면 구성(예: 카카오뱅크는 노란색, 토스뱅크는 파란색과 흰 화면, 신한 SOL은 파란색)으로 판단해요.${banks.length ? ` 이 사람이 쓰는 곳은 ${banks.join(', ')} 뿐이에요. 이 중에서만 고르고, 확실하지 않으면 빈 문자열로 둬요 (나중에 사람이 골라요).` : ' 정말 알 수 없을 때만 빈 문자열이에요.'}`;
 }
 
 export default async function handler(req, res) {
@@ -209,7 +214,7 @@ async function readOne(req, res) {
       model: MODEL,
       max_tokens: 16000,
       // 화면 글자 옮겨 적기라 깊게 생각할 필요가 없어요: 낮은 effort 로 빨리 (오래 걸리면 서버 시간 초과로 실패해요)
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: kind === 'assets' ? ASSET_SCHEMA : kind === 'sms' ? SMS_SCHEMA : TX_SCHEMA } },
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: kind === 'assets' ? ASSET_SCHEMA : kind === 'sms' ? SMS_SCHEMA : txSchema(banks) } },
       messages: [{
         role: 'user',
         content: [
