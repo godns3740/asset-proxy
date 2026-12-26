@@ -357,6 +357,10 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm{position:fixed;inset:0;z-index:300;background:rgba(6,7,10,.985);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(var(--safe-b) + 24px);text-align:center;animation:mmIn .3s ease both;overflow:hidden}
 @keyframes mmIn{from{opacity:0}}
 .mm-out{animation:mmOut .25s ease both}
+.cd-found-h{margin:22px 4px 8px;font-size:15px;font-weight:700}
+.cd-found-h span{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:2px}
+.cd-row.found{opacity:.85}
+#t-pay button.card-p{font-weight:700}
 #netbar{position:fixed;left:0;right:0;top:0;height:3px;z-index:9999;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(90deg,transparent,var(--accent),transparent);background-size:40% 100%;background-repeat:no-repeat;animation:netbar 1s linear infinite}
 #netbar.on{opacity:1}
 @keyframes netbar{from{background-position:-40% 0}to{background-position:140% 0}}
@@ -3578,6 +3582,14 @@ function lastBillPaid(key, owner) {
   const x = bp[bp.length - 1];
   return x && (Date.parse(today()) - Date.parse(x.date)) / 86400e3 <= 45 ? x : null;
 }
+// 내가 등록(설정)한 카드 키: 결제수단 칩·합치기 대상
+function myCardKeys(owner = S.me) {
+  const conf = cardsOf(owner);
+  const keys = Object.keys(conf).filter(k => conf[k] && !conf[k].same && !conf[k].hidden).map(k => GENERIC_CARD[k] ? (conf[k].issuer ? realCardKey(owner, conf[k]) || k : null) : k).filter(Boolean);
+  return [...new Set(keys)];
+}
+// 등록 안 했는데 내역에서 나온 카드 (자동으로 생긴 것) — 등록한 카드가 하나라도 있을 때만 따로 모아요
+const isFoundCard = (key, owner) => { const conf = cardsOf(owner); return myCardKeys(owner).length > 0 && !conf[key] && !myCardKeys(owner).includes(key); };
 function cardSummary(owner) {
   const month = calMonth(today()), conf = cardsOf(owner), by = {};
   const add = k => (by[k] = by[k] || { key: k, spent: 0, n: 0, txs: [] });
@@ -3596,7 +3608,7 @@ function cardSummary(owner) {
       bill = { ...w, amount: c.txs.filter(t => t.date >= w.from && t.date <= w.to).reduce((a, t) => a + t.amount, 0) };
     }
     return { ...c, ...cf, title: cardTitle(c.key, owner), kind, bill, paid: kind === 'credit' ? lastBillPaid(c.key, owner) : null };
-  }).filter(c => c.n || conf[c.key] || c.txs.length)
+  }).filter(c => (c.n || conf[c.key] || c.txs.length) && !(conf[c.key] || {}).hidden)
     .sort((a, b) => (a.kind === b.kind ? b.spent - a.spent : a.kind === 'credit' ? -1 : 1));
 }
 const cardIc = key => { const x = String(key).replace(/^(KB|NH|IBK|BC|SC)/, '$1 ').trim(); return esc([...x][0] || '?'); };
@@ -3607,17 +3619,55 @@ function renderCards() {
   const m = +today().slice(5, 7);
   $('#cd-head').textContent = mine ? '내 카드' : `${nameOf(owner)}님 카드`;
   $('#cd-month').textContent = `${m}월 사용`;
-  const list = cardSummary(owner);
-  $('#cd-list').innerHTML = list.length ? list.map(c => {
+  const all = cardSummary(owner), found = all.filter(c => isFoundCard(c.key, owner)), list = all.filter(c => !found.includes(c));
+  const foundHtml = found.length ? `<div class="cd-found-h">내역에서 찾은 카드 <span>눌러서 내 카드로 등록하거나 합쳐 주세요</span></div>` + found.map(c => `<button class="cd-row found" data-card="${esc(c.key)}" data-found="1"><span class="cd-ic">${GENERIC_CARD[c.key] ? '💳' : cardIc(cardInfo(c.key, owner).issuer || c.key)}</span><span class="grow"><span class="cd-t">${esc(c.title)}</span><span class="cd-sub">${c.txs.length}건</span></span><span class="cd-amt num">${W(c.spent)}</span></button>`).join('') : '';
+  $('#cd-list').innerHTML = (list.length ? '' : found.length ? '' : `<div class="cd-empty">카드로 결제하면 여기에 카드별로 모여요.</div>`) + list.map(c => {
     const credit = c.kind === 'credit', notes = cardNotes(c);
     const hint = !notes ? `<div class="cd-note muted">${GENERIC_CARD[c.key] && !c.name && !c.issuer ? '예전 내역이에요 · 눌러서 카드사를 골라 주세요' : credit ? (mine ? '눌러서 결제일·실적 목표·한도를 정해 보세요' : '') : '통장에서 바로 나가는 카드예요'}</div>` : '';
     return `<button class="cd-row" data-card="${esc(c.key)}">
       <span class="cd-ic ${credit ? 'credit' : ''}">${GENERIC_CARD[c.key] && !c.name && !c.issuer ? '💳' : cardIc(cardInfo(c.key, owner).issuer || c.name || c.key)}</span>
       <span class="grow"><span class="cd-t">${esc(c.title)} <span class="badge">${credit ? '신용' : '체크'}</span></span>${(() => { const sub = cardSub(c.key, owner); return sub && sub !== c.title ? `<span class="cd-sub">${esc(sub)}</span>` : ''; })()}</span>
       <span class="cd-amt num">${W(c.spent)}</span>${notes || hint ? `<span class="cd-more">${notes}${hint}</span>` : ''}</button>`;
-  }).join('') : `<div class="cd-empty">카드로 결제하면 여기에 카드별로 모여요.</div>`;
+  }).join('') + foundHtml;
 }
 let cardEdit = null;
+// 이 카드 칸의 내역을 다른 카드로 옮기기 (이름 없는 '신용카드'·'체크카드' 칸, 내역에서 찾은 카드)
+async function moveCardTxs(from, to) {
+  const owner = S.me, txs = txOf(owner).filter(t => t.type === '지출' && cardKeyOf(t, owner) === from);
+  const pay = cardKind(to, owner) === 'credit' ? '신용카드' : '체크카드';
+  const old = txs.map(t => [t, t.card, t.payment]);
+  txs.forEach(t => { t.card = to; t.payment = pay; });
+  renderCards(); render(); toast(`${txs.length}건을 ${cardTitle(to, owner)}로 옮겼어요`);
+  try { for (let k = 0; k < txs.length; k += 10) await Promise.all(txs.slice(k, k + 10).map(t => api('transactions', { method: 'PATCH', body: { id: t.id, card: to, payment: pay } }))); }
+  catch (e) { old.forEach(([t, c, p]) => { t.card = c; t.payment = p; }); renderCards(); render(); toast('옮기지 못했어요: ' + e.message); }
+}
+async function saveCardConf(key, patch) {
+  const settings = { ...mySettings() }, cards = { ...(settings.cards || {}) };
+  cards[key] = { ...(cards[key] || {}), ...patch }; settings.cards = JSON.parse(JSON.stringify(cards));
+  S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
+  renderCards(); render();
+  await api('profiles', { method: 'PATCH', body: { settings } }).catch(e => toast('저장 실패: ' + e.message));
+}
+// 찾은 카드·이름 없는 카드 칸을 누르면: 등록 / 다른 카드와 같아요 / 숨기기
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-card]'); if (!b || cardOwner() !== S.me || readOnly()) return;
+  if (b.dataset.skipPick) { delete b.dataset.skipPick; return; }
+  const key = b.dataset.card, conf = cardsOf(S.me)[key] || {}, generic = GENERIC_CARD[key] && !conf.issuer && !conf.name;
+  const mine = myCardKeys().filter(k => k !== key);
+  if (!b.dataset.found && !(generic && mine.length)) return;
+  e.stopPropagation(); e.preventDefault();
+  const n = txOf(S.me).filter(t => t.type === '지출' && cardKeyOf(t, S.me) === key).length;
+  const k = await openPick({ title: generic ? `이 ${n}건은 어느 카드로 쓴 건가요?` : `'${cardTitle(key)}' 카드`, desc: generic ? '고르면 그 카드로 옮겨요' : '내 카드가 맞으면 등록하고, 이미 등록한 카드면 골라서 합쳐요', groups: [
+    { t: mine.length ? (generic ? '' : '이미 등록한 카드와 같아요') : '', items: mine.map(x => ({ k: 'to:' + x, label: cardTitle(x), ic: false })) },
+    { t: '', items: [...(generic ? [{ k: 'sheet', label: '카드사만 고르기', ic: false }] : [{ k: 'reg', label: '＋ 내 카드로 등록', ic: false }]), { k: 'hide', label: '목록에서 숨기기', ic: false }] }] });
+  if (!k) return;
+  if (k === 'sheet') { cardEdit = null; b.removeAttribute('data-found'); const ev = new MouseEvent('click', { bubbles: true }); b.dataset.skipPick = '1'; return b.dispatchEvent(ev); }
+  if (k === 'reg') return saveCardConf(key, { kind: cardKind(key, S.me) });
+  if (k === 'hide') return saveCardConf(key, { hidden: true });
+  const to = k.slice(3);
+  if (generic) return moveCardTxs(key, to);
+  return saveCardConf(key, { same: to });   // 앞으로 이 카드 이름은 그 카드로 모여요
+}, true);
 // 카드 한 장의 요약 줄 (카드값 빠져나감·결제 예정·실적·한도) — 목록과 카드 화면이 같이 씀
 function cardNotes(c) {
   const credit = c.kind === 'credit', goal = Number(c.goal) || 0, limit = Number(c.limit) || 0, left = goal - c.spent;
@@ -5514,7 +5564,7 @@ function sayDate(d) {
 }
 function paintSay() {
   const inc = txDraft.type === '수입', c = S.cats.find(x => x.name === txDraft.category && x.type === txDraft.type);
-  const pay = txDraft.payment, cat = txDraft.category;
+  const pay = txDraft.card && GENERIC_CARD[txDraft.payment] ? cardTitle(txDraft.card) : txDraft.payment, cat = txDraft.category;
   const tok = (k, label, empty, extra = '') => `<button type="button" data-say="${k}" class="${empty ? 'empty' : ''}">${extra}${esc(label)}</button>`;
   const tm = /(\d{2}:\d{2})$/.exec(txDraft.memoTail || '');
   // 날짜와 시간을 따로 눌러서 고쳐요 (시간은 제목 뒤 ' · 09:12' 에 저장돼 있어요)
@@ -5574,7 +5624,12 @@ function renderTxPickers() {
   $$('#t-type button').forEach(b => b.classList.toggle('on', b.dataset.t === txDraft.type));
   const cats = S.cats.filter(c => c.type === txDraft.type).sort((a, b) => a.name.localeCompare(b.name));
   $('#t-cats').innerHTML = cats.map(c => `<button data-c="${esc(c.name)}" class="${c.name === txDraft.category ? 'on' : ''}"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`).join('');
-  $('#t-pay').innerHTML = PAYMENTS.map(p => `<button data-p="${esc(p)}" class="${p === txDraft.payment ? 'on' : ''}">${esc(p)}</button>`).join('');
+  // 등록한 카드가 있으면 카드를 먼저 (고르면 신용·체크와 어느 카드인지 같이 저장)
+  const myCards = myCardKeys();
+  const others = myCards.length ? PAYMENTS.filter(p => !GENERIC_CARD[p]) : PAYMENTS;
+  $('#t-pay').innerHTML = myCards.map(k => `<button data-pcard="${esc(k)}" class="card-p ${txDraft.card === k ? 'on' : ''}">${esc(cardTitle(k))}</button>`).join('')
+    + others.map(p => `<button data-p="${esc(p)}" class="${p === txDraft.payment && !(txDraft.card && myCards.includes(txDraft.card)) ? 'on' : ''}">${esc(p)}</button>`).join('')
+    + (myCards.length && GENERIC_CARD[txDraft.payment] && !myCards.includes(txDraft.card) ? `<button data-p="${esc(txDraft.payment)}" class="on">${esc(txDraft.card ? cardTitle(txDraft.card) : txDraft.payment)}</button>` : '');
   paintSay();
 }
 const RX = ['👍', '😂', '😮', '🥲', '💸', '❤️', '🔥', '🙏'];
@@ -5614,7 +5669,10 @@ function openTx(id) {
   }
   const t = id ? S.tx.find(x => x.id === id) : null;
   S.edit.tx = t ? t.id : null;
-  txDraft = t ? { type: t.type, category: t.category, payment: t.payment || '' } : { type: '지출', category: '', payment: '체크카드' };
+  const lastPay = (() => { try { return JSON.parse(localStorage.getItem('mm_lastpay') || 'null'); } catch (e) { return null; } })();
+  txDraft = t ? { type: t.type, category: t.category, payment: t.payment || '', card: t.card || null }
+    : { type: '지출', category: '', payment: (lastPay && lastPay.payment) || '체크카드', card: (lastPay && lastPay.card && myCardKeys().includes(lastPay.card)) ? lastPay.card : null };
+  if (!t && !txDraft.card && GENERIC_CARD[txDraft.payment] && myCardKeys().length) { const k0 = myCardKeys()[0]; txDraft.card = k0; txDraft.payment = cardKind(k0, S.me) === 'credit' ? '신용카드' : '체크카드'; }
   $('#sh-tx-title').textContent = t ? '내역 수정' : '내역 추가';
   $('#sh-tx').classList.toggle('detail', !!t);
   $('#t-amount').value = t ? t.amount.toLocaleString('ko-KR') : '';
@@ -5729,6 +5787,8 @@ async function saveTx() {
   if (!amount) return toast('금액을 입력해 주세요');
   if (!txDraft.category) return toast('카테고리를 골라 주세요');
   const body = { date: $('#t-date').value || today(), type: txDraft.type, category: txDraft.category, payment: txDraft.payment, memo: (() => { const n = $('#t-memo').value.trim(); return n ? n + (txDraft.memoTail || '') : ''; })(), amount, is_fixed: $('#t-fixed').checked };
+  body.card = GENERIC_CARD[body.payment] ? (txDraft.card || null) : null;
+  try { localStorage.setItem('mm_lastpay', JSON.stringify({ payment: body.payment, card: body.card })); } catch (e) {}
   const prev = S.edit.tx ? S.tx.find(t => t.id === S.edit.tx) : null;
   const wasFixed = !!(prev && prev.is_fixed);
   if ($('#t-bill').checked && txDraft.billCard) body.subcategory = BILL_PRE + txDraft.billCard;
@@ -6932,7 +6992,13 @@ $('#tx-cats').addEventListener('click', e => { const b = e.target.closest('[data
 $('#tx-view').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; S.txView = b.dataset.v; S.calSel = null; renderTx(); });
 $('#t-type').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; if (txDraft.type !== b.dataset.t) { txDraft.type = b.dataset.t; txDraft.category = ''; if (!S.edit.tx) $('#t-memo').placeholder = txDraft.type === '수입' ? '✏️ 어디서 받았나요? (예: 월급)' : '✏️ 어디서 썼나요? (예: 스타벅스)'; } renderTxPickers(); });
 $('#t-cats').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; txDraft.category = b.dataset.c; renderTxPickers(); });
-$('#t-pay').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; txDraft.payment = b.dataset.p; renderTxPickers(); });
+$('#t-pay').addEventListener('click', e => {
+  const c = e.target.closest('[data-pcard]');
+  if (c) { txDraft.card = c.dataset.pcard; txDraft.payment = cardKind(txDraft.card, S.me) === 'credit' ? '신용카드' : '체크카드'; return renderTxPickers(); }
+  const b = e.target.closest('[data-p]'); if (!b) return;
+  if (b.dataset.p !== txDraft.payment || !GENERIC_CARD[b.dataset.p]) txDraft.card = null;
+  txDraft.payment = b.dataset.p; renderTxPickers();
+});
 $('#t-save').addEventListener('click', saveTx);
 $('#t-sms-toggle').addEventListener('click', () => { $('#t-sms-area').classList.toggle('hidden'); setTimeout(() => $('#t-sms-text').focus(), 50); });
 $('#t-sms-send').addEventListener('click', async () => {
@@ -8219,7 +8285,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v239';
+const APP_VER = 'gagyebu-v240';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
