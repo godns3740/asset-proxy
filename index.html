@@ -1467,6 +1467,9 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .t-memo{flex:1;min-width:0;border:0;border-bottom:1.5px solid transparent;border-radius:0;background:none;color:var(--text);font:inherit;font-size:17px;font-weight:600;padding:6px 0;text-overflow:ellipsis;transition:border-color .15s}
 .t-memo::placeholder{color:var(--muted);font-weight:500}
 .t-memo:focus{outline:0;border-bottom-color:var(--accent)}
+/* 새로 추가할 땐 이름 칸이 입력칸으로 보이게 */
+#sh-tx:not(.detail) .t-memo{background:var(--surface2);border:1.5px solid var(--line, #2a3142);border-radius:12px;padding:12px 14px}
+#sh-tx:not(.detail) .t-memo:focus{border-color:var(--accent)}
 .t-name,.t-pen{display:none}
 /* 상세: 제목은 글자로만 보이고, 연필을 눌러야 고쳐요 */
 #sh-tx.detail .t-head:not(.editing) .t-memo{display:none}
@@ -2105,6 +2108,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
   <div class="field"><label class="check sw"><input type="checkbox" id="t-fixed"><span><b>고정지출</b><small>쓴 돈 합계에서 빼요</small></span></label></div>
   <div class="field"><label class="check sw"><input type="checkbox" id="t-except"><span><b>특별 지출</b><small>생신 선물·경조사처럼 예산에서 빼요</small></span></label></div>
   <div class="field"><label class="check sw"><input type="checkbox" id="t-move"><span><b>내 계좌끼리 옮긴 돈</b><small>쓴 돈·들어온 돈 어디에도 세지 않아요</small></span></label></div>
+  <div class="field"><label class="check sw"><input type="checkbox" id="t-bill"><span><b>신용카드 대금이 빠져나갔어요</b><small id="t-bill-s">쓸 때마다 이미 기록돼서 쓴 돈에 세지 않아요</small></span></label></div>
   <div class="field hidden" id="t-hide-box"><label class="check sw"><input type="checkbox" id="t-hide"><span><b>🙈 짝꿍에게 숨기기</b><small class="hide-note" id="t-hide-note"></small></span></label></div>
   <div class="field hidden" id="t-settle-box"><label class="check sw"><input type="checkbox" id="t-settle"><span><b id="t-settle-label">정산 · 내가 낸 결제에서 빼기</b></span></label></div>
   </div>
@@ -3046,7 +3050,9 @@ const isTossUnknown = t => t.type === '지출' && /^토스페이( \(|$| ·)/.tes
 // 확인 필요: 문자로 자동 기록됐는데 카테고리를 알 수 없는 지출 (직접 입력한 내역은 제외)
 const REVIEWED = '확인함';
 const MOVE = '내 계좌 이동';   // 내 계좌끼리 옮긴 돈: 내역엔 남지만 쓴 돈·들어온 돈 어디에도 안 셈
-const isMove = t => !!t && t.subcategory === MOVE;
+const BILL_PRE = '카드값:';   // 신용카드 대금 출금: '카드값:<카드 키>' (내역엔 남고 쓴 돈엔 안 셈)
+const isBill = t => !!t && String(t.subcategory || '').startsWith(BILL_PRE);
+const isMove = t => !!t && (t.subcategory === MOVE || isBill(t));
 const EXCLUDED = '예산 제외';   // 특별 지출: 내역엔 남지만 예산 계산에서 빠짐
 function isExcluded(t) { return t.subcategory === EXCLUDED; }
 // 더치페이 정산: 사람에게 돌려받은 돈을 대신 낸 결제에서 뺌 (subcategory '정산:<결제 id>')
@@ -3115,7 +3121,7 @@ function txRow(t, opts = {}) {
   const tg = isSettle(t) ? S.tx.find(x => x.id === settleTarget(t)) : null;
   return `<button class="tx" data-tx="${t.id}">
     <span class="ic" style="background:${esc(c)}22;color:${esc(c)}">${esc((t.category || '?').slice(0, 1))}${(() => { const rx = reactsOf(t); return rx.length ? `<span class="rx-on">${rx.map(r => { const nw = rxIsNew(t, r); if (nw) RX_SHOWN.add(t.id + ':' + r.e); return `<i title="${esc(r.who)}"${nw ? ` class="pop" data-e="${esc(r.e)}"` : ''}>${esc(r.e)}</i>`; }).join('')}</span>` : ''; })()}</span>
-    <span class="body"><span class="t1">${esc(title || t.category)}${isHiddenTx(t) ? '<span class="badge hid">숨김</span>' : ''}${isMove(t) ? '<span class="badge">계좌 이동</span>' : ''}${t.is_fixed ? '<span class="badge">고정</span>' : ''}${isExcluded(t) ? '<span class="badge">예외</span>' : ''}${isSettle(t) ? '<span class="badge">정산</span>' : ''}${needsReview(t) ? '<span class="badge warn">확인 필요</span>' : ''}</span>
+    <span class="body"><span class="t1">${esc(title || t.category)}${isHiddenTx(t) ? '<span class="badge hid">숨김</span>' : ''}${isMove(t) ? `<span class="badge">${isBill(t) ? '카드값' : '계좌 이동'}</span>` : ''}${t.is_fixed ? '<span class="badge">고정</span>' : ''}${isExcluded(t) ? '<span class="badge">예외</span>' : ''}${isSettle(t) ? '<span class="badge">정산</span>' : ''}${needsReview(t) ? '<span class="badge warn">확인 필요</span>' : ''}</span>
       <span class="t2" style="display:block">${opts.card ? `${mdOf(t.date)}${time ? ' ' + esc(time) : ''} · ${esc(t.category)}` : `${tg ? `${esc(memoName(tg))}에서 뺌` : esc(t.category)}${t.card ? ' · ' + esc(cardTitle(t.card, t.owner)) + (cardKind(t.card, t.owner, S.tx) === 'credit' ? ' 신용' : ' 체크') : t.payment ? ' · ' + esc(t.payment) : ''}${time ? ' · ' + esc(time) : ''}`}</span></span>
     <span class="amt-col"><span class="amt num ${isMove(t) ? 'muted' : t.type === '수입' ? (isSettle(t) ? 'muted' : 'up') : ''}" style="display:block">${signed(t.amount, t.type)}</span>${back ? `<span class="num" style="display:block;font-size:11px;color:var(--accent)">내 몫 ${W(t.amount - back)}</span>` : ''}</span>
   </button>`;
@@ -5459,11 +5465,13 @@ function openTx(id) {
   txDraft.memoTail = cut >= 0 ? mm.slice(cut) : '';
   $('#t-memo').value = cut >= 0 ? mm.slice(0, cut) : mm;
   $('#t-head').classList.remove('editing'); paintName();
-  $('#t-memo').placeholder = t && isTossUnknown(t) ? '토스 앱 결제내역에서 가게 이름을 확인해 적어 주세요' : '예: 스타벅스';
+  $('#t-memo').placeholder = t && isTossUnknown(t) ? '토스 앱 결제내역에서 가게 이름을 확인해 적어 주세요' : (txDraft.type === '수입' ? '✏️ 어디서 받았나요? (예: 월급)' : '✏️ 어디서 썼나요? (예: 스타벅스)');
   $('#t-date').value = t ? t.date : (S.calSel || today());
   $('#t-fixed').checked = !!(t && t.is_fixed);
   $('#t-except').checked = !!(t && isExcluded(t));
-  $('#t-move').checked = isMove(t);
+  $('#t-move').checked = isMove(t) && !isBill(t);
+  $('#t-bill').checked = isBill(t); txDraft.billCard = isBill(t) ? t.subcategory.slice(BILL_PRE.length) : '';
+  billNote();
   $('#t-settle-box').classList.toggle('hidden', !(t && isSettle(t)));
   if (t && isSettle(t)) { const tg = S.tx.find(x => x.id === settleTarget(t)); $('#t-settle').checked = true; $('#t-settle-label').textContent = `정산 · ${tg ? memoName(tg) + ' ' + W(tg.amount) : '대신 낸 결제'}에서 빼기 (끄면 수입으로)`; }
   $('#t-del').classList.toggle('hidden', !t);
@@ -5565,10 +5573,12 @@ async function saveTx() {
   const body = { date: $('#t-date').value || today(), type: txDraft.type, category: txDraft.category, payment: txDraft.payment, memo: (() => { const n = $('#t-memo').value.trim(); return n ? n + (txDraft.memoTail || '') : ''; })(), amount, is_fixed: $('#t-fixed').checked };
   const prev = S.edit.tx ? S.tx.find(t => t.id === S.edit.tx) : null;
   const wasFixed = !!(prev && prev.is_fixed);
-  if ($('#t-move').checked) body.subcategory = MOVE;
+  if ($('#t-bill').checked && txDraft.billCard) body.subcategory = BILL_PRE + txDraft.billCard;
+  else if ($('#t-move').checked) body.subcategory = MOVE;
   else if ($('#t-except').checked) body.subcategory = EXCLUDED;
   else if (prev && (isExcluded(prev) || isMove(prev))) body.subcategory = REVIEWED;
-  const moveNew = $('#t-move').checked && !isMove(prev);
+  const moveNew = $('#t-move').checked && !$('#t-bill').checked && !isMove(prev);
+  const billNew = $('#t-bill').checked && txDraft.billCard && !(isBill(prev) && prev.subcategory === BILL_PRE + txDraft.billCard);
   if (prev && isSettle(prev)) {
     if ($('#t-settle').checked) body.subcategory = prev.subcategory;
     else { body.subcategory = REVIEWED; if (body.category === '정산') body.category = '기타수입'; }
@@ -5588,6 +5598,7 @@ async function saveTx() {
         toast(`고정지출 목록에 '${name}' 추가했어요`);
       } catch (e) { toast('고정지출 목록 추가 실패: ' + e.message); }
     }
+    if (billNew) await rememberBill(memoName(body), txDraft.billCard, body.date, amount);
     if (moveNew) await rememberMove(memoName(body), S.edit.tx || (S.tx[S.tx.length - 1] || {}).id);
     await MO.done(btn);
     if (added) {   // 직접 추가: 완료 화면을 잠깐 보여 주고 → 홈으로 → 남은 돈이 바뀌는 걸 보여 줘요
@@ -5719,10 +5730,39 @@ async function rememberMove(name, selfId) {
   S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
   await Promise.all([api('profiles', { method: 'PATCH', body: { settings } }), ...others.map(t => api('transactions', { method: 'PATCH', body: { id: t.id, subcategory: MOVE } }).then(() => { t.subcategory = MOVE; }))]).catch(e => toast('저장 실패: ' + e.message));
 }
-document.addEventListener('change', e => {
-  if (e.target.id === 't-move' && e.target.checked) $('#t-except').checked = false;
-  if (e.target.id === 't-except' && e.target.checked) $('#t-move').checked = false;
+document.addEventListener('change', async e => {
+  const id = e.target.id; if (!['t-move', 't-except', 't-bill'].includes(id) || !e.target.checked) { if (id === 't-bill') { txDraft.billCard = ''; billNote(); } return; }
+  ['t-move', 't-except', 't-bill'].filter(x => x !== id).forEach(x => { $('#' + x).checked = false; });
+  if (id === 't-bill') {
+    const k = await pickCreditCard(txDraft.billCard);
+    if (!k) { e.target.checked = false; txDraft.billCard = ''; } else txDraft.billCard = k;
+    billNote();
+  }
 });
+function billNote() { $('#t-bill-s').textContent = txDraft.billCard ? `${cardTitle(txDraft.billCard)} 카드값 · 쓴 돈에 세지 않아요` : '쓸 때마다 이미 기록돼서 쓴 돈에 세지 않아요'; }
+// 내 신용카드 목록에서 고르기 (신용카드가 없으면 카드 전부)
+function pickCreditCard(cur) {
+  const all = cardSummary(S.me).map(c => c.key).filter(k => k && !(cardConf(k, S.me) || {}).same);
+  const credit = all.filter(k => cardKind(k, S.me) === 'credit');
+  const list = credit.length ? credit : all;
+  if (!list.length) { toast('먼저 더보기 → 내 카드에 신용카드를 등록해 주세요'); return Promise.resolve(null); }
+  return openPick({ title: '어느 신용카드 대금인가요?', cur, groups: [{ t: credit.length ? '' : '등록된 카드', items: list.map(k => ({ k, label: cardTitle(k, S.me) })) }] });
+}
+// 카드값으로 표시하면: 그 카드에 '빠져나갔어요' 기록 + 이 출금 이름을 그 카드의 카드값 이름으로 등록 (앞으로 자동으로 빼요)
+async function rememberBill(name, key, date, amount) {
+  const settings = { ...mySettings() }, cards = { ...(settings.cards || {}) }, conf = { ...(cards[key] || {}) };
+  const issuer = cardInfo(key, S.me).issuer || conf.name || key;
+  name = String(name || '').trim();
+  if (name && name.length <= 30) {
+    conf.billNames = [...new Set([...(conf.billNames || []), name])]; cards[key] = conf; settings.cards = JSON.parse(JSON.stringify(cards));
+    settings.cardBills = [...new Set([...(settings.cardBills || []), name])];
+  }
+  const all = { ...(settings.billPaid || {}) };
+  const list = (all[issuer] || []).filter(x => !(x.amount === amount && Math.abs(Date.parse(x.date) - Date.parse(date)) <= 3 * 864e5));
+  all[issuer] = [...list, { date, amount }].sort((a, b) => a.date.localeCompare(b.date)).slice(-6); settings.billPaid = all;
+  S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
+  await api('profiles', { method: 'PATCH', body: { settings } }).catch(e => toast('카드 기록 실패: ' + e.message));
+}
 async function saveCat() {
   const name = $('#c-name').value.trim();
   if (!name) return toast('이름을 입력해 주세요');
@@ -6667,7 +6707,7 @@ $('#tx-acct').addEventListener('click', async () => {
 $('#tx-type').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; S.txType = b.dataset.t; S.txCats.clear(); S.txNoSettle = false; renderTx(); });
 $('#tx-cats').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = b.dataset.c; if (c === '정산') S.txNoSettle = false; S.txCats.has(c) ? S.txCats.delete(c) : S.txCats.add(c); renderTx(); });
 $('#tx-view').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; S.txView = b.dataset.v; S.calSel = null; renderTx(); });
-$('#t-type').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; if (txDraft.type !== b.dataset.t) { txDraft.type = b.dataset.t; txDraft.category = ''; } renderTxPickers(); });
+$('#t-type').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; if (txDraft.type !== b.dataset.t) { txDraft.type = b.dataset.t; txDraft.category = ''; if (!S.edit.tx) $('#t-memo').placeholder = txDraft.type === '수입' ? '✏️ 어디서 받았나요? (예: 월급)' : '✏️ 어디서 썼나요? (예: 스타벅스)'; } renderTxPickers(); });
 $('#t-cats').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; txDraft.category = b.dataset.c; renderTxPickers(); });
 $('#t-pay').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; txDraft.payment = b.dataset.p; renderTxPickers(); });
 $('#t-save').addEventListener('click', saveTx);
@@ -7956,7 +7996,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v226';
+const APP_VER = 'gagyebu-v227';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
