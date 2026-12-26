@@ -107,7 +107,10 @@ a{display:inline-block;background:#3182f6;color:#fff;text-decoration:none;paddin
 <body><img src="/icons/icon-192.png" alt=""><h1>${esc(title)}</h1><p>${esc(msg).replace(/\n/g, '<br>')}</p><div id="act"></div>
 <script>(function(){var st=${JSON.stringify(state || '').replace(/</g, '\\u003c')},k=null;try{k=JSON.parse(localStorage.getItem('mm_kakao')||'null')}catch(e){}
 if(st&&k&&k.state===st&&!k.ext){location.replace('/#kakao='+encodeURIComponent(st));return}
-var a=document.getElementById('act');if(/Android/i.test(navigator.userAgent))a.innerHTML='<a href="intent://open#Intent;scheme=gagyebu;package=app.gagyebu;end">머니머니 앱으로 돌아가기</a>';
+var a=document.getElementById('act'),fr=(st.split('.').pop()||'');
+if(fr==='pwa'){document.querySelector('p').innerHTML='이 창을 닫고<br>홈 화면의 <b>머니머니</b>로 돌아가 주세요.';a.innerHTML='';return}
+if(fr==='web'){a.innerHTML='<a href="/">머니머니 열기</a>';return}
+if(/Android/i.test(navigator.userAgent))a.innerHTML='<a href="intent://open#Intent;scheme=gagyebu;package=app.gagyebu;end">머니머니 앱으로 돌아가기</a>';
 else if(/iPhone|iPad/.test(navigator.userAgent))a.innerHTML='<a href="gagyebu://open">머니머니 앱으로 돌아가기</a><a href="/" style="background:#2b2b33">웹에서 열기</a>';
 else a.innerHTML='<a href="/">머니머니 열기</a>';})();</script></body></html>`);
 }
@@ -310,7 +313,9 @@ export default async function handler(req, res) {
       let owner = '-';
       if (mode === 'link') { if (!(await requireAuth(req, res))) return; owner = req.owner; }
       await db(`app_tokens?kind=eq.kstate&created_at=lt.${enc(new Date(Date.now() - 3600e3).toISOString())}`, { method: 'DELETE' }).catch(() => {});
-      const state = newToken();
+      // 어디서 시작했는지 state 끝에 붙여 둬요 (카카오·애플이 그대로 돌려줌) → 끝 화면에서 맞는 '돌아가기' 버튼
+      const from = /^(app|pwa|web)$/.test(body.from) ? body.from : 'web';
+      const state = newToken() + '.' + from;
       const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: hashToken(state), owner, kind: 'kstate', label: 'a' + mode }) });
       if (!r.ok) return fail(res, 500, '잠시 후 다시 시도해 주세요');
       const url = 'https://appleid.apple.com/auth/authorize?' + new URLSearchParams({ client_id: SERVICES_ID(), redirect_uri: appleRedirect(req), response_type: 'code id_token', response_mode: 'form_post', scope: 'name email', state, nonce: hashToken('apple-nonce:' + state) });
@@ -336,7 +341,9 @@ export default async function handler(req, res) {
       if (mode === 'link') { if (!(await requireAuth(req, res))) return; owner = req.owner; }
       // 오래된 진행 기록 정리
       await db(`app_tokens?kind=eq.kstate&created_at=lt.${enc(new Date(Date.now() - 3600e3).toISOString())}`, { method: 'DELETE' }).catch(() => {});
-      const state = newToken();
+      // 어디서 시작했는지 state 끝에 붙여 둬요 (카카오·애플이 그대로 돌려줌) → 끝 화면에서 맞는 '돌아가기' 버튼
+      const from = /^(app|pwa|web)$/.test(body.from) ? body.from : 'web';
+      const state = newToken() + '.' + from;
       const r = await db('app_tokens', { method: 'POST', body: JSON.stringify({ token_hash: hashToken(state), owner, kind: 'kstate', label: mode }) });
       if (!r.ok) return fail(res, 500, '잠시 후 다시 시도해 주세요');
       const url = google
