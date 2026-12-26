@@ -2575,8 +2575,19 @@ function fixedItemsFor(t, items) {
   const al = ((S.profile || {}).settings || {}).fixedAliases || {};
   const linked = items.filter(f => (al[f.name] || []).some(a => normName(a) === m));
   if (linked.length) return linked.slice(0, 1);
+  // 이름 없이 넣은 내역은 카테고리 이름과 '똑같은' 고정지출 하나만 (포함 관계로 맞추면 보험·보험료처럼 여러 개에 묶여 '함께 빠져나감'이 돼요)
+  if (!memoName(t)) {
+    const ex = items.filter(f => normName(f.name) === m);
+    return ex.length ? [ex.sort((a, b) => Math.abs(a.amount - t.amount) - Math.abs(b.amount - t.amount))[0]] : [];
+  }
   // 강한 일치: 문자 이름에 고정지출 이름이 들어 있음 ("대출이자+청약" → 대출이자, 청약)
   let c = items.filter(f => { const n = normName(f.name); return n.length >= 2 && m.includes(n); });
+  if (c.length > 1) {
+    // 같은 이름이 두 개면 금액이 가까운 것 하나, '보험'처럼 다른 이름에 들어가는 짧은 이름은 빼요 ('보험료'가 있으면)
+    const byName = new Map(); c.forEach(f => { const k = normName(f.name), o = byName.get(k); if (!o || Math.abs(f.amount - t.amount) < Math.abs(o.amount - t.amount)) byName.set(k, f); });
+    c = [...byName.values()]; c = c.filter(f => !c.some(g => g !== f && normName(g.name).includes(normName(f.name))));
+    const same = c.filter(f => Number(f.amount) === t.amount); if (same.length === 1) c = same;   // 금액이 딱 맞는 게 하나면 그것
+  }
   if (!c.length) {
     c = items.filter(f => { const n = normName(f.name); return (m.length >= 2 && n.includes(m)) || FIXED_ALIASES.some(([fr, sr]) => fr.test(f.name) && sr.test(nm)); });
     if (c.length > 1) c = [c.sort((a, b) => Math.abs(a.amount - t.amount) - Math.abs(b.amount - t.amount))[0]];   // 금액이 가장 비슷한 것
@@ -3279,7 +3290,7 @@ function renderFixed() {
     const amt = r.tx ? r.tx.amount - (r.back || 0) + (r.moreSum || 0) : r.exp.amount;
     const expTxt = r.exp.avg ? `최근 ${r.exp.avg}달 평균 ${W(r.exp.amount)}` : `예상 ${W(r.exp.amount)}`;
     const status = r.tx
-      ? `<span class="fx-st paid" style="display:block">✓ ${fmtMD(r.tx.date)} ${r.manual ? '직접 입력' : (r.group > 1 ? `함께 빠져나감 (${esc(memoName(r.tx))})` : '빠져나감')}</span>${(r.more || []).map(t => `<span class="sub2 num" style="display:block">+ ${fmtMD(t.date)} ${W(t.amount)} (지난 청구분)</span>`).join('')}`
+      ? `<span class="fx-st paid" style="display:block">✓ ${fmtMD(r.tx.date)} ${r.manual ? '직접 입력' : (r.group > 1 ? `함께 빠져나감 (${esc(memoName(r.tx) || r.tx.category || '')})` : '빠져나감')}</span>${(r.more || []).map(t => `<span class="sub2 num" style="display:block">+ ${fmtMD(t.date)} ${W(t.amount)} (지난 청구분)</span>`).join('')}`
       : `<span class="fx-st wait" style="display:block">아직 · ${expTxt}</span>`;
     const diff = (r.back ? `<span class="sub2 num" style="display:block;color:var(--accent)">${W(r.tx.amount)} − 돌려받음 ${W(r.back)}</span>` : '')
       + (r.tx && r.group === 1 && amt !== r.exp.amount ? `<span class="sub2 num" style="display:block">${expTxt}</span>` : '');
@@ -8208,7 +8219,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v237';
+const APP_VER = 'gagyebu-v238';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
