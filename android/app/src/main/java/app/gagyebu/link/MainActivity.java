@@ -39,6 +39,11 @@ public class MainActivity extends Activity {
             getWindow().setNavigationBarColor(0xFF101014);
         }
         web = new WebView(this);
+        // 안드로이드 13+ (특히 16, targetSdk 36): 뒤로 가기가 onBackPressed 로 오지 않아 앱이 바로 닫히던 것
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
         web.setBackgroundColor(0xFF101014);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -104,8 +109,11 @@ public class MainActivity extends Activity {
 
     @Override
     @SuppressWarnings("deprecation")
-    public void onBackPressed() {
-        // 웹 화면이 먼저 처리 (열린 창 닫기, 홈으로) — 처리할 게 없으면 앱 닫기
+    public void onBackPressed() { handleBack(); }
+
+    // 웹 화면이 먼저 처리 (열린 창 닫기, 이전 단계, 홈으로) — 처리할 게 없으면 앱 닫기
+    private void handleBack() {
+        if (web == null) { finish(); return; }
         web.evaluateJavascript("window.appBack ? String(window.appBack()) : 'false'", v -> {
             if (v != null && v.contains("true")) return;
             if (web.canGoBack()) web.goBack(); else finish();

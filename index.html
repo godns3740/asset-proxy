@@ -2539,6 +2539,10 @@ const _fxCache = new Map();
 // 이 지출이 어느 고정지출 항목인지
 function fixedItemsFor(t, items) {
   const m = normName(memoName(t));
+  // 직접 연결해 둔 이름 (설정 fixedAliases: 고정지출 이름 → 내역 이름들)
+  const al = ((S.profile || {}).settings || {}).fixedAliases || {};
+  const linked = items.filter(f => (al[f.name] || []).some(a => normName(a) === m));
+  if (linked.length) return linked.slice(0, 1);
   // 강한 일치: 문자 이름에 고정지출 이름이 들어 있음 ("대출이자+청약" → 대출이자, 청약)
   let c = items.filter(f => { const n = normName(f.name); return n.length >= 2 && m.includes(n); });
   if (!c.length) {
@@ -3254,7 +3258,7 @@ function renderFixed() {
     const nextOf = m => { const y = +S.cycle.slice(0, 4), cm = +S.cycle.slice(5); return `${m > cm ? y : y + 1}년 ${m}월`; };
     html += `<div class="card"><h2>매년 나가는 고정지출 <span class="sub" style="font-size:13px;font-weight:500">이번 달엔 없어요</span></h2>${st.later.sort((a, b) => a.yearly - b.yearly).map(r => `<button class="row" data-fx="${r.f.id}"><span class="grow"><span class="t1" style="display:block">${esc(r.f.name)}</span><span class="fx-st wait" style="display:block">다음 ${nextOf(r.yearly)}</span></span><span class="amt-col"><span class="amt num muted">${W(Number(r.f.amount))}</span></span></button>`).join('')}</div>`;
   }
-  if (st.unmatched.length) html += `<div class="card"><h2>목록에 없는 고정지출 <span class="num" style="color:var(--text)">${W(st.unmatched.reduce((a, t) => a + t.amount, 0))}</span></h2>${st.unmatched.map(txRow).join('')}</div>`;
+  if (st.unmatched.length) html += `<div class="card"><h2>목록에 없는 고정지출 <span class="num" style="color:var(--text)">${W(st.unmatched.reduce((a, t) => a + t.amount, 0))}</span></h2><div class="sub" style="margin:-4px 0 8px">눌러서 어느 고정지출인지 골라 주세요</div>${st.unmatched.map(t => `<div data-fxlink="${t.id}">${txRow(t)}</div>`).join('')}</div>`;
   const none = !S.fixed.length && !st.unmatched.length;
   $('#fx-summary').classList.toggle('hidden', none);
   if (none) $('#fx-title').textContent = '고정지출';
@@ -3608,7 +3612,7 @@ function cardBillPicker(owner, conf) {
   });
   const cands = Object.values(g).sort((a, b) => (BILLISH.test(b.n) - BILLISH.test(a.n)) || b.cnt - a.cnt || b.last.amount - a.last.amount).slice(0, 12);
   return `${names.length ? `<div class="cb-sec">등록한 이름 (누르면 빼요)</div><div class="cb-chips">${names.map(n => `<button data-bill-rm="${esc(n)}">${esc(n)} <i>✕</i></button>`).join('')}</div>` : ''}
-    <div class="cb-sec">통장에서 카드값이 빠져나간 내역을 골라 주세요. 앞으로 이 이름으로 빠지는 돈은 지출로 세지 않아요 (쓸 때마다 이미 기록돼서)</div>
+    <div class="cb-sec">통장에서 이 카드값이 빠져나간 내역을 골라 주세요. 앞으로 같은 이름으로 돈이 나가면 카드값으로 기억할게요</div>
     ${cands.length ? cands.map(x => `<button class="cb-row" data-bill-pick="${esc(x.n)}"><span class="grow"><b>${esc(x.n)}</b><em>${mdOf(x.last.date)}${x.cnt > 1 ? ` · ${x.cnt}번` : ''}</em></span><span class="num">-${W(x.last.amount)}</span></button>`).join('')
       : '<div class="cb-sec">고를 만한 통장 출금 내역이 없어요</div>'}`;
 }
@@ -3623,22 +3627,31 @@ document.addEventListener('click', async e => {
   conf.billNames = names.length ? names : undefined; cards[cardEdit.key] = conf; settings.cards = JSON.parse(JSON.stringify(cards));
   const used = Object.values(settings.cards).flatMap(c => (c && c.billNames) || []);
   settings.cardBills = pick ? [...new Set([...(settings.cardBills || []), name])] : (settings.cardBills || []).filter(n => n !== name || used.includes(n));
-  // 이미 지출로 들어간 같은 이름 출금: 두 번 세지지 않게 지울지 물어봐요 (지운 건 카드에 '빠져나갔어요'로 남겨요)
-  const dup = pick ? myTx().filter(t => t.type === '지출' && !/카드/.test(t.payment || '') && memoName(t) === name) : [];
-  let del = false;
-  if (dup.length) del = !!(await ask({ title: `이미 지출로 들어간 ${dup.length}건도 뺄까요?`, body: `'${name}' 출금 ${dup.length}건 (합계 ${W(dup.reduce((a, t) => a + t.amount, 0))})은 카드로 쓸 때 이미 기록돼서 두 번 세지고 있어요. 지우고 ${issuer} 카드값으로만 남길게요.`, ok: '빼기', cancel: '그대로 두기' }));
-  if (del) {
+  // 이미 지출로 들어간 같은 이름 출금은 지우지 않고 '카드값'으로 표시해서 쓴 돈에서 빼요 (지난 것도 카드에 '빠져나갔어요'로 남김)
+  const dup = pick ? myTx().filter(t => t.type === '지출' && !/카드/.test(t.payment || '') && memoName(t) === name && !isBill(t)) : [];
+  const undo = rm ? myTx().filter(t => isBill(t) && t.subcategory === BILL_PRE + cardEdit.key && memoName(t) === name) : [];
+  if (dup.length) {
     const all = { ...(settings.billPaid || {}) };
     dup.forEach(t => { const list = (all[issuer] || []).filter(x => !(x.amount === t.amount && Math.abs(Date.parse(x.date) - Date.parse(t.date)) <= 3 * 864e5)); all[issuer] = [...list, { date: t.date, amount: t.amount }]; });
     all[issuer] = all[issuer].sort((a, b) => a.date.localeCompare(b.date)).slice(-6); settings.billPaid = all;
   }
+  // 화면 먼저 바꾸고(바로 보이게) 저장은 뒤에서
+  const prevSettings = S.profile.settings;
+  S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
+  dup.forEach(t => { t._sub0 = t.subcategory; t.subcategory = BILL_PRE + cardEdit.key; });
+  undo.forEach(t => { t.subcategory = REVIEWED; });
+  _fxCache.clear(); renderCards(); paintCardSheet(); $('[data-cs="bill"]').classList.add('open'); render();
+  toast(pick ? `앞으로 '${name}'으로 돈이 나가면 카드값으로 기억할게요${dup.length ? ` · 지난 ${dup.length}건도 카드값으로 바꿨어요` : ''}` : `'${name}'은 이제 카드값으로 보지 않아요`);
   try {
     await api('profiles', { method: 'PATCH', body: { settings } });
-    S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
-    if (del) { for (let k = 0; k < dup.length; k += 10) await Promise.all(dup.slice(k, k + 10).map(t => api('transactions?id=' + t.id, { method: 'DELETE' }))); await loadAll().catch(() => {}); render(); }
-    renderCards(); paintCardSheet(); $('[data-cs="bill"]').classList.add('open');
-    toast(pick ? `'${name}'을 카드값으로 등록했어요${del ? ` · ${dup.length}건 뺐어요` : ''}` : `'${name}'을 뺐어요`);
-  } catch (err) { toast(err.message); }
+    const ch = [...dup, ...undo];
+    for (let k = 0; k < ch.length; k += 10) await Promise.all(ch.slice(k, k + 10).map(t => api('transactions', { method: 'PATCH', body: { id: t.id, subcategory: t.subcategory } })));
+  } catch (err) {
+    S.profile.settings = prevSettings; if (me) me.settings = prevSettings;
+    dup.forEach(t => { t.subcategory = t._sub0; });
+    _fxCache.clear(); renderCards(); paintCardSheet(); render();
+    toast('저장 실패: ' + err.message);
+  }
 });
 async function saveCard(what) {
   const settings = { ...mySettings() }, cards = { ...(settings.cards || {}) };
@@ -5608,7 +5621,9 @@ async function saveTx() {
     if (S.edit.tx) { await api('transactions', { method: 'PATCH', body: { id: S.edit.tx, ...body } }); Object.assign(S.tx.find(t => t.id === S.edit.tx), body); toast('수정했어요'); }
     else { const r = await api('transactions', { method: 'POST', body }); S.tx.push({ ...(r && r[0] ? r[0] : { id: Date.now(), ...body }), amount }); added = true; }
     // 고정으로 표시했는데 고정지출 목록에 맞는 항목이 없으면 목록에 바로 추가 (다음 달부터 예상 금액에도 들어감)
-    if (body.type === '지출' && body.is_fixed && !wasFixed && !fixedItemsFor(body, S.fixed.filter(f => f.is_active !== false)).length) {
+    const fxItems = S.fixed.filter(f => f.is_active !== false);
+    if (body.type === '지출' && body.is_fixed && !wasFixed && !fixedItemsFor(body, fxItems).length && fxItems.length) await linkFixed(S.tx.find(x => x.id === (S.edit.tx || (S.tx[S.tx.length - 1] || {}).id)) || body);
+    else if (body.type === '지출' && body.is_fixed && !wasFixed && !fixedItemsFor(body, fxItems).length) {
       const name = memoName(body).replace(/\d+월(-?\d+건)?/g, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/[-\s]+$/, '').trim() || body.category;
       try {
         const fr = await api('fixed', { method: 'POST', body: { name, amount, category: body.category, is_active: true } });
@@ -5737,6 +5752,36 @@ function openCat(id) {
   $('#c-colors').innerHTML = PALETTE.map(p => `<button data-col="${p}" class="${p === catColorDraft ? 'on' : ''}" style="background:${p}" aria-label="색 ${p}"></button>`).join('');
   openSheet('#sh-cat');
 }
+// 고정지출 목록과 이름이 달라 못 찾았을 때: 어느 고정지출인지 고르게 해요 (고르면 같은 이름은 앞으로 자동으로 연결)
+async function linkFixed(t) {
+  const name = memoName(t) || t.category; if (!name) return;
+  const items = S.fixed.filter(f => f.is_active !== false);
+  const k = await openPick({ title: `'${name}'은 어느 고정지출인가요?`, desc: '고르면 앞으로 같은 이름도 여기로 연결해요', groups: [
+    { t: '', items: items.map(f => ({ k: String(f.id), label: `${f.name} · ${W(Number(f.amount) || 0)}` })) },
+    { t: '', items: [{ k: 'new', label: `＋ '${name}' 새 고정지출로 추가` }] }] });
+  if (!k) return;
+  try {
+    let f;
+    if (k === 'new') {
+      const r = await api('fixed', { method: 'POST', body: { name: name.slice(0, 30), amount: t.amount, category: t.category, is_active: true } });
+      f = r && r[0] ? r[0] : { id: Date.now(), name, amount: t.amount, category: t.category, is_active: true }; S.fixed.push(f);
+    } else {
+      f = items.find(x => String(x.id) === k); if (!f) return;
+      const settings = { ...mySettings() }, al = { ...(settings.fixedAliases || {}) };
+      al[f.name] = [...new Set([...(al[f.name] || []), name])].slice(-20); settings.fixedAliases = al;
+      S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
+      _fxCache.clear(); render();
+      await api('profiles', { method: 'PATCH', body: { settings } });
+    }
+    if (!t.is_fixed && t.id) { await api('transactions', { method: 'PATCH', body: { id: t.id, is_fixed: true } }); t.is_fixed = true; }
+    _fxCache.clear(); render(); toast(`'${f.name}' 고정지출로 연결했어요`);
+  } catch (e) { toast('저장 실패: ' + e.message); }
+}
+document.addEventListener('click', e => {
+  const w = e.target.closest('[data-fxlink]'); if (!w || readOnly()) return;
+  e.preventDefault(); e.stopPropagation();
+  const t = S.tx.find(x => String(x.id) === w.dataset.fxlink); if (t) linkFixed(t);
+}, true);
 // '내 계좌끼리 옮긴 돈'으로 바꾸면: 같은 이름은 앞으로 자동으로 빼고(settings.moveNames), 이미 있는 같은 이름도 같이 바꿀지 물어봐요
 async function rememberMove(name, selfId) {
   name = String(name || '').trim(); if (!name || name.length > 30) return;
@@ -8014,7 +8059,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v230';
+const APP_VER = 'gagyebu-v231';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
@@ -8152,6 +8197,8 @@ const pickingFile = () => filePicking && Date.now() - filePicking < 5 * 60e3;
 window.onAppResume = () => { if (pickingFile()) return; if (S.tab === 'setup' && S.setup) renderSetup(); else if (S.tab) render(); };
 // 휴대폰 뒤로 가기: 열린 창 → 닫기, 다른 탭 → 홈, 홈이면 앱 닫기
 window.appBack = () => {
+  const ov = document.querySelector('.dp-wrap, .bp-wrap'); if (ov) { ov.click(); return true; }
+  const mm = document.querySelector('.mm.added-ok'); if (mm) { mm.click(); return true; }
   if ($('#modal').classList.contains('open')) { if (mdResolve) mdResolve(null); return true; }
   if ($$('.sheet.open').length) { closeSheets(); return true; }
   if (S.tab === 'setup' && S.setup && S.setup.pos > 0) { $('#st-prev').click(); return true; }
