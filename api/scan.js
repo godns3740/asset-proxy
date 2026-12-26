@@ -4,6 +4,7 @@ import { getQuota, charge, unitsOf, noTokens, AI_WEEKLY } from './_ai.js';
 import { pickCategory, parseSms } from './_sms-parse.js';
 import { recordMissed } from './_support.js';
 import { matchFixed } from './sms.js';
+import { cardBillName } from './_inst.js';
 
 // 캡처(스크린샷) 한 장을 읽어 거래내역 또는 자산 목록으로 돌려줍니다. 저장은 하지 않아요 (앱에서 확인 후 저장).
 // POST /api/scan  { kind: 'tx' | 'assets' | 'sms', image: base64(JPEG/PNG), mediaType, hint? }
@@ -291,10 +292,12 @@ async function readOne(req, res) {
       if (fixed && fixed.category && names.includes(fixed.category)) category = fixed.category;
       // 내 통장끼리 옮긴 돈: 예금주 본인 이름이거나 카카오뱅크 세이프박스·저금통 (문자 규칙과 같게)
       const self = /세이프박스|저금통/.test(merchant) || (!!ownerName && merchant.replace(/\s/g, '') === ownerName);
-      const cardBill = type === '지출' && cardBills.some(c => merchant.includes(c));
+      // 통장에서 빠지는 신용카드 카드값: 등록한 카드사 이름, 또는 '○○카드'·'카드대금'처럼 보이는 출금 (카드 명세서 화면은 제외)
+      const billCo = type === '지출' && !isCardStatement ? (cardBills.find(c => merchant.includes(c)) || cardBillName(merchant)) : '';
+      const cardBill = !!billCo;
       const payment = isCardStatement || /카드|일시불|할부/.test(t.method) ? (isCardStatement ? (data.source || '신용카드') : '체크카드') : '계좌이체';
       return { date: t.date, guessed: !!t.date_guessed, time: /^\d{2}:\d{2}$/.test(t.time) ? t.time : '', type, cancel: t.kind === '취소', merchant, amount: t.amount, balance: t.balance, method: t.method,
-        category, payment, fixedName: fixed ? fixed.name : null, self, cardBill };
+        category, payment, fixedName: fixed ? fixed.name : null, self, cardBill, billCo: billCo || '' };
     });
     return res.status(200).json({ ok: true, source: data.source || '', items, usage });
   } catch (e) {

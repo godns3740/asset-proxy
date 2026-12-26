@@ -1684,8 +1684,8 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
 .dql-a{font-weight:600;color:var(--text);white-space:nowrap}
 .dql-a.up{color:var(--accent)}
 .dql-r input[type=date]{margin-left:auto}
-#dq-inline input[type=date]{min-width:0;background:var(--surface3,rgba(255,255,255,.08));border:0;border-radius:10px;padding:7px 8px;color:var(--text);font:inherit;font-size:13px;width:128px}
-.dql-all input[type=date]{width:120px}
+#dq-inline input[type=date]{min-width:0;background:var(--surface3,rgba(255,255,255,.08));border:0;border-radius:10px;padding:7px 8px;color:var(--text);font:inherit;font-size:13px;width:auto;min-width:10.5em;box-sizing:border-box}
+.dql-all input[type=date]{min-width:10.5em}
 .dq-group{margin:14px 0 4px;padding:12px 14px;border-radius:14px;background:var(--surface2)}
 .dq-gh{font-size:13px;color:var(--sub);margin-bottom:6px}
 .dq-row{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:14px}
@@ -7621,6 +7621,14 @@ async function saveScan() {
       if (add.length) await api('assets', { method: 'POST', body: add });
     } else {
       const batch = Date.now().toString(36);
+      // 캡처의 카드값 출금: 저장은 안 하지만 카드 화면에 '빠져나갔어요'로 적어 둬요 (자동 기록과 같은 settings.billPaid)
+      const bills = SC.rows.filter(r => r.cardBill && r.billCo && r.billCo !== '카드' && r.amount > 0);
+      if (bills.length && SC.mode !== 'setup' && S.profile) {
+        const all = { ...(mySettings().billPaid || {}) };
+        bills.forEach(r => { const list = (all[r.billCo] || []).filter(x => !(x.amount === r.amount && Math.abs(Date.parse(x.date) - Date.parse(r.date)) <= 3 * 864e5)); all[r.billCo] = [...list, { date: r.date, amount: r.amount }].sort((a, b) => a.date.localeCompare(b.date)).slice(-6); });
+        const settings = { ...mySettings(), billPaid: all }; S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
+        api('profiles', { method: 'PATCH', body: { settings } }).catch(() => {});
+      }
       const body = on.map(r => ({ date: r.date, type: r.type, category: r.category, payment: r.payment, amount: r.amount, is_fixed: !!r.fixedName, source: r.source || null, via: 'scan', ...(r.dateCheck ? { subcategory: `${DATE_CHECK}:${batch}-${r.shot || 0}` } : {}),
         memo: r.fixedName && !normName(r.merchant).includes(normName(r.fixedName)) ? `${r.fixedName} (${r.merchant})${r.time ? ' · ' + r.time : ''}` : r.memo }));
       for (let k = 0; k < body.length; k += 50) await api('transactions', { method: 'POST', body: body.slice(k, k + 50) });
@@ -7759,7 +7767,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v217';
+const APP_VER = 'gagyebu-v218';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;

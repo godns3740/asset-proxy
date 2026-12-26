@@ -2,7 +2,7 @@ import { requireAuth } from './_auth.js';
 import { parseSms, pickCategory } from './_sms-parse.js';
 import { parsePush } from './_push-parse.js';
 import { recordMissed } from './_support.js';
-import { instOf, instOfCard, cardOf, applyMyCards, billPaidText } from './_inst.js';
+import { instOf, instOfCard, cardOf, applyMyCards, billPaidText, cardBillName } from './_inst.js';
 import { findSettleTarget, SETTLE_CAT } from './_settle.js';
 import { expectedPayday, addDays, ymShift } from './_budget.js';
 
@@ -317,9 +317,10 @@ export default async function handler(req, res) {
     const cardBills = (profile.settings.cardBills || []).filter(Boolean);
     // 카드사가 보내는 '카드대금 ○○원이 출금/납부되었습니다' 안내도 같은 카드값이라 건너뜀 (입금처럼 보여도)
     const billNotice = cardBills.some(c => text.includes(c)) && /대금|청구|납부/.test(text);
-    if (billNotice || (p.type === '지출' && cardBills.some(c => p.merchant.includes(c)))) {
+    const genericBill = p.type === '지출' && p.payment === '계좌이체' && cardBillName(p.merchant);   // 등록 이름과 달라도 '○○카드'·'카드대금' 출금이면
+    if (billNotice || (p.type === '지출' && cardBills.some(c => p.merchant.includes(c))) || genericBill) {
       // 기록은 안 하지만 언제 얼마 빠져나갔는지는 카드에 적어 둠 (settings.billPaid { 카드사: [{ date, amount }] })
-      const name = cardBills.find(c => text.includes(c)) || '';
+      const name = cardBills.find(c => text.includes(c)) || (genericBill && genericBill !== '카드' ? genericBill : '');
       const issuer = instOf(name) || name;
       let noted = false;
       if (issuer && p.amount && (!billNotice || p.type === '지출' || billPaidText(text))) noted = await noteBillPaid(base, me, issuer, p.date, p.amount).catch(() => false);
