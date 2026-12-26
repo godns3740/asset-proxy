@@ -7514,6 +7514,20 @@ const STOCK_BADGE = { screen: ['', '화면 수량'], calc: ['', '평가금액으
 
 // 날짜를 추정한 줄: 잔액이 바로 앞·뒤 거래와 이어지면 그 날짜로 채움 (앞뒤 날짜가 같을 때만)
 function resolveGuessedDates() {
+  // 1) 캡처는 순서대로 이어져요: 화면 맨 위 날짜 없는 거래는 바로 앞 캡처의 마지막 날짜와 같은 날
+  const shots = [...new Set(SC.rows.filter(r => r.shot != null && !r.stock).map(r => r.shot))].sort((a, b) => a - b);
+  const rowsOf = k => SC.rows.filter(r => r.shot === k && !r.stock);
+  const firstSure = k => (rowsOf(k).find(r => !r.guessed) || {}).date, lastSure = k => (rowsOf(k).filter(r => !r.guessed).pop() || {}).date;
+  const ds = shots.map(firstSure).filter(Boolean), newestFirst = ds.length < 2 || ds[0] >= ds[ds.length - 1];
+  const addDay = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  shots.forEach((k, i) => {
+    const gs = rowsOf(k).filter(r => r.guessed); if (!gs.length) return;
+    const below = firstSure(k), prev = i > 0 && shots[i - 1] === k - 1 ? lastSure(k - 1) : null;
+    const fits = prev && (!below || (newestFirst ? prev >= below : prev <= below));
+    if (fits) gs.forEach(g => { g.date = prev; g.guessed = false; if (!g.note) g.on = true; });
+    else if (below) { const d = addDay(below, newestFirst ? 1 : -1), td = today(); gs.forEach(g => { g.date = d > td ? below : d; }); }   // 앞 캡처가 없으면 아래 날짜 머리글 바로 옆 날로 (오늘 날짜로 두지 않게)
+  });
+  // 2) 잔액이 앞뒤 거래와 이어지면 그 날짜로
   const sure = SC.rows.filter(r => !r.guessed && r.balance != null);
   SC.rows.filter(r => r.guessed && r.balance != null).forEach(g => {
     const before = g.balance - (g.type === '수입' ? g.amount : -g.amount);
@@ -7731,7 +7745,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v214';
+const APP_VER = 'gagyebu-v215';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
