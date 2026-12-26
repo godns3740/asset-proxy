@@ -2567,7 +2567,8 @@ const FIXED_MANUAL = '고정 실제';   // 직접 입력한 실제 금액 표시
 const _fxCache = new Map();
 // 이 지출이 어느 고정지출 항목인지
 function fixedItemsFor(t, items) {
-  const m = normName(memoName(t));
+  // 이름을 안 적은 내역은 목록에 카테고리 이름으로 보여요 → 그 이름으로도 맞춰요
+  const nm = memoName(t) || t.category || '', m = normName(nm);
   // 직접 연결해 둔 이름 (설정 fixedAliases: 고정지출 이름 → 내역 이름들)
   const al = ((S.profile || {}).settings || {}).fixedAliases || {};
   const linked = items.filter(f => (al[f.name] || []).some(a => normName(a) === m));
@@ -2575,7 +2576,7 @@ function fixedItemsFor(t, items) {
   // 강한 일치: 문자 이름에 고정지출 이름이 들어 있음 ("대출이자+청약" → 대출이자, 청약)
   let c = items.filter(f => { const n = normName(f.name); return n.length >= 2 && m.includes(n); });
   if (!c.length) {
-    c = items.filter(f => { const n = normName(f.name); return (m.length >= 2 && n.includes(m)) || FIXED_ALIASES.some(([fr, sr]) => fr.test(f.name) && sr.test(memoName(t))); });
+    c = items.filter(f => { const n = normName(f.name); return (m.length >= 2 && n.includes(m)) || FIXED_ALIASES.some(([fr, sr]) => fr.test(f.name) && sr.test(nm)); });
     if (c.length > 1) c = [c.sort((a, b) => Math.abs(a.amount - t.amount) - Math.abs(b.amount - t.amount))[0]];   // 금액이 가장 비슷한 것
   }
   return c;
@@ -5906,6 +5907,12 @@ async function linkFixed(t) {
       f = r && r[0] ? r[0] : { id: Date.now(), name, amount: t.amount, category: t.category, is_active: true }; S.fixed.push(f);
     } else {
       f = items.find(x => String(x.id) === k); if (!f) return;
+      if (!memoName(t) && t.id) {   // 이름 없이 넣은 내역: 이 내역에 고정지출 이름을 붙여요 (카테고리 이름을 기억하면 다른 내역까지 묶여서)
+        const memo = f.name + (memoTime(t) ? ' · ' + memoTime(t) : '');
+        t.memo = memo; t.is_fixed = true; _fxCache.clear(); render();
+        await api('transactions', { method: 'PATCH', body: { id: t.id, memo, is_fixed: true } });
+        toast(`'${f.name}' 고정지출로 연결했어요`); return;
+      }
       const settings = { ...mySettings() }, al = { ...(settings.fixedAliases || {}) };
       al[f.name] = [...new Set([...(al[f.name] || []), name])].slice(-20); settings.fixedAliases = al;
       S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
@@ -8199,7 +8206,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v235';
+const APP_VER = 'gagyebu-v236';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
