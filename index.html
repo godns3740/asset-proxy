@@ -1672,17 +1672,19 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
 .kodate-t{position:absolute;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--text);white-space:nowrap}
 
 .dql-g{background:var(--surface2);border-radius:16px;padding:12px 12px;margin-bottom:10px}
-.dql-h{display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:4px}
+.dql-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:4px}
 .dql-h b{font-size:15px}
 .dql-h span{font-size:13px;color:var(--sub)}
-.dql-all{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
-.dql-r{display:flex;align-items:center;gap:8px;padding:9px 0}
-.dql-n{flex:1;min-width:0;display:flex;flex-direction:column}
-.dql-n b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dql-all{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);white-space:nowrap}
+.dql-r{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:9px 0}
+.dql-r+.dql-r{border-top:1px solid var(--border)}
+.dql-n{flex:1 1 120px;min-width:0;display:flex;flex-direction:column}
+.dql-n b{font-size:14px;font-weight:600;word-break:break-all}
 .dql-n em{font-style:normal;font-size:12px;color:var(--sub)}
 .dql-a{font-weight:600;color:var(--text);white-space:nowrap}
 .dql-a.up{color:var(--accent)}
-#dq-inline input[type=date]{background:var(--surface3,rgba(255,255,255,.08));border:0;border-radius:10px;padding:7px 8px;color:var(--text);font:inherit;font-size:13px;width:128px}
+.dql-r input[type=date]{margin-left:auto}
+#dq-inline input[type=date]{min-width:0;background:var(--surface3,rgba(255,255,255,.08));border:0;border-radius:10px;padding:7px 8px;color:var(--text);font:inherit;font-size:13px;width:128px}
 .dql-all input[type=date]{width:120px}
 .dq-group{margin:14px 0 4px;padding:12px 14px;border-radius:14px;background:var(--surface2)}
 .dq-gh{font-size:13px;color:var(--sub);margin-bottom:6px}
@@ -7757,7 +7759,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v216';
+const APP_VER = 'gagyebu-v217';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
