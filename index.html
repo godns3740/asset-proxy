@@ -287,7 +287,7 @@ body.together .tabs,body.together .fab{display:none!important}
 .oc-warn{font-size:12px;color:var(--yellow);margin-top:8px}.oc-hint{font-size:12px;color:var(--sub);margin-top:8px;line-height:1.5}
 .oc-more{margin:6px 0 4px}.oc-more summary{font-size:13px;color:var(--sub);padding:8px 0;cursor:pointer}.oc-more .pick{margin-top:6px}
 .st-sub2{font-size:15px;font-weight:700;margin:24px 0 6px}
-.st-row{display:grid;grid-template-columns:auto 1fr 110px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}
+.st-row{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(110px,auto);gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}
 .st-row:first-child{border-top:0}
 .st-row input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .st-row .input{padding:9px 10px;font-size:15px}
@@ -1061,7 +1061,7 @@ body.kb .chat-bar{bottom:0;padding-bottom:calc(10px + var(--safe-b))}
 .fs-cycle{appearance:none;-webkit-appearance:none;background:var(--surface2);border:0;color:var(--sub);font-size:12px;font-weight:600;padding:4px 10px;border-radius:8px}
 .fs-why{font-size:12px;color:var(--accent)}
 .fs-amt{display:flex;align-items:center;gap:4px;flex-shrink:0}
-.fs-amt input{width:104px;background:var(--surface2);border:0;border-radius:12px;color:var(--text);font-size:16px;font-weight:600;text-align:right;padding:10px 12px;outline:none}
+.fs-amt input{width:104px;min-width:104px;max-width:46vw;box-sizing:content-box;background:var(--surface2);border:0;border-radius:12px;color:var(--text);font-size:16px;font-weight:600;text-align:right;padding:10px 12px;outline:none}
 .fs-amt input:focus{box-shadow:inset 0 0 0 1.5px var(--accent)}
 .fs-amt span{font-size:14px;color:var(--sub)}
 .fs-add{width:100%;padding:16px 0 12px;color:var(--accent);font-size:15px;font-weight:600;border-top:1px solid var(--border)}
@@ -3911,6 +3911,10 @@ function dateListHtml() {
     </div>`).join('');
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-dq-later-all]')) { dateQueue().forEach(t => S.rvSkip.add('d' + t.id)); render(); } });
+// 금액 칸이 숫자보다 좁으면 숫자 길이만큼 넓혀요 (큰 글자에서도 다 보이게)
+function amtFit(el) { if (!el) return; el.style.width = ''; const need = el.scrollWidth; if (need > el.clientWidth + 1) el.style.width = need + 'px'; }
+document.addEventListener('input', e => { if (e.target.matches('[data-fs-amt]')) amtFit(e.target); });
+new MutationObserver(() => requestAnimationFrame(() => $$('[data-fs-amt],[data-fx-amt],[data-as-amt]').forEach(el => { if (el.value) amtFit(el); }))).observe(document.body, { childList: true, subtree: true });
 // 휴대폰 기본 날짜 선택창은 앱 안에서 한 번씩 닫혀 버려서, 앱 안의 달력으로 골라요
 // 고치던 날짜는 저장 전까지 기기에 적어 둬요 (앱을 나갔다 오거나 화면이 다시 그려져도 그대로)
 const DQ_KEY = () => 'gagyebu.dqDraft.' + S.me;
@@ -7893,7 +7897,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v222';
+const APP_VER = 'gagyebu-v223';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
@@ -7973,6 +7977,7 @@ $('#ca-ok').addEventListener('click', stCatAdd);
 $('#st-body').addEventListener('input', e => {
   const el = e.target;
   if (el.matches('[data-fx-amt],[data-as-amt],[data-k="goal"]')) { const n = digits(el.value); el.value = n ? n.toLocaleString('ko-KR') : ''; }
+  if (el.matches('[data-fx-amt],[data-as-amt]')) amtFit(el);
 });
 $('#st-prev').addEventListener('click', () => {
   readSetupInputs(); const d = S.setup;
