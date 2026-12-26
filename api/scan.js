@@ -281,6 +281,7 @@ async function readOne(req, res) {
     const aliasMap = settings.fixedAliases || {};
     const cardBills = (settings.cardBills || []).filter(Boolean);
     const salaryNames = (settings.salaryNames || []).filter(Boolean);
+    const moveNames = (settings.moveNames || []).map(n => String(n).replace(/\s/g, ''));
     const isCardStatement = /카드/.test(data.source || '');
     const items = (data.items || []).filter(t => t && t.amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(t.date)).map(t => {
       const type = t.kind === '입금' ? '수입' : '지출';
@@ -293,7 +294,7 @@ async function readOne(req, res) {
       const fixed = alias || (type === '지출' ? matchFixed(merchant, fixedList, t.amount) : null);
       if (fixed && fixed.category && names.includes(fixed.category)) category = fixed.category;
       // 내 통장끼리 옮긴 돈: 예금주 본인 이름이거나 카카오뱅크 세이프박스·저금통 (문자 규칙과 같게)
-      const self = /세이프박스|저금통/.test(merchant) || (!!ownerName && merchant.replace(/\s/g, '') === ownerName);
+      const self = /세이프박스|저금통/.test(merchant) || moveNames.includes(merchant.replace(/\s/g, '')) || (!!ownerName && merchant.replace(/\s/g, '') === ownerName);
       // 통장에서 빠지는 신용카드 카드값: 등록한 카드사 이름, 또는 '○○카드'·'카드대금'처럼 보이는 출금 (카드 명세서 화면은 제외)
       const billCo = type === '지출' && !isCardStatement ? (cardBills.find(c => merchant.includes(c)) || cardBillName(merchant)) : '';
       const cardBill = !!billCo;
