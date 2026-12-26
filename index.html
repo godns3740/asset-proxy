@@ -357,6 +357,10 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm{position:fixed;inset:0;z-index:300;background:rgba(6,7,10,.985);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(var(--safe-b) + 24px);text-align:center;animation:mmIn .3s ease both;overflow:hidden}
 @keyframes mmIn{from{opacity:0}}
 .mm-out{animation:mmOut .25s ease both}
+.added-ok .ao-ic{width:84px;height:84px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;animation:spIn .45s cubic-bezier(.2,.8,.2,1.3) both}
+.added-ok .ao-amt{font-size:30px;font-weight:700;margin-top:10px;letter-spacing:-.03em}
+.added-ok .ao-amt.up{color:var(--accent)}
+.added-ok .mm-s{margin-top:6px}
 @keyframes mmOut{to{opacity:0}}
 .mm-t{font-size:26px;font-weight:700;letter-spacing:-.04em;line-height:1.4;margin-top:22px}
 #pb{margin-bottom:26px}
@@ -5561,10 +5565,11 @@ async function saveTx() {
     else { body.subcategory = REVIEWED; if (body.category === '정산') body.category = '기타수입'; }
   }
   const btn = $('#t-save'); btn.disabled = true; MO.busy(btn);
+  let added = false;
   const cur0 = cycleOf(today()), was = (() => { try { const x = cycleSummary(cur0); return x.salary ? x.remain : null; } catch (e) { return null; } })();
   try {
     if (S.edit.tx) { await api('transactions', { method: 'PATCH', body: { id: S.edit.tx, ...body } }); Object.assign(S.tx.find(t => t.id === S.edit.tx), body); toast('수정했어요'); }
-    else { const r = await api('transactions', { method: 'POST', body }); S.tx.push({ ...(r && r[0] ? r[0] : { id: Date.now(), ...body }), amount }); toast('추가했어요'); }
+    else { const r = await api('transactions', { method: 'POST', body }); S.tx.push({ ...(r && r[0] ? r[0] : { id: Date.now(), ...body }), amount }); added = true; }
     // 고정으로 표시했는데 고정지출 목록에 맞는 항목이 없으면 목록에 바로 추가 (다음 달부터 예상 금액에도 들어감)
     if (body.type === '지출' && body.is_fixed && !wasFixed && !fixedItemsFor(body, S.fixed.filter(f => f.is_active !== false)).length) {
       const name = memoName(body).replace(/\d+월(-?\d+건)?/g, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/[-\s]+$/, '').trim() || body.category;
@@ -5575,6 +5580,16 @@ async function saveTx() {
       } catch (e) { toast('고정지출 목록 추가 실패: ' + e.message); }
     }
     await MO.done(btn);
+    if (added) {   // 직접 추가: 완료 화면을 잠깐 보여 주고 → 홈으로 → 남은 돈이 바뀌는 걸 보여 줘요
+      closeSheets(); MO.idle(btn, 320);
+      await showAdded(body, amount);
+      if (S.tab !== 'home') go('home'); else render();
+      if (S.cycle === cur0) {
+        let now = null; try { const x = cycleSummary(cur0); now = x.salary ? x.remain : null; } catch (e) {}
+        if (was !== null && now !== null && was !== now) tweenW($('#h-remain'), was, now, 900);
+      }
+      return;
+    }
     closeSheets(); render(); MO.idle(btn, 320);
     // 홈이면: 예산을 넘긴 순간엔 흔들고, 아니면 남은 돈 숫자가 통통
     if (S.tab === 'home' && S.cycle === cur0) {
@@ -5777,6 +5792,22 @@ function mmRain(el, chars, n = 22) {
   const r = document.createElement('div'); r.className = 'mm-rain';
   r.innerHTML = Array.from({ length: n }, () => `<i style="left:${Math.random() * 100}%;animation-duration:${2.2 + Math.random() * 2}s;animation-delay:${Math.random() * 1.2}s">${chars[Math.floor(Math.random() * chars.length)]}</i>`).join('');
   el.prepend(r);
+}
+function tweenW(el, from, to, ms = 900) {
+  if (!el) return; const t0 = performance.now();
+  const step = now => { const p = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - p, 3); el.textContent = W(from + (to - from) * e); if (p < 1) requestAnimationFrame(step); };
+  el.textContent = W(from); setTimeout(() => requestAnimationFrame(step), 250);
+}
+function showAdded(body, amount) {
+  return new Promise(res => {
+    const el = document.createElement('div'); el.className = 'mm added-ok';
+    el.innerHTML = `<div class="ao-ic"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <div class="mm-t">기록했어요</div><div class="ao-amt num ${body.type === '수입' ? 'up' : ''}">${body.type === '수입' ? '+' : '-'}${W(amount)}</div><div class="mm-s">${esc(memoName(body) || body.category || '')}</div>`;
+    document.body.appendChild(el);
+    if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {}
+    let gone = false; const close = () => { if (gone) return; gone = true; el.classList.add('mm-out'); setTimeout(() => { el.remove(); res(); }, 250); };
+    el.addEventListener('click', close); setTimeout(close, 1100);
+  });
 }
 function countUp(el, to, ms = 1600) {
   const t0 = performance.now();
@@ -7897,7 +7928,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v223';
+const APP_VER = 'gagyebu-v224';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
