@@ -5839,7 +5839,17 @@ async function saveFx() {
       } catch (e) { Object.assign(f, old); _fxCache.clear(); render(); toast('저장 실패: ' + e.message); }
       return;
     }
-    else { const r = await api('fixed', { method: 'POST', body }); const nf = r && r[0] ? r[0] : { id: Date.now(), ...body }; S.fixed.push(nf); if (yearMonth && r && r[0]) await saveFxYearly(nf.id, yearMonth); }
+    else {   // 새로 추가도 화면 먼저: 임시 번호로 바로 보여 주고, 서버 번호가 오면 바꿔요
+      const nf = { id: -Date.now(), ...body, _temp: true }; S.fixed.push(nf);
+      closeSheets(); _fxCache.clear(); render(); toast('추가했어요');
+      try {
+        const r = await api('fixed', { method: 'POST', body });
+        if (r && r[0]) { const tmp = nf.id; Object.assign(nf, r[0]); delete nf._temp; if (yearMonth) await saveFxYearly(nf.id, yearMonth); if (S.edit.fx === tmp) S.edit.fx = nf.id; }
+        else delete nf._temp;
+        _fxCache.clear(); render();
+      } catch (e) { S.fixed = S.fixed.filter(x => x !== nf); _fxCache.clear(); render(); toast('추가 실패: ' + e.message); }
+      return;
+    }
     closeSheets(); render(); toast('저장했어요');
   } catch (e) { toast('저장 실패: ' + e.message); }
 }
@@ -6878,7 +6888,7 @@ document.addEventListener('click', e => {
   else if (t.dataset.go) go(t.dataset.go);
   else if (t.dataset.tx) openTx(+t.dataset.tx);
   else if (t.dataset.asset) openAsset(+t.dataset.asset);
-  else if (t.dataset.fx) openFx(+t.dataset.fx);
+  else if (t.dataset.fx) { if (+t.dataset.fx < 0) return toast('저장하는 중이에요. 잠깐만요'); openFx(+t.dataset.fx); }
   else if (t.dataset.cat) openCat(+t.dataset.cat);
   else if (t.dataset.search) { S.txCats.clear(); S.txType = ''; S.txView = 'list'; $('#tx-search').value = t.dataset.search; go('tx'); }
   else if (t.dataset.catgo) { S.txCats = new Set([t.dataset.catgo]); S.txType = ''; go('tx'); }
@@ -8189,7 +8199,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v234';
+const APP_VER = 'gagyebu-v235';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
