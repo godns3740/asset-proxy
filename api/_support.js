@@ -235,6 +235,13 @@ export async function adminAction(req, res, action, body, helpers) {
       await db(`app_tokens?owner=eq.${enc(owner)}&kind=in.(login,reset,kstate)`, { method: 'DELETE' });
       return res.status(200).json({ ok: true });
     }
+    if (action === 'admin-missed-clear') {
+      // 캡처로 확인하다 쌓인 '못 읽은 알림'(meta.source = sample)만 한 번에 지우기
+      const r = await db(`app_feedback?owner=eq.${enc(owner)}&kind=eq.missed&meta->>source=eq.sample`, { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+      if (!r.ok) return fail(res, 502, `지우지 못했어요 (HTTP ${r.status})`);
+      const gone = await r.json().catch(() => []);
+      return res.status(200).json({ ok: true, deleted: Array.isArray(gone) ? gone.length : 0 });
+    }
     if (action === 'admin-scan-delete') {
       // 캡처로 넣은 내역(via=scan)만 전부 지우기. 문자·알림·직접 입력은 그대로
       if (String(body.confirm || '') !== '삭제') return fail(res, 400, '확인을 위해 "삭제"를 입력해 주세요');

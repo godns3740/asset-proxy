@@ -342,6 +342,7 @@ async function openUser(owner) {
       <div class="row-acts">
         <button class="btn" data-ua="logout">모든 기기 로그아웃</button>
         <button class="btn" data-ua="aireset">이번 주 AI 사용량 되돌리기</button>
+        ${(n => n ? `<button class="btn" data-ua="msclear">캡처로 들어온 못 읽은 알림 지우기 (${n}건)</button>` : '')(u.feedback.filter(t => t.kind === 'missed' && (t.meta || {}).source === 'sample').length)}
         ${u.scanTx ? `<button class="btn danger" data-ua="scandel">캡처로 넣은 내역 지우기 (${u.scanTx}건)</button>` : ''}
         ${u.email ? '<button class="btn" data-ua="reset">비밀번호 재설정 메일</button>' : ''}
         ${!u.legacy && !u.admin ? '<button class="btn danger" data-ua="delete">회원 삭제</button>' : ''}
@@ -356,6 +357,7 @@ $('#panel').addEventListener('click', async e => {
   const owner = $('#panel').dataset.owner, a = b.dataset.ua;
   try {
     if (a === 'logout') { if (!confirm(`${owner} 님을 모든 기기에서 로그아웃할까요?`)) return; await api('admin-logout', { owner }); toast('로그아웃했어요'); }
+    if (a === 'msclear') { if (!confirm(`${owner} 님의 캡처로 들어온 못 읽은 알림을 지울까요?`)) return; const r = await api('admin-missed-clear', { owner }); toast(`${r.deleted}건 지웠어요`); }
     if (a === 'scandel') {
       const v = await askText(`${owner} 님이 캡처로 넣은 내역을 전부 지울까요? 되돌릴 수 없어요.\n문자·알림·직접 입력한 내역은 그대로예요.\n확인을 위해 "삭제"를 입력해 주세요.`);
       if (v == null) return;
