@@ -5310,7 +5310,9 @@ $('#t-amount').addEventListener('input', () => { const a = $('.t-amt'); if (!a |
   const set = n => { n = Math.max(0, Math.min(9999999999, n)); inp.value = n ? n.toLocaleString('ko-KR') : ''; inp.dispatchEvent(new Event('input', { bubbles: true })); };
   const sh = $('#sh-tx');
   // 키패드가 열려 있는 동안엔 금액만 보이게 (날짜·카테고리 문장과 저장 버튼은 '완료' 뒤에)
-  const show = () => { if (!kp.classList.contains('hidden')) return; kp.classList.remove('hidden'); sh.classList.remove('kp-back'); sh.classList.add('kp-on'); };
+  // 키패드는 하나만: 앱 숫자 키패드를 열 땐 글자 키보드를 내리고, 다른 칸에 글자를 치려 하면 숫자 키패드를 접어요
+  const dropKb = () => { const a = document.activeElement; if (a && a !== inp && a.matches('input, textarea, select')) a.blur(); };
+  const show = () => { dropKb(); if (!kp.classList.contains('hidden')) return; kp.classList.remove('hidden'); sh.classList.remove('kp-back'); sh.classList.add('kp-on'); };
   const hide = () => { if (kp.classList.contains('hidden')) return; kp.classList.add('hidden'); sh.classList.remove('kp-on'); sh.classList.add('kp-back'); setTimeout(() => sh.classList.remove('kp-back'), 300); };
   window.kpOpen = () => { if (touch) show(); }; window.kpHide = hide;
   box.addEventListener('click', show);
@@ -5336,6 +5338,7 @@ $('#t-amount').addEventListener('input', () => { const a = $('.t-amt'); if (!a |
     hide();
   }, true);
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') hide(); });
+  document.addEventListener('focusin', e => { if (e.target !== inp && e.target.matches('input:not([type=checkbox]):not([type=radio]), textarea') && !kp.classList.contains('hidden')) hide(); });
 })();
 function closeSheets() { window.kpHide && window.kpHide(); $('#scrim').classList.remove('open'); $$('.sheet').forEach(s => s.classList.remove('open')); const back = sheetOpener; sheetOpener = null; const ae = document.activeElement; if (ae && ae.closest && (ae.closest('.sheet') || ae === document.body || !back)) ae.blur(); if (back && back.matches && document.contains(back) && back.matches('button, a, [tabindex]') && document.documentElement.dataset.kb) setTimeout(() => { if (!document.querySelector('.sheet.open')) back.focus({ preventScroll: true }); }, 320); }
 
@@ -7953,7 +7956,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v225';
+const APP_VER = 'gagyebu-v226';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
