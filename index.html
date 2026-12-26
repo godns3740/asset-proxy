@@ -359,6 +359,14 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm-out{animation:mmOut .25s ease both}
 .bp-row .bp-l{flex:1;min-width:0}
 .bp-r{color:var(--muted);font-weight:500;font-size:15px;white-space:nowrap}
+.bp-sub{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:3px}
+.input.pick-btn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer}
+.pick-btn span{flex:1;color:var(--text)}
+.pick-btn span.empty{color:var(--muted)}
+.pick-btn i{font-style:normal;color:var(--muted)}
+.fl-empty{font-size:14px;color:var(--muted);padding:14px 0 4px}
+.fl-btns{display:flex;gap:8px;margin-top:12px}
+.fl-btns .btn{flex:1}
 .fx-linkrow{display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;min-height:54px;padding:14px 16px;border-radius:14px;background:var(--surface2);border:1px solid var(--border);transition:transform .12s;font-size:14px;color:var(--sub,var(--muted));text-align:left}
 .fx-linkrow b{margin-left:auto;color:var(--text);font-weight:600}
 .fx-linkrow b.empty{color:var(--accent)}
@@ -1402,6 +1410,9 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .bp-row .bp-r,.bp-row .bp-n{margin-left:auto}
 .bp-row .bp-r + .bp-n,.bp-row .bp-l + .bp-r{margin-left:auto}
 .bp-row:has(.bp-r)::after,.bp-row:has(.bp-n)::after{margin-left:0}
+.bp-row:has(.bp-r)::after{width:0;margin-left:0;transition:width .15s,margin .15s,opacity .15s,transform .2s}
+.bp-row.on:has(.bp-r)::after{width:22px;margin-left:4px}
+.bp-row:has(.bp-r){padding-right:4px}
 .bp-row.on .bp-n{margin-left:auto}
 .bp-none{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--surface2);font-size:16px}
 .sc-bk-h{display:flex;flex-direction:column;gap:4px;margin:4px 0 12px}
@@ -2401,21 +2412,22 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
 <div class="sheet" id="sh-fx" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <h3 id="sh-fx-title">고정지출 추가</h3>
+  <div class="field"><label>그룹</label><input type="hidden" id="f-cat"><button type="button" class="input pick-btn" id="f-cat-btn"><span id="f-cat-v"></span><i>›</i></button></div>
   <div class="field"><label>이름 (문자에 찍히는 이름과 같게 하면 자동 구분돼요)</label><input class="input" id="f-name" placeholder="예: 넷플릭스" autocomplete="off"></div>
   <div class="field"><label>금액</label><input class="input num" id="f-amount" inputmode="numeric" placeholder="0원" autocomplete="off"></div>
   <div class="field"><label>언제 나가요?</label>
     <div class="seg fx-cycle" id="f-cycle"><button data-c="month" class="on">매달</button><button data-c="year">매년</button></div>
     <select class="input hidden" id="f-month" style="margin-top:8px"></select>
   </div>
-  <div class="field"><label>분류</label><input class="input" id="f-cat" placeholder="예: 구독, 통신, 보험" list="f-cat-list" autocomplete="off"><datalist id="f-cat-list"></datalist></div>
+<datalist id="f-cat-list"></datalist>
   <div class="field"><label class="check"><input type="checkbox" id="f-active" checked> 고정지출 합계에 포함</label></div>
-  <div class="field hidden" id="f-actual-box">
+  <div class="field hidden" id="f-actual-box" data-off="1">
     <label id="f-actual-label">이번 달 실제 금액</label>
     <input class="input num" id="f-actual" inputmode="numeric" placeholder="문자가 안 오는 통장이면 직접 입력" autocomplete="off">
     <div class="sub" id="f-actual-hint" style="font-size:12px;margin-top:6px"></div>
   </div>
   <div class="field hidden" id="f-links"><label id="f-links-t">연결된 내역</label><div id="f-links-list"></div>
-    <button type="button" class="fx-linkrow" id="f-link-add"><span>＋ 내역 연결하기</span><i>›</i></button></div>
+    <div class="fl-btns"><button type="button" class="btn ghost" id="f-link-manual">직접 입력</button><button type="button" class="btn ghost" id="f-link-add">연결하기</button></div></div>
   <div class="sheet-actions">
     <button class="btn danger hidden" id="f-del">삭제</button>
     <button class="btn ghost" data-close>취소</button>
@@ -4785,7 +4797,7 @@ function acctOf(t) {
 function openPick({ title, desc, groups, cur, imgs }) {
   return new Promise(res => {
     const w = document.createElement('div'); w.className = 'bp-wrap';
-    const row = x => `<button class="bp-row ${x.k === cur ? 'on' : ''}" data-bp="${esc(x.k)}">${x.ic === false ? '' : x.k && x.k !== '?' ? brandIc(x.k) : `<span class="bp-none">${x.k === '?' ? '?' : '☰'}</span>`}<span class="bp-l">${esc(x.label || x.k)}</span>${x.right ? `<span class="bp-r num">${esc(x.right)}</span>` : ''}${x.n != null ? `<span class="bp-n">${x.n}건</span>` : ''}</button>`;
+    const row = x => `<button class="bp-row ${x.k === cur ? 'on' : ''}" data-bp="${esc(x.k)}">${x.ic === false ? '' : x.k && x.k !== '?' ? brandIc(x.k) : `<span class="bp-none">${x.k === '?' ? '?' : '☰'}</span>`}<span class="bp-l">${esc(x.label || x.k)}${x.sub ? `<small class="bp-sub">${esc(x.sub)}</small>` : ''}</span>${x.right ? `<span class="bp-r num">${esc(x.right)}</span>` : ''}${x.n != null ? `<span class="bp-n">${x.n}건</span>` : ''}</button>`;
     w.innerHTML = `<div class="bp" role="dialog" aria-modal="true"><div class="grab"></div><h3>${esc(title)}</h3>${desc ? `<div class="sub" style="font-size:14px">${esc(desc)}</div>` : ''}
       ${imgs && imgs.length ? `<div class="bp-imgs ${imgs.length > 1 ? 'many' : ''}">${imgs.slice(0, 12).map(u => `<img src="${u}" alt="캡처">`).join('')}</div>` : ''}
       ${groups.filter(g => g.items.length).map(g => `${g.t ? `<div class="bp-sec">${esc(g.t)}</div>` : ''}${g.items.map(row).join('')}`).join('')}</div>`;
@@ -5955,11 +5967,11 @@ function openFx(id) {
   $('#f-name').value = f ? f.name : '';
   $('#f-amount').value = f ? Number(f.amount).toLocaleString('ko-KR') : '';
   setFxCycle(f ? fxYearMonth(f) : 0);
-  $('#f-cat').value = f ? (f.category || '') : '';
+  $('#f-cat').value = f ? (f.category || '') : (S.fxNewGroup || ''); S.fxNewGroup = null; paintFxCat();
   $('#f-active').checked = f ? f.is_active !== false : true;
   $('#f-del').classList.toggle('hidden', !f);
   const r = f ? fixedStatus(S.cycle).rows.find(x => x.f.id === f.id) : null;
-  $('#f-actual-box').classList.toggle('hidden', !r);
+  $('#f-actual-box').classList.add('hidden');
   if (r) {
     $('#f-actual-label').textContent = `${cycleTitle(S.cycle)} 실제 금액`;
     $('#f-actual').value = r.tx && r.manual ? r.tx.amount.toLocaleString('ko-KR') : '';
@@ -5981,11 +5993,19 @@ function paintFxLinks() {
   $('#f-links').classList.toggle('hidden', !f); if (!f) return;
   const list = fxLinkedTx(f);
   $('#f-links-t').textContent = `${cycleTitle(S.cycle)} 연결된 내역`;
-  $('#f-links-list').innerHTML = list.length ? list.map(t => `<div class="fl-row"><span class="grow"><b>${esc(memoName(t) || t.category)}</b><small>${fmtMD(t.date)} · ${esc(t.payment || '')}</small></span><span class="num">${W(t.amount)}</span><button type="button" class="fl-cut" data-fx-cut="${t.id}">연결 끊기</button></div>`).join('')
-    : '<div class="sub" style="font-size:13px;padding:6px 0 4px">아직 연결된 내역이 없어요</div>';
+  $('#f-links-list').innerHTML = list.length ? list.map(t => `<div class="fl-row"><span class="grow"><b>${esc(t.subcategory === FIXED_MANUAL ? '직접 입력' : memoName(t) || t.category)}</b><small>${fmtMD(t.date)}${t.subcategory === FIXED_MANUAL ? '' : ' · ' + esc(t.payment || '')}</small></span><span class="num">${W(t.amount)}</span><button type="button" class="fl-cut" data-fx-cut="${t.id}"${t.subcategory === FIXED_MANUAL ? ' data-manual="1"' : ''}>${t.subcategory === FIXED_MANUAL ? '지우기' : '연결 끊기'}</button></div>`).join('')
+    : '<div class="fl-empty">아직 없어요</div>';
 }
 document.addEventListener('click', async e => {
   const cut = e.target.closest('[data-fx-cut]');
+  if (cut && cut.dataset.manual) { const f = S.fixed.find(x => x.id === S.edit.fx); if (f) { await saveFixedActual(f, 0).catch(err => toast('저장 실패: ' + err.message)); _fxCache.clear(); render(); paintFxLinks(); } return toast('지웠어요'); }
+  if (e.target.closest('#f-link-manual')) {
+    const f = S.fixed.find(x => x.id === S.edit.fx); if (!f) return;
+    const v = await ask({ title: `${cycleTitle(S.cycle)} '${f.name}' 실제 금액`, body: '문자가 안 오는 통장이면 빠져나간 금액을 적어 주세요', input: { type: 'text', value: Number(f.amount).toLocaleString('ko-KR'), placeholder: '0원', maxlength: 14 }, ok: '저장' });
+    const amt = digits(v || ''); if (!amt) return;
+    try { await saveFixedActual(f, amt); _fxCache.clear(); render(); paintFxLinks(); toast('저장했어요'); } catch (err) { toast('저장 실패: ' + err.message); }
+    return;
+  }
   if (cut) { await setFxLinks({ [+cut.dataset.fxCut]: 0 }); paintFxLinks(); return toast('연결을 끊었어요. 아래 \'연결 안 된 고정지출\'에 보여요'); }
   if (!e.target.closest('#f-link-add')) return;
   const f = S.fixed.find(x => x.id === S.edit.fx); if (!f) return;
@@ -5994,11 +6014,26 @@ document.addEventListener('click', async e => {
     .map(t => ({ t, s: nameSim(memoName(t) || t.category, f.name) + (t.is_fixed ? 0.3 : 0), d: Math.abs(t.amount - (Number(f.amount) || 0)) }))
     .sort((a, b) => b.s - a.s || a.d - b.d).slice(0, 40);
   if (!cand.length) return toast('이번 달 지출 내역이 없어요');
-  const k = await openPick({ title: `'${f.name}'에 연결할 내역`, groups: [{ t: '', items: cand.map(x => ({ k: String(x.t.id), ic: false, label: `${fmtMD(x.t.date)} ${memoName(x.t) || x.t.category}`, right: W(x.t.amount) })) }] });
+  const k = await openPick({ title: `'${f.name}'에 연결할 내역`, groups: [{ t: '', items: cand.map(x => ({ k: String(x.t.id), ic: false, label: memoName(x.t) || x.t.category, sub: `${fmtMD(x.t.date)} · ${x.t.payment || ''}`, right: W(x.t.amount) })) }] });
   if (!k) return;
   const t = S.tx.find(x => String(x.id) === k); if (!t) return;
   if (!t.is_fixed) { t.is_fixed = true; api('transactions', { method: 'PATCH', body: { id: t.id, is_fixed: true } }).catch(err => toast('저장 실패: ' + err.message)); }
   await setFxLinks({ [t.id]: f.id }); paintFxLinks(); toast('연결했어요');
+});
+function paintFxCat() { const v = $('#f-cat').value; $('#f-cat-v').textContent = v || '그룹 고르기'; $('#f-cat-v').classList.toggle('empty', !v); }
+document.addEventListener('click', async e => {
+  if (!e.target.closest('#f-cat-btn')) return;
+  const cur = $('#f-cat').value, gs = [...new Set(S.fixed.map(f => f.category).filter(Boolean))];
+  const ord = ((S.profile || {}).settings || {}).fixedGroupOrder || [];
+  gs.sort((a, b) => ((ord.indexOf(a) + 1) || 999) - ((ord.indexOf(b) + 1) || 999));
+  const k = await openPick({ title: '어느 그룹에 넣을까요?', cur, groups: [{ t: '', items: gs.map(g => ({ k: g, ic: false, label: g, right: `${S.fixed.filter(f => f.category === g).length}개` })) }, { t: '', items: [{ k: '\u0000new', ic: false, label: '＋ 새 그룹 만들기' }] }] });
+  if (!k) return;
+  if (k === '\u0000new') {
+    const v = await ask({ title: '새 그룹 이름', input: { placeholder: '예: 구독, 통신, 보험', maxlength: 12 }, ok: '만들기' });
+    const n = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 12); if (!n) return;
+    $('#f-cat').value = n;
+  } else $('#f-cat').value = k;
+  paintFxCat();
 });
 function setFxCycle(month) {
   const sel = $('#f-month');
@@ -8461,7 +8496,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v246';
+const APP_VER = 'gagyebu-v247';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
