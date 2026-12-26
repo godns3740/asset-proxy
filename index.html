@@ -359,7 +359,7 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm-out{animation:mmOut .25s ease both}
 .bp-row .bp-l{flex:1;min-width:0}
 .bp-r{color:var(--muted);font-weight:500;font-size:15px;white-space:nowrap}
-.fx-linkrow{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px;padding:12px 14px;border-radius:12px;background:var(--surface2);font-size:14px;color:var(--sub,var(--muted));text-align:left}
+.fx-linkrow{display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;min-height:54px;padding:14px 16px;border-radius:14px;background:var(--surface2);border:1px solid var(--border);transition:transform .12s;font-size:14px;color:var(--sub,var(--muted));text-align:left}
 .fx-linkrow b{margin-left:auto;color:var(--text);font-weight:600}
 .fx-linkrow b.empty{color:var(--accent)}
 .fx-linkrow i{font-style:normal;color:var(--muted)}
@@ -1388,11 +1388,19 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .bp h3 + .sub{margin:-10px 0 16px;line-height:1.5}
 .bp-noic{display:none}
 .bp-sec{font-size:13px;font-weight:600;color:var(--sub);margin:18px 0 4px}
-.bp-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 2px;text-align:left;font-size:16px;font-weight:600;color:var(--text);border-radius:12px}
+.bp-row{display:flex;align-items:center;gap:14px;width:calc(100% + 16px);margin:0 -8px;min-height:60px;padding:14px 12px;text-align:left;font-size:17px;font-weight:600;color:var(--text);border-radius:14px;transition:background .15s,transform .12s}
+.bp-row:active{background:var(--surface2);transform:scale(.98);opacity:1}
+.bp-row + .bp-row{margin-top:2px}
 .bp-row .bic{width:34px;height:34px;font-size:14px}
 .bp-row .bp-n{margin-left:auto;font-size:14px;font-weight:500;color:var(--sub)}
 .bp-row.on{color:var(--accent)}
-.bp-row.on::after{content:'✓';margin-left:10px;font-weight:800;color:var(--accent)}
+.bp-row::after{content:'';flex:none;width:22px;height:22px;margin-left:auto;background:var(--accent);opacity:0;transform:scale(.6);transition:opacity .15s,transform .2s cubic-bezier(.3,1.6,.5,1);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/contain no-repeat}
+.bp-row.on::after{opacity:1;transform:scale(1)}
+.bp-row .bp-r,.bp-row .bp-n{margin-left:auto}
+.bp-row .bp-r + .bp-n,.bp-row .bp-l + .bp-r{margin-left:auto}
+.bp-row:has(.bp-r)::after,.bp-row:has(.bp-n)::after{margin-left:0}
 .bp-row.on .bp-n{margin-left:auto}
 .bp-none{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--surface2);font-size:16px}
 .sc-bk-h{display:flex;flex-direction:column;gap:4px;margin:4px 0 12px}
@@ -4781,7 +4789,7 @@ function openPick({ title, desc, groups, cur, imgs }) {
       ${imgs && imgs.length ? `<div class="bp-imgs ${imgs.length > 1 ? 'many' : ''}">${imgs.slice(0, 12).map(u => `<img src="${u}" alt="캡처">`).join('')}</div>` : ''}
       ${groups.filter(g => g.items.length).map(g => `${g.t ? `<div class="bp-sec">${esc(g.t)}</div>` : ''}${g.items.map(row).join('')}`).join('')}</div>`;
     const done = v => { w.remove(); res(v); };
-    w.addEventListener('click', e => { const b = e.target.closest('[data-bp]'); if (b) return done(b.dataset.bp); if (e.target === w) done(null); });
+    w.addEventListener('click', e => { const b = e.target.closest('[data-bp]'); if (b) { w.querySelectorAll('.bp-row.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); w.style.pointerEvents = 'none'; return setTimeout(() => done(b.dataset.bp), 220); } if (e.target === w) done(null); });
     document.body.appendChild(w);
   });
 }
@@ -8452,7 +8460,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v243';
+const APP_VER = 'gagyebu-v244';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
