@@ -1671,12 +1671,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
 .kodate>input[type=date]::-webkit-datetime-edit{color:transparent;-webkit-text-fill-color:transparent}
 .kodate-t{position:absolute;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--text);white-space:nowrap}
 
-.dq-all-btn{width:100%;margin-top:10px;font-size:14px}
-#sh-dq{top:0;max-height:none;height:100%;height:100dvh;border-radius:0;overflow-y:auto;padding-top:calc(var(--safe-t) + 36px)}
-#sh-dq.open{display:flex;flex-direction:column}
-#sh-dq>*{flex-shrink:0}
-#sh-dq .sheet-actions{margin-top:auto}
-.dql-g{background:var(--surface2);border-radius:16px;padding:12px 14px;margin-bottom:12px}
+.dql-g{background:var(--surface2);border-radius:16px;padding:12px 12px;margin-bottom:10px}
 .dql-h{display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:4px}
 .dql-h b{font-size:15px}
 .dql-h span{font-size:13px;color:var(--sub)}
@@ -1685,9 +1680,9 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
 .dql-n{flex:1;min-width:0;display:flex;flex-direction:column}
 .dql-n b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dql-n em{font-style:normal;font-size:12px;color:var(--sub)}
-.dql-a{font-size:14px;font-weight:600;white-space:nowrap}
+.dql-a{font-weight:600;color:var(--text);white-space:nowrap}
 .dql-a.up{color:var(--accent)}
-#sh-dq input[type=date]{background:var(--surface3,rgba(255,255,255,.08));border:0;border-radius:10px;padding:7px 8px;color:var(--text);font:inherit;font-size:13px;width:128px}
+#dq-inline input[type=date]{background:var(--surface3,rgba(255,255,255,.08));border:0;border-radius:10px;padding:7px 8px;color:var(--text);font:inherit;font-size:13px;width:128px}
 .dql-all input[type=date]{width:120px}
 .dq-group{margin:14px 0 4px;padding:12px 14px;border-radius:14px;background:var(--surface2)}
 .dq-gh{font-size:13px;color:var(--sub);margin-bottom:6px}
@@ -2228,16 +2223,6 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
   <div class="sheet-actions">
     <button class="btn ghost" data-close>닫기</button>
     <button class="btn primary" id="sc-save" disabled>저장</button>
-  </div>
-</div>
-
-<div class="sheet full-sheet" id="sh-dq" role="dialog" aria-modal="true">
-  <h3>날짜 한 번에 확인하기</h3>
-  <div class="sub" id="dq-sum" style="font-size:14px;margin:-8px 0 14px"></div>
-  <div id="dq-list"></div>
-  <div class="sheet-actions">
-    <button class="btn ghost" data-close>닫기</button>
-    <button class="btn primary" id="dq-save">이 날짜로 저장</button>
   </div>
 </div>
 
@@ -3809,22 +3794,18 @@ function dateGroup(t) {
     .sort((a, b) => (memoTime(a) || '').localeCompare(memoTime(b) || ''));
 }
 function dateCard(t, done, total) {
+  const n = dateQueue().length;
   return `
     <div class="rv-progress"><i style="width:${total ? done / total * 100 : 0}%"></i></div>
     <div class="rv-card">
-      <div class="rv-tag">📅 날짜 확인</div>
-      <div class="rv-when">${esc(t.payment || '')}${memoTime(t) ? ' · ' + memoTime(t) : ''}</div>
-      <div class="rv-amt num ${t.type === '수입' ? 'up' : ''}">${t.type === '수입' ? '+' : '-'}${W(t.amount)}</div>
-      <div class="rv-orig">${esc(memoName(t) || t.category)}</div>
-      <div class="rf-q">${t.type === '수입' ? '언제 들어온 건가요?' : '언제 쓴 건가요?'}</div>
-      <input class="input" type="date" id="dq-date" value="${esc(t.date)}">
-      <div class="rf-note">캡처 맨 위에 있어서 날짜가 안 보였어요. 추정한 날짜를 넣어 뒀어요</div>
-      ${(g => g.length ? `<div class="dq-group"><div class="dq-gh">${t.subcategory.includes(':') ? '같은 캡처' : '같이 날짜를 모른'} 내역 ${g.length}건도 이 날짜로 바꿔요</div>${g.map(x => `<label class="dq-row"><input type="checkbox" data-dq-also="${x.id}" checked><span class="dq-n">${esc(memoName(x) || x.category)}${memoTime(x) ? ` · ${memoTime(x)}` : ''}</span><span class="dq-a num">${x.type === '수입' ? '+' : '-'}${W(x.amount)}</span></label>`).join('')}</div>` : '')(dateGroup(t))}
+      <div class="rv-tag">📅 날짜 확인 · ${n}건</div>
+      <div class="rf-q" style="margin-top:10px">캡처 순서대로 날짜를 확인해 주세요</div>
+      <div class="rf-note" style="margin:-4px 0 12px">캡처 맨 위에 있어서 날짜가 안 보였던 내역이에요. 추정한 날짜를 넣어 뒀으니, 캡처 화면과 비교해서 다른 것만 고쳐 주세요</div>
+      <div id="dq-inline">${dateListHtml()}</div>
       <div class="rf-actions">
-        <button class="btn ghost" data-dq-later="${t.id}">나중에</button>
-        <button class="btn primary" data-dq-save="${t.id}">이 날짜가 맞아요</button>
+        <button class="btn ghost" data-dq-later-all>나중에</button>
+        <button class="btn primary" id="dq-save">이 날짜로 저장</button>
       </div>
-      ${dateQueue().length > 1 ? `<button class="btn ghost dq-all-btn" data-dq-list>캡처 순서대로 한 번에 확인하기 (${dateQueue().length}건)</button>` : ''}
     </div>`;
 }
 // 날짜 확인을 목록으로: 올린 캡처 순서대로 묶어서, 캡처 화면과 나란히 보며 한 번에 고쳐요
@@ -3832,22 +3813,19 @@ function dqTagOrder(t) {
   const m = /:(\d+)-(\d+)$/.exec(String(t.subcategory || ''));
   return m ? [+m[1], +m[2]] : [0, 0];
 }
-function openDateList() {
+function dateListHtml() {
   const list = dateQueue().slice().sort((a, b) => { const x = dqTagOrder(a), y = dqTagOrder(b); return x[0] - y[0] || x[1] - y[1] || a.id - b.id; });
-  if (!list.length) return toast('확인할 날짜가 없어요');
+  if (!list.length) return '';
   const groups = []; list.forEach(t => { const k = String(t.subcategory || ''); let g = groups[groups.length - 1]; if (!g || g.k !== k) groups.push(g = { k, items: [] }); g.items.push(t); });
-  $('#dq-list').innerHTML = groups.map((g, gi) => `
+  return groups.map((g, gi) => `
     <div class="dql-g">
       <div class="dql-h"><b>${g.k.includes(':') ? `${dqTagOrder(g.items[0])[1] + 1}번째 캡처` : '날짜를 모른 내역'}</b><span>${g.items.length}건</span>
         ${g.items.length > 1 ? `<label class="dql-all">모두 <input type="date" data-dql-g="${gi}" value="${esc(g.items[0].date)}"></label>` : ''}</div>
-      ${g.items.map(t => `<div class="dql-r"><span class="dql-n"><b>${esc(memoName(t) || t.category)}</b><em>${esc(t.payment || '')}${memoTime(t) ? ' · ' + memoTime(t) : ''}</em></span>
-        <span class="dql-a num ${t.type === '수입' ? 'up' : ''}">${t.type === '수입' ? '+' : '-'}${W(t.amount)}</span>
+      ${g.items.map(t => `<div class="dql-r"><span class="dql-n"><b>${esc(memoName(t) || t.category)}</b><em><span class="dql-a num ${t.type === '수입' ? 'up' : ''}">${t.type === '수입' ? '+' : '-'}${W(t.amount)}</span>${memoTime(t) ? ' · ' + memoTime(t) : ''}</em></span>
         <input type="date" data-dql-id="${t.id}" data-dql-gi="${gi}" value="${esc(t.date)}"></div>`).join('')}
     </div>`).join('');
-  $('#dq-sum').textContent = `${list.length}건 · 캡처 화면을 보면서 날짜를 맞춰 주세요`;
-  closeSheets(); openSheet('#sh-dq');
 }
-document.addEventListener('click', e => { if (e.target.closest('[data-dq-list]')) openDateList(); });
+document.addEventListener('click', e => { if (e.target.closest('[data-dq-later-all]')) { dateQueue().forEach(t => S.rvSkip.add('d' + t.id)); render(); } });
 document.addEventListener('change', e => {
   const g = e.target.closest('[data-dql-g]'); if (!g || !g.value) return;
   $$(`[data-dql-gi="${g.dataset.dqlG}"]`).forEach(i => { i.value = g.value; });
@@ -3861,20 +3839,10 @@ document.addEventListener('click', async e => {
   const snaps = all.map(t => ({ t, date: t.date, sub: t.subcategory }));
   Object.entries(byDate).forEach(([d, ts]) => ts.forEach(t => { t.date = d; t.subcategory = null; }));
   S.rvDoneCount = (S.rvDoneCount || 0) + all.length;
-  closeSheets(); toast(`${all.length}건 날짜를 저장했어요`); render();
+  toast(`${all.length}건 날짜를 저장했어요`); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
   try { await Promise.all(all.map(t => api('transactions', { method: 'PATCH', body: { id: t.id, date: t.date, subcategory: null } }))); }
   catch (err) { snaps.forEach(x => { x.t.date = x.date; x.t.subcategory = x.sub; }); S.rvDoneCount -= all.length; toast('저장 실패: ' + err.message + ' · 다시 해 주세요'); render(); }
   finally { btn.disabled = false; }
-});
-document.addEventListener('click', async e => {
-  const later = e.target.closest('[data-dq-later]'), save = e.target.closest('[data-dq-save]');
-  if (later) { S.rvSkip.add('d' + later.dataset.dqLater); render(); return; }
-  if (!save) return;
-  const t = S.tx.find(x => x.id === +save.dataset.dqSave); if (!t) return;
-  const date = $('#dq-date').value; if (!date) return toast('날짜를 골라 주세요');
-  const also = $$('[data-dq-also]').filter(c => c.checked).map(c => S.tx.find(x => x.id === +c.dataset.dqAlso)).filter(Boolean);
-  const list = [t, ...also];
-  rvApply(list, { date, subcategory: null }, list.length > 1 ? `${list.length}건 날짜를 저장했어요` : '날짜를 저장했어요');
 });
 function stockQueue() {
   if (readOnly()) return [];
@@ -7763,7 +7731,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v213';
+const APP_VER = 'gagyebu-v214';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
