@@ -141,6 +141,22 @@ header .sp{flex:1}
 <script>
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// 아이폰 앱에서는 prompt() 가 안 떠서 (바로 null) 화면 안에 입력 창을 띄워요
+function askText(msg) {
+  return new Promise(res => {
+    const w = document.createElement('div');
+    w.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px';
+    w.innerHTML = `<div style="width:100%;max-width:380px;background:var(--card,#1c1d22);border-radius:18px;padding:20px">
+      <div style="white-space:pre-line;font-size:15px;line-height:1.55;margin-bottom:12px"></div>
+      <input style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:inherit;font-size:16px;box-sizing:border-box">
+      <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" data-x style="flex:1">취소</button><button class="btn danger" data-ok style="flex:1">확인</button></div></div>`;
+    w.querySelector('div > div').textContent = msg;
+    const inp = w.querySelector('input'), done = v => { w.remove(); res(v); };
+    w.addEventListener('click', e => { if (e.target.closest('[data-x]') || e.target === w) done(null); if (e.target.closest('[data-ok]')) done(inp.value); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(inp.value); });
+    document.body.appendChild(w); setTimeout(() => inp.focus(), 50);
+  });
+}
 const token = (() => { try { return localStorage.getItem('gw_app_token') || ''; } catch (e) { return ''; } })();
 const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2400); };
 async function api(q, body) {
@@ -341,14 +357,14 @@ $('#panel').addEventListener('click', async e => {
   try {
     if (a === 'logout') { if (!confirm(`${owner} 님을 모든 기기에서 로그아웃할까요?`)) return; await api('admin-logout', { owner }); toast('로그아웃했어요'); }
     if (a === 'scandel') {
-      const v = prompt(`${owner} 님이 캡처로 넣은 내역을 전부 지울까요? 되돌릴 수 없어요.\n문자·알림·직접 입력한 내역은 그대로예요.\n확인을 위해 "삭제"를 입력해 주세요.`);
+      const v = await askText(`${owner} 님이 캡처로 넣은 내역을 전부 지울까요? 되돌릴 수 없어요.\n문자·알림·직접 입력한 내역은 그대로예요.\n확인을 위해 "삭제"를 입력해 주세요.`);
       if (v == null) return;
       const r = await api('admin-scan-delete', { owner, confirm: v.trim() }); toast(`${r.deleted}건 지웠어요`);
     }
     if (a === 'aireset') { if (!confirm(`${owner} 님의 이번 주 AI 사용량을 0으로 되돌릴까요?`)) return; await api('admin-ai-reset', { owner }); toast('되돌렸어요'); }
     if (a === 'reset') { const r = await api('admin-reset', { owner }); toast(`${r.email} 로 보냈어요`); }
     if (a === 'delete') {
-      const v = prompt(`정말 삭제할까요? 되돌릴 수 없어요.\n확인을 위해 회원 이름 "${owner}" 을(를) 그대로 입력해 주세요.`);
+      const v = await askText(`정말 삭제할까요? 되돌릴 수 없어요.\n확인을 위해 회원 이름 "${owner}" 을(를) 그대로 입력해 주세요.`);
       if (v == null) return;
       await api('admin-delete', { owner, confirm: v }); toast('삭제했어요'); $('#drawer').classList.remove('open'); return load();
     }
