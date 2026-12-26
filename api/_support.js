@@ -183,11 +183,12 @@ export async function adminAction(req, res, action, body, helpers) {
     if (action === 'admin-review') return reviewAccount(res, body);
     if (action === 'admin-user') {
       const owner = String(q.owner || '');
-      const [p, u, toks, st, fb] = await Promise.all([
+      const [p, u, toks, st, scans, fb] = await Promise.all([
         rows(`profiles?select=owner,display_name,owner_name,payday,payday_rule,setup_done,household,created_at,settings&owner=eq.${enc(owner)}&limit=1`),
         rows(`app_users?select=email,created_at&owner=eq.${enc(owner)}&limit=1`),
         rows(`app_tokens?select=kind,label,created_at,last_used_at&owner=eq.${enc(owner)}&kind=in.(login,sms,kakao)&order=created_at.desc`),
         rows(`admin_tx_stats?select=tx_count,last_date&owner=eq.${enc(owner)}`).catch(() => []),
+        allRows(`transactions?select=id&owner=eq.${enc(owner)}&via=eq.scan&order=id.asc`).catch(() => []),
         rows(`app_feedback?select=id,kind,body,meta,shared,status,reply,created_at,replied_at&owner=eq.${enc(owner)}&or=(kind.eq.ask,shared.eq.true)&order=created_at.desc&limit=50`).catch(() => []),
       ]);
       if (!p[0] && !u[0] && !toks.length) return fail(res, 404, '회원을 찾을 수 없어요');
@@ -199,7 +200,7 @@ export async function adminAction(req, res, action, body, helpers) {
       return res.status(200).json({
         owner, name: pr.display_name || owner, joined: pr.created_at || (u[0] && u[0].created_at) || null,
         email: u[0] ? u[0].email : null, kakao: (toks.find(t => t.kind === 'kakao') || {}).label || null, legacy: isLegacyUser(owner), admin: isAdmin(owner),
-        devices: toks.filter(t => t.kind !== 'kakao'), members, setup, tx: st[0] ? st[0].tx_count : null, lastTx: st[0] ? st[0].last_date : null, feedback: fb,
+        devices: toks.filter(t => t.kind !== 'kakao'), members, setup, tx: st[0] ? st[0].tx_count : null, scanTx: scans.length, lastTx: st[0] ? st[0].last_date : null, feedback: fb,
       });
     }
     if (req.method !== 'POST') return fail(res, 405, '지원하지 않는 요청이에요');
@@ -233,6 +234,18 @@ export async function adminAction(req, res, action, body, helpers) {
     if (action === 'admin-logout') {
       await db(`app_tokens?owner=eq.${enc(owner)}&kind=in.(login,reset,kstate)`, { method: 'DELETE' });
       return res.status(200).json({ ok: true });
+    }
+    if (action === 'admin-scan-delete') {
+      // 캡처로 넣은 내역(via=scan)만 전부 지우기. 문자·알림·직접 입력은 그대로
+      if (String(body.confirm || '') !== '삭제') return fail(res, 400, '확인을 위해 "삭제"를 입력해 주세요');
+      const ids = (await allRows(`transactions?select=id&owner=eq.${enc(owner)}&via=eq.scan&order=id.asc`)).map(r => r.id);
+      let done = 0;
+      for (let k = 0; k < ids.length; k += 200) {
+        const r = await db(`transactions?owner=eq.${enc(owner)}&id=in.(${ids.slice(k, k + 200).join(',')})`, { method: 'DELETE' });
+        if (!r.ok) return fail(res, 502, `${done}건 지우다가 멈췄어요 (HTTP ${r.status})`);
+        done += Math.min(200, ids.length - k);
+      }
+      return res.status(200).json({ ok: true, deleted: done });
     }
     if (action === 'admin-ai-reset') {
       // 이번 주 무료 AI 사용량만 0으로 (산 토큰·일별 기록은 그대로)
