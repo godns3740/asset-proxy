@@ -2593,12 +2593,18 @@ function expectedPayday(key) {
   while (rule !== 'same' && isOffDay(ds)) ds = addDays(ds, after ? 1 : -1);   // same: 주말·공휴일이어도 그날 받아요
   return ds;
 }
+// 한 달의 경계는 월급날(예: 25일)로 고정 — 주말·공휴일이라 월급이 24일에 먼저 들어와도 달이 바뀌지 않아요.
+// 먼저 들어온 월급은 다음 달(새 달)의 수입으로 셉니다 (cycleSummary)
+function nominalPayday(key) {
+  const day = Number(S.profile && S.profile.payday) || PAYDAY, last = new Date(+key.slice(0, 4), +key.slice(5, 7), 0).getDate();
+  return `${key}-${pad(Math.min(day, last))}`;
+}
 function cycleRange(key) {
   const prev = ymShift(key, -1);
-  const start = salaryDate(prev) || expectedPayday(prev);
-  const nextStart = salaryDate(key) || expectedPayday(key);
-  return { start, end: addDays(nextStart, -1) };
+  return { start: nominalPayday(prev), end: addDays(nominalPayday(key), -1) };
 }
+const EARLY_SAL_DAYS = 5;   // 연휴로 앞당겨질 수 있는 날 수
+const isSalTx = t => t.type === '수입' && SALARY_CATS.includes(t.category);
 function cycleOf(dateStr) {
   let key = dateStr.slice(0, 7);
   if (dateStr >= cycleRange(ymShift(key, 1)).start) key = ymShift(key, 1);
@@ -2719,7 +2725,10 @@ function expectedFixed(f, key) {
 
 function cycleSummary(key) {
   const { start, end } = cycleRange(key);
-  const txs = S.tx.filter(t => t.date >= start && t.date <= end && !isMove(t));
+  const nextStart = addDays(end, 1), earlyFrom = addDays(start, -EARLY_SAL_DAYS), earlyNext = addDays(nextStart, -EARLY_SAL_DAYS);
+  const txs = S.tx.filter(t => !isMove(t) && (isSalTx(t)
+    ? (t.date >= earlyFrom && t.date < nextStart && !(t.date >= earlyNext))   // 월급: 새 달 시작 며칠 전에 먼저 들어온 것까지 이 달 것
+    : (t.date >= start && t.date <= end)));
   const income = txs.filter(t => t.type === '수입' && !isSettle(t)).reduce((s, t) => s + t.amount, 0);
   const fixed = fixedStatus(key).total;
   const varTx = txs.filter(t => t.type === '지출' && !t.is_fixed && !isExcluded(t));
@@ -3257,6 +3266,7 @@ function renderTx() {
   $$('#tx-view button').forEach(b => b.classList.toggle('on', b.dataset.v === S.txView));
   const used = [...new Set(s.txs.filter(t => !S.txType || t.type === S.txType).map(t => t.category))].sort();
   $('#tx-cats').innerHTML = used.map(c => `<button class="chip ${S.txCats.has(c) ? 'on' : ''}" data-c="${esc(c)}"><span class="dot" style="background:${esc(catColor(c))}"></span>${esc(c)}</button>`).join('');
+  { const on = $('#tx-cats .chip.on'), box = $('#tx-cats'); if (on && box) requestAnimationFrame(() => { const l = on.offsetLeft - box.offsetLeft, r = l + on.offsetWidth; if (l < box.scrollLeft || r > box.scrollLeft + box.clientWidth) box.scrollTo({ left: Math.max(0, l - 20), behavior: S._chipSmooth ? 'smooth' : 'auto' }); }); }
   const list = filteredTx(s);
   const filtered = S.txType || S.txCats.size || S.txAcct || $('#tx-search').value.trim();
   $('#tx-acct').classList.toggle('on', !!S.txAcct);
@@ -8532,7 +8542,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v249';
+const APP_VER = 'gagyebu-v250';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
