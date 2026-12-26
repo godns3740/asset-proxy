@@ -321,7 +321,10 @@ export default async function handler(req, res) {
     if (billNotice || (p.type === '지출' && cardBills.some(c => p.merchant.includes(c))) || genericBill) {
       // 기록은 안 하지만 언제 얼마 빠져나갔는지는 카드에 적어 둠 (settings.billPaid { 카드사: [{ date, amount }] })
       const name = cardBills.find(c => text.includes(c)) || (genericBill && genericBill !== '카드' ? genericBill : '');
-      const issuer = instOf(name) || name;
+      // 카드 화면에서 '통장에 찍히는 카드값'으로 고른 이름이면 그 카드의 카드사로 (화면의 지난 결제와 같은 이름)
+      const own = Object.entries(profile.settings.cards || {}).find(([, c]) => c && (c.billNames || []).some(n => n && (text.includes(n) || p.merchant.includes(n))));
+      const ownIss = own ? (own[1].issuer || (/^(.*?)(?: 체크)?(?: \((\d{4})\))?$/.exec(own[0]) || [])[1] || own[0]) : '';
+      const issuer = ownIss || instOf(name) || name;
       let noted = false;
       if (issuer && p.amount && (!billNotice || p.type === '지출' || billPaidText(text))) noted = await noteBillPaid(base, me, issuer, p.date, p.amount).catch(() => false);
       return res.status(200).json({ ok: true, ignored: true, billPaid: noted ? { issuer, date: p.date, amount: p.amount } : null, message: `카드값 출금 ${won(p.amount)} · 결제마다 이미 기록돼서 건너뜀${noted ? ` · ${issuer} 카드값 빠져나간 날로 적어 둠` : ''}${syncMsg}` });

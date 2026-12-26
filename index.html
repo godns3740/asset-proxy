@@ -385,6 +385,10 @@ body.together .tabs,body.together .fab{display:none!important}
 .bb-v{font-size:21px;font-weight:700;letter-spacing:-.03em;margin-top:6px;word-break:keep-all}
 .bb-s{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.45;word-break:keep-all}
 .bb-tile.empty .bb-s{margin-top:8px}
+button.bb-tile.bb-find{display:block;width:100%;height:auto;min-height:0;padding:14px 14px 12px;font:inherit;color:inherit;text-align:left;border:1px dashed var(--border);transition:transform .12s}
+.bb-find:active{transform:scale(.98)}
+.bb-find b{color:var(--accent);font-weight:600}
+.cb-q{margin:4px 0 8px}
 /* 바텀시트가 열려 있으면 뒤 화면은 스크롤되지 않게 */
 html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 .sheet{overscroll-behavior:contain}
@@ -3767,7 +3771,8 @@ function cardBillBox(c, mine) {
     : `<div class="bb-tile next empty"><div class="bb-k">다음 결제</div><div class="bb-s">${mine ? '아래 <b>결제일</b>을 정하면 다음에 낼 카드값을 미리 계산해요' : '결제일이 아직 없어요'}</div></div>`;
   const last = c.paid
     ? `<div class="bb-tile"><div class="bb-k">✓ 지난 결제 <b>${mdOf(c.paid.date)}</b></div><div class="bb-v num">${W(c.paid.amount)}</div><div class="bb-s">통장에서 빠져나갔어요</div></div>`
-    : `<div class="bb-tile empty"><div class="bb-k">지난 결제</div><div class="bb-s">${mine ? '아래 <b>통장에 찍히는 카드값</b>을 고르면 빠져나간 날·금액이 보여요' : '기록이 없어요'}</div></div>`;
+    : mine ? `<button type="button" class="bb-tile empty bb-find" data-bb-find><div class="bb-k">지난 결제</div><div class="bb-s">기록이 없어요. <b>눌러서 통장 내역에서 찾기 ›</b><br>한 번 고르면 다음 카드값부터는 자동으로 챙겨요</div></button>`
+    : `<div class="bb-tile empty"><div class="bb-k">지난 결제</div><div class="bb-s">기록이 없어요</div></div>`;
   return `<div class="bb">${next}${last}</div>`;
 }
 // 결제일을 안 적었으면 지난 내역에서 카드 대금이 빠져나간 날로 짐작 (예전엔 통장 출금으로 기록됐을 수 있어서)
@@ -3873,19 +3878,38 @@ $('#cd-kind').addEventListener('click', e => { const b = e.target.closest('butto
 ['#cd-goal', '#cd-limit'].forEach(id => $(id).addEventListener('input', e => { const v = digits(e.target.value); e.target.value = v ? v.toLocaleString('ko-KR') : ''; }));
 // 신용카드 카드값이 통장에 어떤 이름으로 빠져나가는지: 내역에서 골라 등록 → 앞으로 그 출금은 지출로 세지 않아요
 const BILLISH = /카드|대금|결제/;
-function cardBillPicker(owner, conf) {
-  const names = conf.billNames || [], since = ymd(new Date(Date.now() - 200 * 864e5));
+function cardBillCands(owner, conf, q) {
+  const names = conf.billNames || [], since = ymd(new Date(Date.now() - (q ? 400 : 200) * 864e5)), nq = normName(q || '');
   const g = {};
-  txOf(owner).filter(t => t.type === '지출' && !/카드/.test(t.payment || '') && t.amount >= 10000 && t.date >= since).forEach(t => {
+  txOf(owner).filter(t => t.type === '지출' && !/카드/.test(t.payment || '') && t.amount >= (q ? 1000 : 10000) && t.date >= since).forEach(t => {
     const n = memoName(t); if (!n || names.includes(n)) return;
+    if (nq && !normName(n).includes(nq) && !String(t.amount).includes(nq.replace(/,/g, ''))) return;
     const x = g[n] ||= { n, cnt: 0, last: t }; x.cnt++; if (t.date > x.last.date) x.last = t;
   });
-  const cands = Object.values(g).sort((a, b) => (BILLISH.test(b.n) - BILLISH.test(a.n)) || b.cnt - a.cnt || b.last.amount - a.last.amount).slice(0, 12);
+  return Object.values(g).sort((a, b) => (BILLISH.test(b.n) - BILLISH.test(a.n)) || b.cnt - a.cnt || b.last.amount - a.last.amount).slice(0, q ? 30 : 12);
+}
+function cardBillRows(cands, q) {
+  return cands.length ? cands.map(x => `<button class="cb-row" data-bill-pick="${esc(x.n)}"><span class="grow"><b>${esc(x.n)}</b><em>${mdOf(x.last.date)}${x.cnt > 1 ? ` · ${x.cnt}번` : ''}</em></span><span class="num">-${W(x.last.amount)}</span></button>`).join('')
+    : `<div class="cb-sec">${q ? `'${esc(q)}'(으)로 찾은 통장 출금이 없어요` : '고를 만한 통장 출금 내역이 없어요'}</div>`;
+}
+function cardBillPicker(owner, conf) {
+  const names = conf.billNames || [];
   return `${names.length ? `<div class="cb-sec">등록한 이름 (누르면 빼요)</div><div class="cb-chips">${names.map(n => `<button data-bill-rm="${esc(n)}">${esc(n)} <i>✕</i></button>`).join('')}</div>` : ''}
     <div class="cb-sec">통장에서 이 카드값이 빠져나간 내역을 골라 주세요. 앞으로 같은 이름으로 돈이 나가면 카드값으로 기억할게요</div>
-    ${cands.length ? cands.map(x => `<button class="cb-row" data-bill-pick="${esc(x.n)}"><span class="grow"><b>${esc(x.n)}</b><em>${mdOf(x.last.date)}${x.cnt > 1 ? ` · ${x.cnt}번` : ''}</em></span><span class="num">-${W(x.last.amount)}</span></button>`).join('')
-      : '<div class="cb-sec">고를 만한 통장 출금 내역이 없어요</div>'}`;
+    <input class="input cb-q" id="cb-q" placeholder="🔍 내역 이름·금액으로 찾기 (예: 하나카드)" autocomplete="off">
+    <div id="cb-list">${cardBillRows(cardBillCands(owner, conf, ''), '')}</div>`;
 }
+document.addEventListener('input', e => {
+  if (e.target.id !== 'cb-q' || !cardEdit) return;
+  const q = e.target.value.trim();
+  $('#cb-list').innerHTML = cardBillRows(cardBillCands(cardEdit.owner, cardConf(cardEdit.key, cardEdit.owner), q), q);
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-bb-find]')) return;
+  const row = $('[data-cs="bill"]'); $$('#cs-list .cs').forEach(x => x.classList.toggle('open', x === row));
+  setTimeout(() => { row.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
+  setTimeout(() => { const q = $('#cb-q'); if (q) q.focus({ preventScroll: true }); }, 400);
+});
 document.addEventListener('click', async e => {
   const pick = e.target.closest('[data-bill-pick]'), rm = e.target.closest('[data-bill-rm]');
   if ((!pick && !rm) || !cardEdit || cardEdit.owner !== S.me) return;
@@ -8496,7 +8520,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v247';
+const APP_VER = 'gagyebu-v248';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
