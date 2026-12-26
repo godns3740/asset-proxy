@@ -3899,7 +3899,7 @@ function dqSuggest(t) {
 function dateListHtml() {
   const list = dateQueue().slice().sort((a, b) => { const x = dqTagOrder(a), y = dqTagOrder(b); return x[0] - y[0] || x[1] - y[1] || a.id - b.id; });
   if (!list.length) return '';
-  const sug = {}; list.forEach(t => { sug[t.id] = dqSuggest(t) || t.date; });
+  const draft = dqDraft(); const sug = {}; list.forEach(t => { sug[t.id] = draft[t.id] || dqSuggest(t) || t.date; });
   const groups = []; list.forEach(t => { const k = String(t.subcategory || ''); let g = groups[groups.length - 1]; if (!g || g.k !== k) groups.push(g = { k, items: [] }); g.items.push(t); });
   return groups.map((g, gi) => `
     <div class="dql-g">
@@ -3911,6 +3911,10 @@ function dateListHtml() {
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-dq-later-all]')) { dateQueue().forEach(t => S.rvSkip.add('d' + t.id)); render(); } });
 // 휴대폰 기본 날짜 선택창은 앱 안에서 한 번씩 닫혀 버려서, 앱 안의 달력으로 골라요
+// 고치던 날짜는 저장 전까지 기기에 적어 둬요 (앱을 나갔다 오거나 화면이 다시 그려져도 그대로)
+const DQ_KEY = () => 'gagyebu.dqDraft.' + S.me;
+function dqDraft() { try { return JSON.parse(localStorage.getItem(DQ_KEY()) || '{}') || {}; } catch (e) { return {}; } }
+function dqDraftSet(map) { try { const d = { ...dqDraft(), ...map }; Object.keys(d).forEach(k => { if (!d[k]) delete d[k]; }); localStorage.setItem(DQ_KEY(), JSON.stringify(d)); } catch (e) {} }
 const dqLabel = d => d ? `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일 (${DOW[new Date(d + 'T00:00:00Z').getUTCDay()]})` : '날짜 고르기';
 function pickDate(cur, title) {
   return new Promise(res => {
@@ -3941,15 +3945,17 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('.dq-date'); if (!b) return;
   const name = b.dataset.dqlG != null ? '이 캡처 전부' : (b.closest('.dql-r')?.querySelector('b')?.textContent || '');
   const v = await pickDate(b.dataset.v, name); if (!v) return;
-  const set = x => { x.dataset.v = v; x.textContent = dqLabel(v); };
+  const map = {}, set = x => { x.dataset.v = v; x.textContent = dqLabel(v); if (x.dataset.dqlId) map[x.dataset.dqlId] = v; };
   set(b);
   if (b.dataset.dqlG != null) $$(`[data-dql-gi="${b.dataset.dqlG}"]`).forEach(set);
+  dqDraftSet(map);
 });
 document.addEventListener('click', async e => {
   if (!e.target.closest('#dq-save')) return;
   const inputs = $$('[data-dql-id]'), byDate = {};
   inputs.forEach(i => { const t = S.tx.find(x => x.id === +i.dataset.dqlId), v = i.dataset.v; if (t && v) (byDate[v] ||= []).push(t); });
   const all = Object.values(byDate).flat(); if (!all.length) return;
+  dqDraftSet(Object.fromEntries(all.map(t => [t.id, null])));
   const btn = $('#dq-save'); btn.disabled = true;
   const snaps = all.map(t => ({ t, date: t.date, sub: t.subcategory }));
   Object.entries(byDate).forEach(([d, ts]) => ts.forEach(t => { t.date = d; t.subcategory = null; }));
@@ -7868,7 +7874,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v220';
+const APP_VER = 'gagyebu-v221';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
