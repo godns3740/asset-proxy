@@ -204,6 +204,15 @@ input,select{font:inherit;color:var(--text)}
 .cs-inline .seg{padding:3px}.cs-inline .seg button{padding:6px 16px}
 .cs-ed,.cs-help{display:none}
 .cs.open .cs-ed{display:flex;gap:8px;padding:0 0 12px}
+.cb-sec{font-size:13px;color:var(--sub);margin:4px 0 8px;line-height:1.5}
+.cb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.cb-chips button{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border-radius:999px;background:var(--accent-dim);color:var(--text);font-size:14px;font-weight:600}
+.cb-chips button i{font-style:normal;color:var(--sub)}
+.cb-row{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border-radius:12px;background:var(--surface2);margin-bottom:6px;text-align:left}
+.cb-row .grow{flex:1;min-width:0}
+.cb-row b{display:block;font-size:14px;font-weight:600;word-break:break-all}
+.cb-row em{display:block;font-style:normal;font-size:12px;color:var(--sub)}
+.cb-row span.num{font-size:14px;font-weight:600;white-space:nowrap}
 .cs.open .cs-help{display:block;font-size:12px;color:var(--sub);margin:-4px 0 12px}
 .cs-ed .input{flex:1;min-width:0;padding:10px 12px;font-size:15px}
 .cs-ed .btn{flex:none}
@@ -2267,6 +2276,8 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
     <div class="cs cr" data-cs="payday"><button class="cs-h"><span class="cs-k">결제일</span><span class="cs-v" id="cs-v-payday"></span><i>›</i></button>
       <div class="cs-ed"><input class="input num" id="cd-payday" inputmode="numeric" maxlength="2" placeholder="매달 며칠 (예: 14)"><button class="btn primary small cs-ok">확인</button></div>
       <div class="cs-help" id="cd-payday-hint"></div></div>
+    <div class="cs cr" data-cs="bill"><button class="cs-h"><span class="cs-k">통장에 찍히는 카드값</span><span class="cs-v" id="cs-v-bill"></span><i>›</i></button>
+      <div class="cs-ed cs-bill"><div id="cd-bill" style="width:100%"></div></div></div>
     <div class="cs" data-cs="goal"><button class="cs-h"><span class="cs-k">실적 목표</span><span class="cs-v" id="cs-v-goal"></span><i>›</i></button>
       <div class="cs-ed"><input class="input num" id="cd-goal" inputmode="numeric" placeholder="한 달에 (예: 300,000)"><button class="btn primary small cs-ok">확인</button></div>
       <div class="cs-help" id="cd-goal-hint"></div></div>
@@ -3479,6 +3490,8 @@ function paintCardSheet() {
   val('#cs-v-payday', conf.payDay ? `매달 ${conf.payDay}일` : guess ? `${guess}일 같아요` : '', mine ? '정하기' : '-');
   if (guess && mine && !$('#cd-payday').value) $('#cd-payday').value = guess;
   $('#cd-payday-hint').textContent = guess ? `지난 내역에서 ${guess}일쯤 카드 대금이 빠져나갔어요. 맞으면 확인을 눌러 주세요` : '적어 두면 다음에 낼 카드값을 미리 계산해요';
+  val('#cs-v-bill', (conf.billNames || []).join(', '), mine ? '내역에서 고르기' : '-');
+  if (credit) $('#cd-bill').innerHTML = cardBillPicker(owner, conf);
   val('#cs-v-goal', conf.goal ? manW(+conf.goal) : '', mine ? '없음' : '-');
   val('#cs-v-limit', conf.limit ? manW(+conf.limit) : '', mine ? '모름' : '-');
   $$('#cd-kind button').forEach(x => x.classList.toggle('on', x.dataset.kind === cardEdit.kind));
@@ -3554,6 +3567,49 @@ $('#cs-list').addEventListener('click', e => {
 $('#cs-list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.cs-ed')) { e.preventDefault(); saveCard(e.target.closest('.cs').dataset.cs); } });
 $('#cd-kind').addEventListener('click', e => { const b = e.target.closest('button[data-kind]'); if (!b || cardEdit.owner !== S.me || b.dataset.kind === cardEdit.kind) return; cardEdit.kind = b.dataset.kind; paintCardSheet(); saveCard('kind'); });
 ['#cd-goal', '#cd-limit'].forEach(id => $(id).addEventListener('input', e => { const v = digits(e.target.value); e.target.value = v ? v.toLocaleString('ko-KR') : ''; }));
+// 신용카드 카드값이 통장에 어떤 이름으로 빠져나가는지: 내역에서 골라 등록 → 앞으로 그 출금은 지출로 세지 않아요
+const BILLISH = /카드|대금|결제/;
+function cardBillPicker(owner, conf) {
+  const names = conf.billNames || [], since = ymd(new Date(Date.now() - 200 * 864e5));
+  const g = {};
+  txOf(owner).filter(t => t.type === '지출' && !/카드/.test(t.payment || '') && t.amount >= 10000 && t.date >= since).forEach(t => {
+    const n = memoName(t); if (!n || names.includes(n)) return;
+    const x = g[n] ||= { n, cnt: 0, last: t }; x.cnt++; if (t.date > x.last.date) x.last = t;
+  });
+  const cands = Object.values(g).sort((a, b) => (BILLISH.test(b.n) - BILLISH.test(a.n)) || b.cnt - a.cnt || b.last.amount - a.last.amount).slice(0, 12);
+  return `${names.length ? `<div class="cb-sec">등록한 이름 (누르면 빼요)</div><div class="cb-chips">${names.map(n => `<button data-bill-rm="${esc(n)}">${esc(n)} <i>✕</i></button>`).join('')}</div>` : ''}
+    <div class="cb-sec">통장에서 카드값이 빠져나간 내역을 골라 주세요. 앞으로 이 이름으로 빠지는 돈은 지출로 세지 않아요 (쓸 때마다 이미 기록돼서)</div>
+    ${cands.length ? cands.map(x => `<button class="cb-row" data-bill-pick="${esc(x.n)}"><span class="grow"><b>${esc(x.n)}</b><em>${mdOf(x.last.date)}${x.cnt > 1 ? ` · ${x.cnt}번` : ''}</em></span><span class="num">-${W(x.last.amount)}</span></button>`).join('')
+      : '<div class="cb-sec">고를 만한 통장 출금 내역이 없어요</div>'}`;
+}
+document.addEventListener('click', async e => {
+  const pick = e.target.closest('[data-bill-pick]'), rm = e.target.closest('[data-bill-rm]');
+  if ((!pick && !rm) || !cardEdit || cardEdit.owner !== S.me) return;
+  const name = (pick || rm).dataset[pick ? 'billPick' : 'billRm'];
+  const settings = { ...mySettings() }, cards = { ...(settings.cards || {}) }, conf = { ...(cards[cardEdit.key] || {}) };
+  const info = cardInfo(cardEdit.key, S.me), issuer = info.issuer || conf.name || cardEdit.key;
+  let names = conf.billNames || [];
+  names = pick ? [...new Set([...names, name])] : names.filter(n => n !== name);
+  conf.billNames = names.length ? names : undefined; cards[cardEdit.key] = conf; settings.cards = JSON.parse(JSON.stringify(cards));
+  const used = Object.values(settings.cards).flatMap(c => (c && c.billNames) || []);
+  settings.cardBills = pick ? [...new Set([...(settings.cardBills || []), name])] : (settings.cardBills || []).filter(n => n !== name || used.includes(n));
+  // 이미 지출로 들어간 같은 이름 출금: 두 번 세지지 않게 지울지 물어봐요 (지운 건 카드에 '빠져나갔어요'로 남겨요)
+  const dup = pick ? myTx().filter(t => t.type === '지출' && !/카드/.test(t.payment || '') && memoName(t) === name) : [];
+  let del = false;
+  if (dup.length) del = !!(await ask({ title: `이미 지출로 들어간 ${dup.length}건도 뺄까요?`, body: `'${name}' 출금 ${dup.length}건 (합계 ${W(dup.reduce((a, t) => a + t.amount, 0))})은 카드로 쓸 때 이미 기록돼서 두 번 세지고 있어요. 지우고 ${issuer} 카드값으로만 남길게요.`, ok: '빼기', cancel: '그대로 두기' }));
+  if (del) {
+    const all = { ...(settings.billPaid || {}) };
+    dup.forEach(t => { const list = (all[issuer] || []).filter(x => !(x.amount === t.amount && Math.abs(Date.parse(x.date) - Date.parse(t.date)) <= 3 * 864e5)); all[issuer] = [...list, { date: t.date, amount: t.amount }]; });
+    all[issuer] = all[issuer].sort((a, b) => a.date.localeCompare(b.date)).slice(-6); settings.billPaid = all;
+  }
+  try {
+    await api('profiles', { method: 'PATCH', body: { settings } });
+    S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
+    if (del) { for (let k = 0; k < dup.length; k += 10) await Promise.all(dup.slice(k, k + 10).map(t => api('transactions?id=' + t.id, { method: 'DELETE' }))); await loadAll().catch(() => {}); render(); }
+    renderCards(); paintCardSheet(); $('[data-cs="bill"]').classList.add('open');
+    toast(pick ? `'${name}'을 카드값으로 등록했어요${del ? ` · ${dup.length}건 뺐어요` : ''}` : `'${name}'을 뺐어요`);
+  } catch (err) { toast(err.message); }
+});
 async function saveCard(what) {
   const settings = { ...mySettings() }, cards = { ...(settings.cards || {}) };
   const issuer = $('#cd-issuer').value, last4 = ($('#cd-last4').value.match(/\d{4}/) || [''])[0];
@@ -7767,7 +7823,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v218';
+const APP_VER = 'gagyebu-v219';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
