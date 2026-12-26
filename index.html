@@ -1478,7 +1478,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 #sh-tx.detail .t-head:not(.editing) .t-pen{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;margin-left:-2px;border:0;border-radius:50%;background:var(--surface2);color:var(--text);cursor:pointer;padding:0}
 #sh-tx.detail .t-pen:active{opacity:.6}
 .t-amt{display:flex;align-items:center;margin:22px 0 26px}
-.t-sign{font-size:32px;font-weight:700;letter-spacing:-.04em;margin-right:1px}
+.t-sign{font-size:32px;font-weight:700;letter-spacing:-.04em;margin-right:6px}
 .sheet .t-amt .amount-input{flex:0 1 auto;field-sizing:content;min-width:1ch;max-width:78%;border:0;background:none;box-shadow:none;padding:4px 0;font-size:32px;font-weight:700;color:var(--text);letter-spacing:-.04em}
 .sheet .t-amt .amount-input:focus{outline:0;box-shadow:none}
 .t-won{font-size:32px;font-weight:700;letter-spacing:-.04em;margin-left:1px}
@@ -7997,7 +7997,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v228';
+const APP_VER = 'gagyebu-v229';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
