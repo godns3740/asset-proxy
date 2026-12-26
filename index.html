@@ -1099,7 +1099,7 @@ body.kb .fs-bar{bottom:0}
 :root{color-scheme:dark;--sheet:#1f1f26;--field:#2b2b33;--field2:#383842}
 .sheet{background:var(--sheet);border-radius:28px 28px 0 0;padding:8px 24px calc(16px + var(--safe-b));box-shadow:0 -12px 40px rgba(0,0,0,.35)}
 .grab{width:36px;height:4px;background:rgba(255,255,255,.16);margin:4px auto 22px}
-.sheet h3{font-size:22px;font-weight:700;letter-spacing:-.035em;margin-bottom:24px}
+.sheet h3{font-size:22px;font-weight:700;letter-spacing:-.035em;margin:6px 0 26px;line-height:1.35}
 .sheet .field{margin-bottom:24px}
 .sheet .field > label{font-size:14px;font-weight:500;color:var(--sub);margin-bottom:10px}
 .sheet .input{background:var(--field);border-radius:14px;padding:15px 16px;font-size:16px;font-weight:500}
@@ -1355,8 +1355,10 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .bp-wrap{position:fixed;inset:0;z-index:120;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);animation:stLdIn .2s ease}
 .bp{width:100%;max-width:560px;max-height:82vh;overflow-y:auto;overscroll-behavior:contain;background:var(--sheet,var(--surface));border-radius:28px 28px 0 0;padding:8px 20px calc(16px + var(--safe-b));box-shadow:0 -12px 40px rgba(0,0,0,.35);animation:bpUp .28s cubic-bezier(.2,.9,.3,1)}
 @keyframes bpUp{from{transform:translateY(40%)}}
-.bp .grab{margin-bottom:12px}
-.bp h3{font-size:21px;font-weight:700;letter-spacing:-.03em;margin:0 0 6px}
+.bp .grab{margin:4px auto 24px}
+.bp h3{font-size:21px;font-weight:700;letter-spacing:-.03em;margin:0 0 18px;line-height:1.35}
+.bp h3 + .sub{margin:-10px 0 16px;line-height:1.5}
+.bp-noic{display:none}
 .bp-sec{font-size:13px;font-weight:600;color:var(--sub);margin:18px 0 4px}
 .bp-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 2px;text-align:left;font-size:16px;font-weight:600;color:var(--text);border-radius:12px}
 .bp-row .bic{width:34px;height:34px;font-size:14px}
@@ -4641,7 +4643,7 @@ function acctOf(t) {
 function openPick({ title, desc, groups, cur, imgs }) {
   return new Promise(res => {
     const w = document.createElement('div'); w.className = 'bp-wrap';
-    const row = x => `<button class="bp-row ${x.k === cur ? 'on' : ''}" data-bp="${esc(x.k)}">${x.k && x.k !== '?' ? brandIc(x.k) : `<span class="bp-none">${x.k === '?' ? '?' : '☰'}</span>`}<span>${esc(x.label || x.k)}</span>${x.n != null ? `<span class="bp-n">${x.n}건</span>` : ''}</button>`;
+    const row = x => `<button class="bp-row ${x.k === cur ? 'on' : ''}" data-bp="${esc(x.k)}">${x.ic === false ? '' : x.k && x.k !== '?' ? brandIc(x.k) : `<span class="bp-none">${x.k === '?' ? '?' : '☰'}</span>`}<span>${esc(x.label || x.k)}</span>${x.n != null ? `<span class="bp-n">${x.n}건</span>` : ''}</button>`;
     w.innerHTML = `<div class="bp" role="dialog" aria-modal="true"><div class="grab"></div><h3>${esc(title)}</h3>${desc ? `<div class="sub" style="font-size:14px">${esc(desc)}</div>` : ''}
       ${imgs && imgs.length ? `<div class="bp-imgs ${imgs.length > 1 ? 'many' : ''}">${imgs.slice(0, 12).map(u => `<img src="${u}" alt="캡처">`).join('')}</div>` : ''}
       ${groups.filter(g => g.items.length).map(g => `${g.t ? `<div class="bp-sec">${esc(g.t)}</div>` : ''}${g.items.map(row).join('')}`).join('')}</div>`;
@@ -5897,8 +5899,8 @@ async function linkFixed(t) {
   const name = memoName(t) || t.category; if (!name) return;
   const items = S.fixed.filter(f => f.is_active !== false);
   const k = await openPick({ title: `'${name}'은 어느 고정지출인가요?`, desc: '고르면 앞으로 같은 이름도 여기로 연결해요', groups: [
-    { t: '', items: items.map(f => ({ k: String(f.id), label: `${f.name} · ${W(Number(f.amount) || 0)}` })) },
-    { t: '', items: [{ k: 'new', label: `＋ '${name}' 새 고정지출로 추가` }] }] });
+    { t: '', items: items.map(f => ({ k: String(f.id), ic: false, label: `${f.name} · ${W(Number(f.amount) || 0)}` })) },
+    { t: '', items: [{ k: 'new', ic: false, label: `＋ '${name}' 새 고정지출로 추가` }] }] });
   if (!k) return;
   try {
     let f;
@@ -8206,7 +8208,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v236';
+const APP_VER = 'gagyebu-v237';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
