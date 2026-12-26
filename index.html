@@ -2339,6 +2339,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
   <button class="link-row hidden" id="cd-flip" style="width:100%"><span class="lr-t" id="cd-flip-t"></span> <span>›</span></button>
   <div class="sub" style="font-size:11px;margin-top:10px" id="cd-key"></div>
   <div id="cd-tx"></div>
+  <button class="link-row" id="cd-del" style="width:100%;margin-top:6px;color:var(--danger,#f04452)"><span class="lr-t">내 카드에서 삭제</span></button>
   <div class="sheet-actions" style="margin-top:14px"><button class="btn ghost" data-close>닫기</button></div>
 </div>
 
@@ -3648,6 +3649,19 @@ async function saveCardConf(key, patch) {
   renderCards(); render();
   await api('profiles', { method: 'PATCH', body: { settings } }).catch(e => toast('저장 실패: ' + e.message));
 }
+// 카드 삭제: 목록에서만 빼요 (쓴 내역은 그대로, 같은 카드로 새 내역이 와도 다시 생기지 않게 숨김 표시)
+document.addEventListener('click', async e => {
+  if (!e.target.closest('#cd-del') || !cardEdit) return;
+  const key = cardEdit.key, n = txOf(S.me).filter(t => t.type === '지출' && cardKeyOf(t, S.me) === key).length;
+  if (!(await ask({ title: `'${cardTitle(key)}'을 내 카드에서 뺄까요?`, body: n ? `이 카드로 쓴 내역 ${n}건은 그대로 남아요.` : '', ok: '삭제', danger: true }))) return;
+  closeSheets();
+  const settings = { ...mySettings() }, cards = { ...(settings.cards || {}) };
+  cards[key] = { hidden: true };   // 설정(결제일·실적 등)은 지우고 숨김만
+  Object.keys(cards).forEach(k => { if (cards[k] && cards[k].same === key) cards[k] = { hidden: true }; });
+  settings.cards = cards; S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
+  renderCards(); render(); toast('삭제했어요');
+  api('profiles', { method: 'PATCH', body: { settings } }).catch(err => toast('저장 실패: ' + err.message));
+});
 // 찾은 카드·이름 없는 카드 칸을 누르면: 등록 / 다른 카드와 같아요 / 숨기기
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-card]'); if (!b || cardOwner() !== S.me || readOnly()) return;
@@ -3689,6 +3703,7 @@ function guessPayDay(owner, issuer) {
 }
 function paintCardSheet() {
   const { key, owner } = cardEdit, mine = owner === S.me;
+  $('#cd-del').classList.toggle('hidden', !mine || readOnly());
   const c = cardSummary(owner).find(x => x.key === key) || { key, spent: 0 };
   const conf = cardsOf(owner)[key] || {}, info = cardInfo(key, owner), credit = cardEdit.kind === 'credit';
   $('#cd-title').textContent = cardTitle(key, owner);
@@ -7380,9 +7395,13 @@ async function sendChat(text) {
   CH.view = null;
   CH.pend = []; renderPend();
   let images = [], imgs = [];
+  // 사진을 줄이는 동안에도 보낸 말과 '읽는 중'이 바로 보이게
+  const q = text || '사진 속 내역을 읽어서 넣을 것을 제안해줘';
+  const um = { role: 'user', content: files.length ? `[사진 ${files.length}장] ${q}` : text, text: files.length ? text : undefined, imgs };
+  CH.msgs.push(um); CH.busy = true; $('#ch-text').value = ''; $('#ch-text').style.height = ''; renderChat();
   if (files.length) {
     try {
-      imgs = await Promise.all(files.map(thumbOf));
+      imgs = await Promise.all(files.map(thumbOf)); um.imgs = imgs; CH.shown = Math.min(CH.shown, CH.msgs.length - 1); renderChat();
       // 사진이 많으면 화질을 조금씩 낮춰서 한 번에 보낼 수 있는 크기로 맞춰요
       let total = 0;
       for (const [w, q] of [[1000, 0.85], [1000, 0.7], [900, 0.6], [800, 0.5]]) {
@@ -7394,12 +7413,9 @@ async function sendChat(text) {
       }
       while (images.length > 1 && images.reduce((n, x) => n + x.data.length, 0) > CH_MAX_BYTES) images.pop();
       if (images.length < total) toast('사진이 많아서 앞쪽부터 일부만 읽어요. 나머지는 나눠서 보내 주세요');
-    } catch (e) { toast('사진을 열 수 없어요. 스크린샷(PNG·JPG)으로 다시 골라 주세요'); return; }
+    } catch (e) { CH.msgs.pop(); CH.busy = false; renderChat(); toast('사진을 열 수 없어요. 스크린샷(PNG·JPG)으로 다시 골라 주세요'); return; }
   }
   // 대화 기록(서버로 가는 content)에는 사진 장수만 남기고, 화면에는 미리보기를 보여 줘요
-  const q = text || '사진 속 내역을 읽어서 넣을 것을 제안해줘';
-  CH.msgs.push({ role: 'user', content: files.length ? `[사진 ${files.length}장] ${q}` : text, text: files.length ? text : undefined, imgs });
-  CH.busy = true; $('#ch-text').value = ''; $('#ch-text').style.height = ''; renderChat();
   try {
     const r = await api('assistant', { method: 'POST', body: { messages: CH.msgs.filter(m => !m.local).slice(-12).map(m => ({ role: m.role, content: m.content })), images: images.length ? images : undefined } });
     CH.msgs.push({ role: 'assistant', content: r.reply || '...', spent: r.spent });
@@ -7487,15 +7503,17 @@ $('#ai-buy').addEventListener('click', () => payBuy('ai_' + S.aiPick));
 async function applyChat() {
   const picked = CH.proposal.changes.filter(c => c.on !== false);
   if (!picked.length) return toast('적용할 항목을 골라 주세요');
-  $('#ch-apply').disabled = true;
+  // 누르자마자: 제안 상자를 걷고 '반영하는 중' 표시 (멈춘 것처럼 보이지 않게)
+  const prop = CH.proposal; CH.proposal = null; CH.busy = true; renderChat();
   try {
     const r = await api('assistant?action=apply', { method: 'POST', body: { changes: picked } });
     const ok = r.results.filter(x => x.ok).length, bad = r.results.filter(x => !x.ok);
     CH.msgs.push({ role: 'assistant', content: `✅ ${ok}개 적용했어요.${bad.length ? `\n⚠️ 못 한 것: ${bad.map(x => `${x.label} (${x.message || '실패'})`).join(', ')}` : ''}` });
-    CH.proposal = null;
-    await loadAll(); render();
-  } catch (e) { toast('적용 실패: ' + e.message); }
-  renderChat();
+    CH.busy = false; renderChat();
+    loadAll().then(render).catch(() => {});   // 화면 숫자는 뒤에서 새로 불러와요
+    return;
+  } catch (e) { CH.proposal = prop; toast('적용 실패: ' + e.message); }
+  CH.busy = false; renderChat();
 }
 
 $('#ch-send').addEventListener('click', () => sendChat($('#ch-text').value));
@@ -8285,7 +8303,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v240';
+const APP_VER = 'gagyebu-v241';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
