@@ -147,10 +147,10 @@ function askText(msg) {
     const w = document.createElement('div');
     w.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px';
     w.innerHTML = `<div style="width:100%;max-width:380px;background:var(--card,#1c1d22);border-radius:18px;padding:20px">
-      <div style="white-space:pre-line;font-size:15px;line-height:1.55;margin-bottom:12px"></div>
+      <div data-msg style="white-space:pre-line;font-size:15px;line-height:1.55;margin-bottom:12px"></div>
       <input style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:inherit;font-size:16px;box-sizing:border-box">
       <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" data-x style="flex:1">취소</button><button class="btn danger" data-ok style="flex:1">확인</button></div></div>`;
-    w.querySelector('div > div').textContent = msg;
+    w.querySelector('[data-msg]').textContent = msg;
     const inp = w.querySelector('input'), done = v => { w.remove(); res(v); };
     w.addEventListener('click', e => { if (e.target.closest('[data-x]') || e.target === w) done(null); if (e.target.closest('[data-ok]')) done(inp.value); });
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(inp.value); });
