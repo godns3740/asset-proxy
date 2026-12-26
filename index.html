@@ -1494,6 +1494,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .t-say .say-dt:active{opacity:.6}
 .t-say .say-dt.empty{color:var(--muted);text-decoration-style:dashed}
 .t-say .empty{padding:0;font-size:inherit;text-align:inherit}   /* 목록용 .empty(위아래 36px) 가 '시간'에 붙어 상자가 커지던 것 */
+.t-say [data-say=date] .t-date-in{pointer-events:none!important}
 .t-say .say-dt .t-date-in{inset:0;width:100%;height:100%;opacity:0;pointer-events:auto;font-size:16px;-webkit-appearance:none;appearance:none;margin:0;padding:0;border:0;background:none;cursor:pointer}
 .t-sec.flash{animation:tFlash .9s ease}
 @keyframes tFlash{0%,100%{background:transparent}30%{background:color-mix(in srgb,var(--accent) 16%,transparent)}}
@@ -3935,18 +3936,18 @@ const DQ_KEY = () => 'gagyebu.dqDraft.' + S.me;
 function dqDraft() { try { return JSON.parse(localStorage.getItem(DQ_KEY()) || '{}') || {}; } catch (e) { return {}; } }
 function dqDraftSet(map) { try { const d = { ...dqDraft(), ...map }; Object.keys(d).forEach(k => { if (!d[k]) delete d[k]; }); localStorage.setItem(DQ_KEY(), JSON.stringify(d)); } catch (e) {} }
 const dqLabel = d => d ? `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일 (${DOW[new Date(d + 'T00:00:00Z').getUTCDay()]})` : '날짜 고르기';
-function pickDate(cur, title) {
+function pickDate(cur, title, max = today()) {
   return new Promise(res => {
-    const td = today(); let ym = (cur || td).slice(0, 7);
+    const td = today(), mx = max || '9999-12-31'; let ym = (cur || td).slice(0, 7);
     const w = document.createElement('div'); w.className = 'dp-wrap';
     const paint = () => {
       const [y, m] = ym.split('-').map(Number), first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), days = new Date(Date.UTC(y, m, 0)).getUTCDate();
       const cells = Array.from({ length: first }, () => '<i></i>').concat(Array.from({ length: days }, (_, k) => {
         const d = `${ym}-${String(k + 1).padStart(2, '0')}`;
-        return `<button data-dp="${d}" class="${d === cur ? 'on' : ''} ${d === td ? 'td' : ''}" ${d > td ? 'disabled' : ''}>${k + 1}</button>`;
+        return `<button data-dp="${d}" class="${d === cur ? 'on' : ''} ${d === td ? 'td' : ''}" ${d > mx ? 'disabled' : ''}>${k + 1}</button>`;
       }));
       w.innerHTML = `<div class="dp" role="dialog" aria-modal="true">${title ? `<div class="dp-t">${esc(title)}</div>` : ''}
-        <div class="dp-h"><button data-dp-m="-1" aria-label="이전 달">‹</button><b>${y}년 ${m}월</b><button data-dp-m="1" aria-label="다음 달" ${ym >= td.slice(0, 7) ? 'disabled' : ''}>›</button></div>
+        <div class="dp-h"><button data-dp-m="-1" aria-label="이전 달">‹</button><b>${y}년 ${m}월</b><button data-dp-m="1" aria-label="다음 달" ${ym >= mx.slice(0, 7) ? 'disabled' : ''}>›</button></div>
         <div class="dp-g dp-w">${DOW.map(x => `<i>${x}</i>`).join('')}</div><div class="dp-g">${cells.join('')}</div></div>`;
     };
     const shift = n => { const [y, m] = ym.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); ym = d.toISOString().slice(0, 7); paint(); };
@@ -5230,6 +5231,17 @@ const koDate = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); retur
     const upd = () => { lab.textContent = koDate(D.get.call(el)) || '날짜 고르기'; };
     Object.defineProperty(el, 'value', { configurable: true, get() { return D.get.call(el); }, set(v) { D.set.call(el, v); upd(); } });
     el.addEventListener('input', upd); el.addEventListener('change', upd); upd();
+    // 아이폰 기본 날짜 휠 대신 앱 달력 (기본 휠은 터치 한 번에 닫히거나 값이 안 바뀌는 일이 있었어요)
+    el.readOnly = true; el.tabIndex = -1;
+    wrap.addEventListener('click', ev => {
+      ev.preventDefault(); if (el.disabled) return;
+      const lab0 = el.getAttribute('aria-label') || (el.closest('.field') && (el.closest('.field').querySelector('label') || {}).textContent) || '날짜 고르기';
+      pickDate(D.get.call(el), String(lab0).trim().slice(0, 30), el.max || null).then(v => {
+        if (!v || v === D.get.call(el)) return;
+        if (el.min && v < el.min) return toast('그 전 날짜는 고를 수 없어요');
+        el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    });
   };
   const scan = () => document.querySelectorAll('input[type="date"]:not([data-ko])').forEach(fix);
   // 그리기 전에 바로 바꿔야 원래 날짜 글자가 한 프레임 보였다 바뀌는 움찔거림이 없어요
@@ -5387,7 +5399,12 @@ function flashSec(sel) {
 $('#t-say').addEventListener('click', e => {
   const b = e.target.closest('[data-say]'); if (!b) return;
   const k = b.dataset.say;
-  if (k === 'date' || k === 'time') { if (e.target.classList.contains('t-date-in')) return; const d = $(k === 'date' ? '#t-date' : '#t-time'); try { d.showPicker(); } catch (err) { d.focus(); d.click(); } }
+  if (k === 'date') {   // 아이폰 기본 날짜 휠은 값이 안 바뀌고 오늘로 남는 일이 있어서 앱 달력으로 골라요
+    e.preventDefault();
+    pickDate($('#t-date').value || today(), txDraft.type === '수입' ? '언제 들어온 건가요?' : '언제 쓴 건가요?').then(v => { if (v) { $('#t-date').value = v; paintSay(); } });
+    return;
+  }
+  if (k === 'time') { if (e.target.classList.contains('t-date-in')) return; const d = $(k === 'date' ? '#t-date' : '#t-time'); try { d.showPicker(); } catch (err) { d.focus(); d.click(); } }
   else if (k === 'pay') flashSec('#t-pay-sec');
   else if (k === 'cat') flashSec('#t-cat-sec');
   else if (k === 'type') pickTxType();
@@ -7997,7 +8014,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v229';
+const APP_VER = 'gagyebu-v230';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
