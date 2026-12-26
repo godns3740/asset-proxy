@@ -357,6 +357,11 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm{position:fixed;inset:0;z-index:300;background:rgba(6,7,10,.985);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(var(--safe-b) + 24px);text-align:center;animation:mmIn .3s ease both;overflow:hidden}
 @keyframes mmIn{from{opacity:0}}
 .mm-out{animation:mmOut .25s ease both}
+@keyframes svShim{0%{background-position:-160px 0}100%{background-position:calc(100% + 160px) 0}}
+.row.saving,.fl-row.saving{position:relative;pointer-events:none}
+.row.saving::after,.fl-row.saving::after{content:'';position:absolute;inset:2px 0;border-radius:12px;pointer-events:none;
+  background:linear-gradient(90deg,transparent 0,color-mix(in srgb,var(--text) 9%,transparent) 50%,transparent 100%) no-repeat;background-size:160px 100%;animation:svShim 1s linear infinite}
+.row.saving .num,.fl-row.saving .num{opacity:.55}
 .bp-row .bp-l{flex:1;min-width:0}
 .bp-r{color:var(--muted);font-weight:500;font-size:15px;white-space:nowrap}
 .bp-sub{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:3px}
@@ -3353,7 +3358,7 @@ function renderFixed() {
       : `<span class="fx-st wait" style="display:block">아직 · ${expTxt}</span>`;
     const diff = (r.back ? `<span class="sub2 num" style="display:block;color:var(--accent)">${W(r.tx.amount)} − 돌려받음 ${W(r.back)}</span>` : '')
       + (r.tx && r.group === 1 && amt !== r.exp.amount ? `<span class="sub2 num" style="display:block">${expTxt}</span>` : '');
-    return `<button class="row" data-fx="${r.f.id}"><span class="grow"><span class="t1" style="display:block">${esc(r.f.name)}${r.yearly ? `<span class="badge">매년 ${r.yearly}월</span>` : ''}</span>${status}</span>
+    return `<button class="row${r.f._temp || r.f._saving || FX_PEND.has(r.f.id) ? ' saving' : ''}" data-fx="${r.f.id}"><span class="grow"><span class="t1" style="display:block">${esc(r.f.name)}${r.yearly ? `<span class="badge">매년 ${r.yearly}월</span>` : ''}</span>${status}</span>
       <span class="amt-col"><span class="amt num ${r.tx ? '' : 'muted'}">${r.tx && r.group > 1 ? '—' : W(amt)}</span>${diff}</span></button>`;
   };
   let html = names.map(g => {
@@ -6017,7 +6022,7 @@ function paintFxLinks() {
   $('#f-links').classList.toggle('hidden', !f); if (!f) return;
   const list = fxLinkedTx(f);
   $('#f-links-t').textContent = `${cycleTitle(S.cycle)} 연결된 내역`;
-  $('#f-links-list').innerHTML = list.length ? list.map(t => `<div class="fl-row"><span class="grow"><b>${esc(t.subcategory === FIXED_MANUAL ? '직접 입력' : memoName(t) || t.category)}</b><small>${fmtMD(t.date)}${t.subcategory === FIXED_MANUAL ? '' : ' · ' + esc(t.payment || '')}</small></span><span class="num">${W(t.amount)}</span><button type="button" class="fl-cut" data-fx-cut="${t.id}"${t.subcategory === FIXED_MANUAL ? ' data-manual="1"' : ''}>${t.subcategory === FIXED_MANUAL ? '지우기' : '연결 끊기'}</button></div>`).join('')
+  $('#f-links-list').innerHTML = list.length ? list.map(t => `<div class="fl-row${TX_PEND.has(t.id) ? ' saving' : ''}"><span class="grow"><b>${esc(t.subcategory === FIXED_MANUAL ? '직접 입력' : memoName(t) || t.category)}</b><small>${fmtMD(t.date)}${t.subcategory === FIXED_MANUAL ? '' : ' · ' + esc(t.payment || '')}</small></span><span class="num">${W(t.amount)}</span><button type="button" class="fl-cut" data-fx-cut="${t.id}"${t.subcategory === FIXED_MANUAL ? ' data-manual="1"' : ''}>${t.subcategory === FIXED_MANUAL ? '지우기' : '연결 끊기'}</button></div>`).join('')
     : '<div class="fl-empty">아직 없어요</div>';
 }
 document.addEventListener('click', async e => {
@@ -6027,7 +6032,9 @@ document.addEventListener('click', async e => {
     const f = S.fixed.find(x => x.id === S.edit.fx); if (!f) return;
     const v = await ask({ title: `${cycleTitle(S.cycle)} '${f.name}' 실제 금액`, body: '문자가 안 오는 통장이면 빠져나간 금액을 적어 주세요', input: { type: 'text', value: Number(f.amount).toLocaleString('ko-KR'), placeholder: '0원', maxlength: 14 }, ok: '저장' });
     const amt = digits(v || ''); if (!amt) return;
-    try { await saveFixedActual(f, amt); _fxCache.clear(); render(); paintFxLinks(); toast('저장했어요'); } catch (err) { toast('저장 실패: ' + err.message); }
+    f._saving = true; $('#f-links-list').innerHTML = `<div class="fl-row saving"><span class="grow"><b>직접 입력</b><small>저장하는 중…</small></span><span class="num">${W(amt)}</span></div>`; render();
+    try { await saveFixedActual(f, amt); toast('저장했어요'); } catch (err) { toast('저장 실패: ' + err.message); }
+    delete f._saving; _fxCache.clear(); render(); paintFxLinks();
     return;
   }
   if (cut) { await setFxLinks({ [+cut.dataset.fxCut]: 0 }); paintFxLinks(); return toast('연결을 끊었어요. 아래 \'연결 안 된 고정지출\'에 보여요'); }
@@ -6095,13 +6102,13 @@ async function saveFx() {
         setFxLinks(map);
       }
       const actual = $('#f-actual-box').classList.contains('hidden') ? null : digits($('#f-actual').value);
-      Object.assign(f, body); closeSheets(); _fxCache.clear(); render(); toast('저장했어요');
+      Object.assign(f, body); f._saving = true; closeSheets(); _fxCache.clear(); render(); toast('저장했어요');
       try {
         await api('fixed', { method: 'PATCH', body: { id: f.id, ...body } });
         await saveFxYearly(f.id, yearMonth);
         await saveFixedActual(f, actual);
-        _fxCache.clear(); render();
-      } catch (e) { Object.assign(f, old); _fxCache.clear(); render(); toast('저장 실패: ' + e.message); }
+        delete f._saving; _fxCache.clear(); render();
+      } catch (e) { delete f._saving; Object.assign(f, old); _fxCache.clear(); render(); toast('저장 실패: ' + e.message); }
       return;
     }
     else {   // 새로 추가도 화면 먼저: 임시 번호로 바로 보여 주고, 서버 번호가 오면 바꿔요
@@ -6164,9 +6171,14 @@ async function setFxLinks(map) {
   Object.entries(map).forEach(([k, v]) => { if (v === null || v === undefined) delete links[k]; else links[k] = v; });
   const keys = Object.keys(links); if (keys.length > 600) keys.slice(0, keys.length - 600).forEach(k => delete links[k]);
   settings.fixedLinks = links; S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
-  _fxCache.clear(); render();
+  const fids = Object.values(map).filter(v => v > 0); fids.forEach(id => FX_PEND.add(id)); Object.keys(map).forEach(k => TX_PEND.add(+k));
+  _fxCache.clear(); render(); if ($('#sh-fx').classList.contains('open')) paintFxLinks();
   await api('profiles', { method: 'PATCH', body: { settings } }).catch(e => toast('저장 실패: ' + e.message));
+  fids.forEach(id => FX_PEND.delete(id)); Object.keys(map).forEach(k => TX_PEND.delete(+k));
+  render(); if ($('#sh-fx').classList.contains('open')) paintFxLinks();
 }
+// 저장 중인 줄: 반짝이는 표시 (화면은 먼저 바뀌고, 저장이 끝나면 사라져요)
+var FX_PEND = new Set(), TX_PEND = new Set();
 // 이름이 얼마나 비슷한지 (두 글자 묶음이 겹치는 비율)
 function nameSim(a, b) {
   a = normName(a); b = normName(b); if (!a || !b) return 0;
@@ -8520,7 +8532,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v248';
+const APP_VER = 'gagyebu-v249';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
