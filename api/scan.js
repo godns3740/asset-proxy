@@ -259,7 +259,9 @@ async function readOne(req, res) {
         const p = parseSms(text, undefined, { ownerName });
         if (p.ok) items.push({ key, ok: true, app, type: p.type, amount: p.amount, merchant: p.merchant && p.merchant !== '알 수 없음' ? p.merchant : '' });
         else {
-          await recordMissed(req.owner, text, { source: 'sample', app: app || '캡처', reason: String(p.reason || '').slice(0, 80) }, ownerName, { shared: true });
+          // 은행 앱 거래내역 화면을 잘못 올리면 한 줄씩 '못 읽은 알림'으로 쌓여요: 문자·알림처럼 보이는 것만 남겨요
+          const looksMsg = /Web발신|은행|뱅크|카드|페이|토스|증권|금고|농협|승인|입금|출금/.test(text);
+          if (looksMsg) await recordMissed(req.owner, text, { source: 'sample', app: app || '캡처', reason: String(p.reason || '').slice(0, 80) }, ownerName, { shared: true });
           items.push({ key, ok: false, app });
         }
       }
