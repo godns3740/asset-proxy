@@ -1384,8 +1384,9 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .bp{width:100%;max-width:560px;max-height:82vh;overflow-y:auto;overscroll-behavior:contain;background:var(--sheet,var(--surface));border-radius:28px 28px 0 0;padding:8px 20px calc(16px + var(--safe-b));box-shadow:0 -12px 40px rgba(0,0,0,.35);animation:bpUp .28s cubic-bezier(.2,.9,.3,1)}
 @keyframes bpUp{from{transform:translateY(40%)}}
 .bp .grab{margin:4px auto 24px}
-.bp h3{font-size:21px;font-weight:700;letter-spacing:-.03em;margin:0 0 18px;line-height:1.35}
-.bp h3 + .sub{margin:-10px 0 16px;line-height:1.5}
+.bp h3{font-size:21px;font-weight:700;letter-spacing:-.03em;margin:0 0 30px;line-height:1.35}
+.bp h3 + .bp-sec,.bp h3 + .sub + .bp-sec{margin-top:0}
+.bp h3 + .sub{margin:-20px 0 26px;line-height:1.5}
 .bp-noic{display:none}
 .bp-sec{font-size:13px;font-weight:600;color:var(--sub);margin:18px 0 4px}
 .bp-row{display:flex;align-items:center;gap:14px;width:calc(100% + 16px);margin:0 -8px;min-height:60px;padding:14px 12px;text-align:left;font-size:17px;font-weight:600;color:var(--text);border-radius:14px;transition:background .15s,transform .12s}
@@ -8460,7 +8461,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v244';
+const APP_VER = 'gagyebu-v245';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
