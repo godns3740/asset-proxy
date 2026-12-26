@@ -357,7 +357,18 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm{position:fixed;inset:0;z-index:300;background:rgba(6,7,10,.985);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(var(--safe-b) + 24px);text-align:center;animation:mmIn .3s ease both;overflow:hidden}
 @keyframes mmIn{from{opacity:0}}
 .mm-out{animation:mmOut .25s ease both}
-.bb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 4px}
+.bp-row .bp-l{flex:1;min-width:0}
+.bp-r{color:var(--muted);font-weight:500;font-size:15px;white-space:nowrap}
+.fx-linkrow{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px;padding:12px 14px;border-radius:12px;background:var(--surface2);font-size:14px;color:var(--sub,var(--muted));text-align:left}
+.fx-linkrow b{margin-left:auto;color:var(--text);font-weight:600}
+.fx-linkrow b.empty{color:var(--accent)}
+.fx-linkrow i{font-style:normal;color:var(--muted)}
+.fl-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.fl-row .grow{flex:1;min-width:0}
+.fl-row b{display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl-row small{font-size:12px;color:var(--muted)}
+.fl-cut{font-size:12px;padding:6px 10px;border-radius:9px;background:var(--surface3);color:var(--text);white-space:nowrap}
+.bb{display:flex;flex-direction:column;gap:8px;margin:14px 0 4px}
 .bb-tile{background:var(--surface2);border-radius:16px;padding:14px 14px 12px;min-width:0}
 .bb-tile.next:not(.empty){background:color-mix(in srgb,var(--accent) 16%,var(--surface2))}
 .bb-k{font-size:13px;color:var(--sub,var(--muted));font-weight:600}
@@ -2143,7 +2154,8 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
   <div class="field t-sec" id="t-pay-sec"><label>결제수단</label><div class="pick" id="t-pay"></div></div>
   <div class="field t-sec" id="t-cat-sec"><label>카테고리</label><div class="pick" id="t-cats"></div></div>
   <div class="t-opts">
-  <div class="field"><label class="check sw"><input type="checkbox" id="t-fixed"><span><b>고정지출</b><small>쓴 돈 합계에서 빼요</small></span></label></div>
+  <div class="field"><label class="check sw"><input type="checkbox" id="t-fixed"><span><b>고정지출</b><small>쓴 돈 합계에서 빼요</small></span></label>
+    <button type="button" class="fx-linkrow hidden" id="t-fx-link"><span>연결할 고정지출</span><b id="t-fx-link-v"></b><i>›</i></button></div>
   <div class="field"><label class="check sw"><input type="checkbox" id="t-except"><span><b>특별 지출</b><small>생신 선물·경조사처럼 예산에서 빼요</small></span></label></div>
   <div class="field"><label class="check sw"><input type="checkbox" id="t-move"><span><b>내 계좌끼리 옮긴 돈</b><small>쓴 돈·들어온 돈 어디에도 세지 않아요</small></span></label></div>
   <div class="field"><label class="check sw"><input type="checkbox" id="t-bill"><span><b>신용카드 대금이 빠져나갔어요</b><small id="t-bill-s">쓸 때마다 이미 기록돼서 쓴 돈에 세지 않아요</small></span></label></div>
@@ -2393,6 +2405,8 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
     <input class="input num" id="f-actual" inputmode="numeric" placeholder="문자가 안 오는 통장이면 직접 입력" autocomplete="off">
     <div class="sub" id="f-actual-hint" style="font-size:12px;margin-top:6px"></div>
   </div>
+  <div class="field hidden" id="f-links"><label id="f-links-t">연결된 내역</label><div id="f-links-list"></div>
+    <button type="button" class="fx-linkrow" id="f-link-add"><span>＋ 내역 연결하기</span><i>›</i></button></div>
   <div class="sheet-actions">
     <button class="btn danger hidden" id="f-del">삭제</button>
     <button class="btn ghost" data-close>취소</button>
@@ -2587,6 +2601,8 @@ const FIXED_MANUAL = '고정 실제';   // 직접 입력한 실제 금액 표시
 const _fxCache = new Map();
 // 이 지출이 어느 고정지출 항목인지
 function fixedItemsFor(t, items) {
+  // 직접 연결(설정 fixedLinks: 내역 id → 고정지출 id, 0 = 연결 안 함) 이 먼저 — 이름을 바꿔도 끊기지 않아요
+  if (t && t.id != null) { const v = fxLinks()[t.id]; if (v === 0) return []; if (v) { const f = items.find(x => x.id === v); if (f) return [f]; } }
   // 이름을 안 적은 내역은 목록에 카테고리 이름으로 보여요 → 그 이름으로도 맞춰요
   const nm = memoName(t) || t.category || '', m = normName(nm);
   // 직접 연결해 둔 이름 (설정 fixedAliases: 고정지출 이름 → 내역 이름들)
@@ -3324,7 +3340,7 @@ function renderFixed() {
     const nextOf = m => { const y = +S.cycle.slice(0, 4), cm = +S.cycle.slice(5); return `${m > cm ? y : y + 1}년 ${m}월`; };
     html += `<div class="card"><h2>매년 나가는 고정지출 <span class="sub" style="font-size:13px;font-weight:500">이번 달엔 없어요</span></h2>${st.later.sort((a, b) => a.yearly - b.yearly).map(r => `<button class="row" data-fx="${r.f.id}"><span class="grow"><span class="t1" style="display:block">${esc(r.f.name)}</span><span class="fx-st wait" style="display:block">다음 ${nextOf(r.yearly)}</span></span><span class="amt-col"><span class="amt num muted">${W(Number(r.f.amount))}</span></span></button>`).join('')}</div>`;
   }
-  if (st.unmatched.length) html += `<div class="card"><h2>목록에 없는 고정지출 <span class="num" style="color:var(--text)">${W(st.unmatched.reduce((a, t) => a + t.amount, 0))}</span></h2><div class="sub" style="margin:-4px 0 8px">눌러서 어느 고정지출인지 골라 주세요</div>${st.unmatched.map(t => `<div data-fxlink="${t.id}">${txRow(t)}</div>`).join('')}</div>`;
+  if (st.unmatched.length) html += `<div class="card"><h2>연결 안 된 고정지출 <span class="num" style="color:var(--text)">${W(st.unmatched.reduce((a, t) => a + t.amount, 0))}</span></h2><div class="sub" style="margin:-4px 0 8px">고정지출로 체크된 내역이에요. 눌러서 어느 고정지출인지 골라 주세요</div>${st.unmatched.map(t => `<div data-fxlink="${t.id}">${txRow(t)}</div>`).join('')}</div>`;
   const none = !S.fixed.length && !st.unmatched.length;
   $('#fx-summary').classList.toggle('hidden', none);
   if (none) $('#fx-title').textContent = '고정지출';
@@ -4760,7 +4776,7 @@ function acctOf(t) {
 function openPick({ title, desc, groups, cur, imgs }) {
   return new Promise(res => {
     const w = document.createElement('div'); w.className = 'bp-wrap';
-    const row = x => `<button class="bp-row ${x.k === cur ? 'on' : ''}" data-bp="${esc(x.k)}">${x.ic === false ? '' : x.k && x.k !== '?' ? brandIc(x.k) : `<span class="bp-none">${x.k === '?' ? '?' : '☰'}</span>`}<span>${esc(x.label || x.k)}</span>${x.n != null ? `<span class="bp-n">${x.n}건</span>` : ''}</button>`;
+    const row = x => `<button class="bp-row ${x.k === cur ? 'on' : ''}" data-bp="${esc(x.k)}">${x.ic === false ? '' : x.k && x.k !== '?' ? brandIc(x.k) : `<span class="bp-none">${x.k === '?' ? '?' : '☰'}</span>`}<span class="bp-l">${esc(x.label || x.k)}</span>${x.right ? `<span class="bp-r num">${esc(x.right)}</span>` : ''}${x.n != null ? `<span class="bp-n">${x.n}건</span>` : ''}</button>`;
     w.innerHTML = `<div class="bp" role="dialog" aria-modal="true"><div class="grab"></div><h3>${esc(title)}</h3>${desc ? `<div class="sub" style="font-size:14px">${esc(desc)}</div>` : ''}
       ${imgs && imgs.length ? `<div class="bp-imgs ${imgs.length > 1 ? 'many' : ''}">${imgs.slice(0, 12).map(u => `<img src="${u}" alt="캡처">`).join('')}</div>` : ''}
       ${groups.filter(g => g.items.length).map(g => `${g.t ? `<div class="bp-sec">${esc(g.t)}</div>` : ''}${g.items.map(row).join('')}`).join('')}</div>`;
@@ -5742,6 +5758,8 @@ function openTx(id) {
   $('#t-memo').placeholder = t && isTossUnknown(t) ? '토스 앱 결제내역에서 가게 이름을 확인해 적어 주세요' : (txDraft.type === '수입' ? '✏️ 어디서 받았나요? (예: 월급)' : '✏️ 어디서 썼나요? (예: 스타벅스)');
   $('#t-date').value = t ? t.date : (S.calSel || today());
   $('#t-fixed').checked = !!(t && t.is_fixed);
+  { const items = S.fixed.filter(f => f.is_active !== false), c = t && t.is_fixed ? fixedItemsFor(t, items) : [];
+    txDraft.fxLink = t && t.is_fixed ? (c.length === 1 ? c[0].id : (t.id != null && fxLinks()[t.id] === 0 ? 0 : undefined)) : undefined; txDraft.fxLink0 = txDraft.fxLink; paintFxLink(); }
   $('#t-except').checked = !!(t && isExcluded(t));
   $('#t-move').checked = isMove(t) && !isBill(t);
   $('#t-bill').checked = isBill(t); txDraft.billCard = isBill(t) ? t.subcategory.slice(BILL_PRE.length) : '';
@@ -5866,9 +5884,17 @@ async function saveTx() {
     if (S.edit.tx) { await api('transactions', { method: 'PATCH', body: { id: S.edit.tx, ...body } }); Object.assign(S.tx.find(t => t.id === S.edit.tx), body); edited = true; }
     else { const r = await api('transactions', { method: 'POST', body }); S.tx.push({ ...(r && r[0] ? r[0] : { id: Date.now(), ...body }), amount }); added = true; }
     // 고정으로 표시했는데 고정지출 목록에 맞는 항목이 없으면 목록에 바로 추가 (다음 달부터 예상 금액에도 들어감)
-    const fxItems = S.fixed.filter(f => f.is_active !== false);
-    if (body.type === '지출' && body.is_fixed && !wasFixed && !fixedItemsFor(body, fxItems).length && fxItems.length) await linkFixed(S.tx.find(x => x.id === (S.edit.tx || (S.tx[S.tx.length - 1] || {}).id)) || body);
-    else if (body.type === '지출' && body.is_fixed && !wasFixed && !fixedItemsFor(body, fxItems).length) {
+    const fxItems = S.fixed.filter(f => f.is_active !== false), savedId = S.edit.tx || (S.tx[S.tx.length - 1] || {}).id;
+    if (savedId != null && body.type === '지출') {
+      if (!body.is_fixed && fxLinks()[savedId] !== undefined) await setFxLinks({ [savedId]: null });
+      else if (body.is_fixed && txDraft.fxLink !== undefined && txDraft.fxLink !== txDraft.fxLink0) {
+        let fid = txDraft.fxLink;
+        if (fid === 'new') fid = (await newFixedFrom(memoName(body) || body.category, body)).id;
+        await setFxLinks({ [savedId]: fid });
+      }
+    }
+    if (txDraft.fxLink === undefined && body.type === '지출' && body.is_fixed && !wasFixed && !fixedItemsFor(body, fxItems).length && fxItems.length) await linkFixed(S.tx.find(x => x.id === (S.edit.tx || (S.tx[S.tx.length - 1] || {}).id)) || body);
+    else if (txDraft.fxLink === undefined && body.type === '지출' && body.is_fixed && !wasFixed && !fixedItemsFor(body, fxItems).length) {
       const name = memoName(body).replace(/\d+월(-?\d+건)?/g, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/[-\s]+$/, '').trim() || body.category;
       try {
         const fr = await api('fixed', { method: 'POST', body: { name, amount, category: body.category, is_active: true } });
@@ -5933,8 +5959,38 @@ function openFx(id) {
       : r.manual ? '직접 입력한 금액이에요. 비우고 저장하면 예상 금액으로 돌아가요.'
       : `아직 확인된 출금이 없어서 ${W(r.exp.amount)}(${r.exp.avg ? `최근 ${r.exp.avg}달 평균` : '예상'})로 계산 중이에요.`;
   }
+  paintFxLinks();
   openSheet('#sh-fx');
 }
+// 고정지출 화면: 이번 달 이 고정지출에 연결된 내역 (끊기·더 연결하기)
+function fxLinkedTx(f) {
+  const { start, end } = cycleRange(S.cycle), items = S.fixed.filter(x => x.is_active !== false);
+  return S.tx.filter(t => t.type === '지출' && t.is_fixed && t.date >= start && t.date <= end && fixedItemsFor(t, items).some(x => x.id === f.id));
+}
+function paintFxLinks() {
+  const f = S.edit.fx ? S.fixed.find(x => x.id === S.edit.fx) : null;
+  $('#f-links').classList.toggle('hidden', !f); if (!f) return;
+  const list = fxLinkedTx(f);
+  $('#f-links-t').textContent = `${cycleTitle(S.cycle)} 연결된 내역`;
+  $('#f-links-list').innerHTML = list.length ? list.map(t => `<div class="fl-row"><span class="grow"><b>${esc(memoName(t) || t.category)}</b><small>${fmtMD(t.date)} · ${esc(t.payment || '')}</small></span><span class="num">${W(t.amount)}</span><button type="button" class="fl-cut" data-fx-cut="${t.id}">연결 끊기</button></div>`).join('')
+    : '<div class="sub" style="font-size:13px;padding:6px 0 4px">아직 연결된 내역이 없어요</div>';
+}
+document.addEventListener('click', async e => {
+  const cut = e.target.closest('[data-fx-cut]');
+  if (cut) { await setFxLinks({ [+cut.dataset.fxCut]: 0 }); paintFxLinks(); return toast('연결을 끊었어요. 아래 \'연결 안 된 고정지출\'에 보여요'); }
+  if (!e.target.closest('#f-link-add')) return;
+  const f = S.fixed.find(x => x.id === S.edit.fx); if (!f) return;
+  const { start, end } = cycleRange(S.cycle), have = new Set(fxLinkedTx(f).map(t => t.id));
+  const cand = S.tx.filter(t => t.type === '지출' && t.date >= start && t.date <= end && !have.has(t.id))
+    .map(t => ({ t, s: nameSim(memoName(t) || t.category, f.name) + (t.is_fixed ? 0.3 : 0), d: Math.abs(t.amount - (Number(f.amount) || 0)) }))
+    .sort((a, b) => b.s - a.s || a.d - b.d).slice(0, 40);
+  if (!cand.length) return toast('이번 달 지출 내역이 없어요');
+  const k = await openPick({ title: `'${f.name}'에 연결할 내역`, groups: [{ t: '', items: cand.map(x => ({ k: String(x.t.id), ic: false, label: `${fmtMD(x.t.date)} ${memoName(x.t) || x.t.category}`, right: W(x.t.amount) })) }] });
+  if (!k) return;
+  const t = S.tx.find(x => String(x.id) === k); if (!t) return;
+  if (!t.is_fixed) { t.is_fixed = true; api('transactions', { method: 'PATCH', body: { id: t.id, is_fixed: true } }).catch(err => toast('저장 실패: ' + err.message)); }
+  await setFxLinks({ [t.id]: f.id }); paintFxLinks(); toast('연결했어요');
+});
 function setFxCycle(month) {
   const sel = $('#f-month');
   if (!sel.options.length) sel.innerHTML = Array.from({ length: 12 }, (_, k) => `<option value="${k + 1}">매년 ${k + 1}월에 나가요</option>`).join('');
@@ -5961,6 +6017,15 @@ async function saveFx() {
   try {
     if (S.edit.fx) {   // 화면 먼저 바꾸고 저장은 뒤에서 (실패하면 되돌림)
       const f = S.fixed.find(x => x.id === S.edit.fx), old = { ...f };
+      if (body.name !== old.name) {   // 이름을 바꿔도 연결이 끊기지 않게: 지금 이름으로 맞던 내역을 직접 연결로 바꿔 두고, 문자 이름 규칙도 옮겨요
+        const items = S.fixed.filter(x => x.is_active !== false), map = {};
+        S.tx.forEach(t => { if (t.type === '지출' && t.is_fixed && fxLinks()[t.id] === undefined) { const c = fixedItemsFor(t, items); if (c.length === 1 && c[0].id === f.id) map[t.id] = f.id; } });
+        const st = { ...mySettings() }, al = { ...(st.fixedAliases || {}) };
+        if (al[old.name]) { al[body.name] = [...new Set([...(al[body.name] || []), ...al[old.name], old.name])]; delete al[old.name]; }
+        else al[body.name] = [...new Set([...(al[body.name] || []), old.name])];
+        st.fixedAliases = al; S.profile.settings = st;
+        setFxLinks(map);
+      }
       const actual = $('#f-actual-box').classList.contains('hidden') ? null : digits($('#f-actual').value);
       Object.assign(f, body); closeSheets(); _fxCache.clear(); render(); toast('저장했어요');
       try {
@@ -6024,34 +6089,57 @@ function openCat(id) {
   openSheet('#sh-cat');
 }
 // 고정지출 목록과 이름이 달라 못 찾았을 때: 어느 고정지출인지 고르게 해요 (고르면 같은 이름은 앞으로 자동으로 연결)
-async function linkFixed(t) {
-  const name = memoName(t) || t.category; if (!name) return;
+const fxLinks = () => ((S.profile || {}).settings || {}).fixedLinks || {};
+// 연결 바꾸기: { 내역id: 고정지출id | 0(연결 안 함) | null(자동으로) } — 화면 먼저, 저장은 뒤에서
+async function setFxLinks(map) {
+  const settings = { ...mySettings() }, links = { ...(settings.fixedLinks || {}) };
+  Object.entries(map).forEach(([k, v]) => { if (v === null || v === undefined) delete links[k]; else links[k] = v; });
+  const keys = Object.keys(links); if (keys.length > 600) keys.slice(0, keys.length - 600).forEach(k => delete links[k]);
+  settings.fixedLinks = links; S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
+  _fxCache.clear(); render();
+  await api('profiles', { method: 'PATCH', body: { settings } }).catch(e => toast('저장 실패: ' + e.message));
+}
+// 이름이 얼마나 비슷한지 (두 글자 묶음이 겹치는 비율)
+function nameSim(a, b) {
+  a = normName(a); b = normName(b); if (!a || !b) return 0;
+  if (a.includes(b) || b.includes(a)) return 1;
+  const bg = x => new Set(Array.from({ length: Math.max(0, x.length - 1) }, (_, k) => x.slice(k, k + 2)));
+  const A = bg(a), B = bg(b); if (!A.size || !B.size) return 0;
+  let n = 0; A.forEach(x => { if (B.has(x)) n++; }); return n / Math.min(A.size, B.size);
+}
+// 어느 고정지출에 연결할지 고르기: 이름 비슷한 것 먼저, 이름 왼쪽 · 금액 회색 오른쪽
+function fxPick(name, amount, cur, title) {
   const items = S.fixed.filter(f => f.is_active !== false);
-  const k = await openPick({ title: `'${name}'은 어느 고정지출인가요?`, desc: '고르면 앞으로 같은 이름도 여기로 연결해요', groups: [
-    { t: '', items: items.map(f => ({ k: String(f.id), ic: false, label: `${f.name} · ${W(Number(f.amount) || 0)}` })) },
-    { t: '', items: [{ k: 'new', ic: false, label: `＋ '${name}' 새 고정지출로 추가` }] }] });
+  const sc = items.map(f => ({ f, s: nameSim(name, f.name), d: Math.abs((Number(f.amount) || 0) - (amount || 0)) }));
+  const near = sc.filter(x => x.s >= 0.5).sort((a, b) => b.s - a.s || a.d - b.d), rest = sc.filter(x => x.s < 0.5).sort((a, b) => a.d - b.d);
+  const row = x => ({ k: String(x.f.id), ic: false, label: x.f.name, right: W(Number(x.f.amount) || 0) });
+  return openPick({ title: title || `'${name}'은 어느 고정지출인가요?`, cur: cur != null ? String(cur) : undefined, groups: [
+    { t: near.length ? '이름이 비슷해요' : '', items: near.map(row) },
+    { t: near.length && rest.length ? '다른 고정지출' : '', items: rest.map(row) },
+    { t: '', items: [{ k: 'new', ic: false, label: `＋ '${name}' 새 고정지출로 추가` }, { k: '0', ic: false, label: '어느 것도 아니에요 (연결 안 함)' }] }] });
+}
+async function newFixedFrom(name, t) {
+  const body = { name: String(name).slice(0, 30), amount: t.amount, category: t.category || '기타', is_active: true };
+  const r = await api('fixed', { method: 'POST', body });
+  const f = r && r[0] ? r[0] : { id: Date.now(), ...body }; S.fixed.push(f); return f;
+}
+// 내역 → 고정지출 연결 (목록에 없는 고정지출을 눌렀을 때)
+async function linkFixed(t) {
+  const name = memoName(t) || t.category; if (!name || !t.id) return;
+  const k = await fxPick(name, t.amount);
   if (!k) return;
   try {
-    let f;
-    if (k === 'new') {
-      const r = await api('fixed', { method: 'POST', body: { name: name.slice(0, 30), amount: t.amount, category: t.category, is_active: true } });
-      f = r && r[0] ? r[0] : { id: Date.now(), name, amount: t.amount, category: t.category, is_active: true }; S.fixed.push(f);
-    } else {
-      f = items.find(x => String(x.id) === k); if (!f) return;
-      if (!memoName(t) && t.id) {   // 이름 없이 넣은 내역: 이 내역에 고정지출 이름을 붙여요 (카테고리 이름을 기억하면 다른 내역까지 묶여서)
-        const memo = f.name + (memoTime(t) ? ' · ' + memoTime(t) : '');
-        t.memo = memo; t.is_fixed = true; _fxCache.clear(); render();
-        await api('transactions', { method: 'PATCH', body: { id: t.id, memo, is_fixed: true } });
-        toast(`'${f.name}' 고정지출로 연결했어요`); return;
-      }
+    if (k === '0') { await setFxLinks({ [t.id]: 0 }); return toast('연결하지 않고 두었어요'); }
+    const f = k === 'new' ? await newFixedFrom(name, t) : S.fixed.find(x => String(x.id) === k); if (!f) return;
+    if (!t.is_fixed) { t.is_fixed = true; api('transactions', { method: 'PATCH', body: { id: t.id, is_fixed: true } }).catch(() => {}); }
+    await setFxLinks({ [t.id]: f.id });
+    // 앞으로 문자로 같은 이름이 오면 자동으로 (서버가 이름 규칙 fixedAliases 를 씀)
+    if (memoName(t) && nameSim(memoName(t), f.name) < 1) {
       const settings = { ...mySettings() }, al = { ...(settings.fixedAliases || {}) };
-      al[f.name] = [...new Set([...(al[f.name] || []), name])].slice(-20); settings.fixedAliases = al;
-      S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
-      _fxCache.clear(); render();
-      await api('profiles', { method: 'PATCH', body: { settings } });
+      al[f.name] = [...new Set([...(al[f.name] || []), memoName(t)])].slice(-20); settings.fixedAliases = al;
+      S.profile.settings = settings; api('profiles', { method: 'PATCH', body: { settings } }).catch(() => {});
     }
-    if (!t.is_fixed && t.id) { await api('transactions', { method: 'PATCH', body: { id: t.id, is_fixed: true } }); t.is_fixed = true; }
-    _fxCache.clear(); render(); toast(`'${f.name}' 고정지출로 연결했어요`);
+    toast(`'${f.name}' 고정지출로 연결했어요`);
   } catch (e) { toast('저장 실패: ' + e.message); }
 }
 document.addEventListener('click', e => {
@@ -6059,6 +6147,24 @@ document.addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation();
   const t = S.tx.find(x => String(x.id) === w.dataset.fxlink); if (t) linkFixed(t);
 }, true);
+function paintFxLink() {
+  const on = $('#t-fixed').checked && S.fixed.some(f => f.is_active !== false), v = txDraft.fxLink;
+  $('#t-fx-link').classList.toggle('hidden', !on);
+  const f = v ? S.fixed.find(x => x.id === v) : null;
+  $('#t-fx-link-v').textContent = v === 'new' ? '새로 추가' : f ? f.name : v === 0 ? '연결 안 함' : '고르기';
+  $('#t-fx-link-v').classList.toggle('empty', !f && v !== 'new');
+}
+async function pickTxFx() {
+  const name = $('#t-memo').value.trim() || txDraft.category || '이 내역';
+  const k = await fxPick(name, digits($('#t-amount').value), txDraft.fxLink, '어느 고정지출에 연결할까요?');
+  if (k) txDraft.fxLink = k === 'new' ? 'new' : +k;
+  paintFxLink();
+}
+document.addEventListener('change', e => {
+  if (e.target.id !== 't-fixed') return;
+  if (e.target.checked && S.fixed.some(f => f.is_active !== false)) pickTxFx(); else paintFxLink();
+});
+document.addEventListener('click', e => { if (e.target.closest('#t-fx-link')) pickTxFx(); });
 // '내 계좌끼리 옮긴 돈'으로 바꾸면: 같은 이름은 앞으로 자동으로 빼고(settings.moveNames), 이미 있는 같은 이름도 같이 바꿀지 물어봐요
 async function rememberMove(name, selfId) {
   name = String(name || '').trim(); if (!name || name.length > 30) return;
@@ -8346,7 +8452,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v242';
+const APP_VER = 'gagyebu-v243';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
