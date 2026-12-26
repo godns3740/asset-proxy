@@ -356,6 +356,10 @@ export default async function handler(req, res) {
       && ((p.kind === '출금' && (!pre.fromBank || p.bank === pre.fromBank)) || (p.kind === '입금' && (!pre.toBank || p.bank === pre.toBank)));
     if (isPre) return res.status(200).json({ ok: true, ignored: true, message: `미리 옮겨두기 ${won(p.amount)} (${p.merchant}) · 기록 안 함${syncMsg}` });
 
+    // 내 계좌끼리 옮긴 돈으로 등록한 이름 (앱에서 '내 계좌끼리 옮긴 돈'으로 기억): 기록하지 않음
+    const moveNames = (profile.settings.moveNames || []).map(norm);
+    if (!refundOf && moveNames.includes(norm(p.merchant))) return res.status(200).json({ ok: true, ignored: true, message: `내 계좌 이동 ${won(p.amount)} (${p.merchant}) · 기록 안 함${syncMsg}` });
+
     // 내 계좌끼리 옮긴 돈은 수입/지출이 아니므로 기록하지 않습니다.
     if (p.isSelfTransfer && !selfHit && !refundOf) {
       const what = p.isSafebox ? (p.kind === '출금' ? '세이프박스에 넣음' : '세이프박스에서 꺼냄') : '내 계좌 이체';
