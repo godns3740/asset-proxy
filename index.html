@@ -357,6 +357,19 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm{position:fixed;inset:0;z-index:300;background:rgba(6,7,10,.985);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(var(--safe-b) + 24px);text-align:center;animation:mmIn .3s ease both;overflow:hidden}
 @keyframes mmIn{from{opacity:0}}
 .mm-out{animation:mmOut .25s ease both}
+.bb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 4px}
+.bb-tile{background:var(--surface2);border-radius:16px;padding:14px 14px 12px;min-width:0}
+.bb-tile.next:not(.empty){background:color-mix(in srgb,var(--accent) 16%,var(--surface2))}
+.bb-k{font-size:13px;color:var(--sub,var(--muted));font-weight:600}
+.bb-k b{color:var(--text)}
+.bb-dd{display:inline-block;font-size:11px;font-weight:700;color:var(--accent);margin-left:2px}
+.bb-v{font-size:21px;font-weight:700;letter-spacing:-.03em;margin-top:6px;word-break:keep-all}
+.bb-s{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.45;word-break:keep-all}
+.bb-tile.empty .bb-s{margin-top:8px}
+/* 바텀시트가 열려 있으면 뒤 화면은 스크롤되지 않게 */
+html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
+.sheet{overscroll-behavior:contain}
+#scrim{touch-action:none}
 .cd-found-h{margin:22px 4px 8px;font-size:15px;font-weight:700}
 .cd-found-h span{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:2px}
 .cd-row.found{opacity:.85}
@@ -3535,10 +3548,27 @@ function cardKeyOf(t, owner) {
   if (!GENERIC_CARD[t.payment] || looksXfer(t)) return null;
   const raw = t.card || t.payment;
   if (!raw) return null;
-  const c = cardsOf(owner)[raw] || {};
+  const all = cardsOf(owner), c = all[raw] || {};
   if (c.same) return c.same;
   if (!t.card && c.issuer) return realCardKey(owner, c) || raw;
+  // 등록 안 된 이름(예: 알림의 '하나카드 (1234)')인데 같은 카드사·같은 종류로 등록한 카드가 하나뿐이면 그 카드로
+  if (t.card && !all[raw]) { const k = regCardFor(owner, all, raw, GENERIC_CARD[t.payment]); if (k) return k; }
   return raw;
+}
+const _regCards = new WeakMap();
+const issNorm = x => String(x || '').replace(/\(주\)|주식회사|\s/g, '').replace(/카드$/, '').replace(/^국민/, 'KB국민').replace(/^KB$/, 'KB국민').replace(/^비씨$/, 'BC');
+function regCardFor(owner, all, raw, kind) {
+  let reg = _regCards.get(all);
+  if (!reg) {
+    reg = Object.keys(all).filter(k => all[k] && !all[k].same && !all[k].hidden && !GENERIC_CARD[k]).map(k => {
+      const m = /^(.*?)(?: 체크)?(?: \((\d{4})\))?$/.exec(k) || [];
+      return { k, iss: issNorm(all[k].issuer || m[1]), last4: all[k].last4 || m[2] || '', kind: all[k].kind || '' };
+    });
+    _regCards.set(all, reg);
+  }
+  const m = /^(.*?)(?: 체크)?(?: \((\d{4})\))?$/.exec(raw) || [], iss = issNorm(m[1]), l4 = m[2] || '';
+  const hit = reg.filter(r => r.iss && r.iss === iss && (!r.kind || !kind || r.kind === kind) && (!r.last4 || !l4 || r.last4 === l4));
+  return hit.length === 1 ? hit[0].k : null;
 }
 // 카드사·끝 4자리: 알림에서 찾은 이름(예: '삼성카드 (1234)', '카카오뱅크 체크 (1385)')에서 읽고, 직접 고친 값이 있으면 그걸로
 // 예전 묶음(체크카드/신용카드)에 적어 둔 이름·끝 4자리가 이 카드로 합쳐졌으면 그 값도 같이 (직접 적은 게 우선)
@@ -3692,6 +3722,17 @@ function cardNotes(c) {
     credit && limit ? `<div class="cd-note">한도 <span class="nw">${manW(limit)}</span> 중 <span class="nw">${Math.round(c.spent / limit * 100)}% 썼어요</span></div>` : '',
   ].join('');
 }
+// 신용카드: 다음 결제 / 지난 결제를 크게 (카드 화면 위쪽)
+function cardBillBox(c, mine) {
+  const dd = d => { const n = Math.round((Date.parse(d) - Date.parse(today())) / 864e5); return n === 0 ? '오늘' : n === 1 ? '내일' : n > 0 ? `D-${n}` : ''; };
+  const next = c.bill
+    ? `<div class="bb-tile next"><div class="bb-k">다음 결제 <b>${mdOf(c.bill.pay)}</b> <span class="bb-dd">${dd(c.bill.pay)}</span></div><div class="bb-v num">약 ${W(c.bill.amount)}</div><div class="bb-s">${mdOf(c.bill.from)} ~ ${mdOf(c.bill.to)} 쓴 돈</div></div>`
+    : `<div class="bb-tile next empty"><div class="bb-k">다음 결제</div><div class="bb-s">${mine ? '아래 <b>결제일</b>을 정하면 다음에 낼 카드값을 미리 계산해요' : '결제일이 아직 없어요'}</div></div>`;
+  const last = c.paid
+    ? `<div class="bb-tile"><div class="bb-k">✓ 지난 결제 <b>${mdOf(c.paid.date)}</b></div><div class="bb-v num">${W(c.paid.amount)}</div><div class="bb-s">통장에서 빠져나갔어요</div></div>`
+    : `<div class="bb-tile empty"><div class="bb-k">지난 결제</div><div class="bb-s">${mine ? '아래 <b>통장에 찍히는 카드값</b>을 고르면 빠져나간 날·금액이 보여요' : '기록이 없어요'}</div></div>`;
+  return `<div class="bb">${next}${last}</div>`;
+}
 // 결제일을 안 적었으면 지난 내역에서 카드 대금이 빠져나간 날로 짐작 (예전엔 통장 출금으로 기록됐을 수 있어서)
 function guessPayDay(owner, issuer) {
   const co = issuer ? issuer.replace(/카드$/, '') : '(?:현대|삼성|신한|KB국민|국민|롯데|하나|우리|BC|비씨|NH농협|농협)';
@@ -3708,7 +3749,7 @@ function paintCardSheet() {
   const conf = cardsOf(owner)[key] || {}, info = cardInfo(key, owner), credit = cardEdit.kind === 'credit';
   $('#cd-title').textContent = cardTitle(key, owner);
   $('#cd-sum').innerHTML = `<div class="cd-hd"><span class="cd-ic ${credit ? 'credit' : ''}">${GENERIC_CARD[key] && !info.issuer && !conf.name ? '💳' : cardIc(info.issuer || conf.name || key)}</span>
-    <div><div class="cd-hd-t">${+today().slice(5, 7)}월에 쓴 돈</div><div class="cd-hd-v num">${W(c.spent || 0)}</div></div></div>${cardNotes({ ...c, kind: cardEdit.kind })}`;
+    <div><div class="cd-hd-t">${+today().slice(5, 7)}월에 쓴 돈</div><div class="cd-hd-v num">${W(c.spent || 0)}</div></div></div>${credit ? cardBillBox(c, mine) : ''}${cardNotes({ ...c, kind: cardEdit.kind, bill: credit ? null : c.bill, paid: credit ? null : c.paid })}`;
   const val = (id, v, ph) => { const el = $(id); el.textContent = v || ph; el.classList.toggle('cs-none', !v); };
   val('#cs-v-name', conf.name, mine ? '이름 짓기' : '-');
   val('#cs-v-issuer', [info.issuer, info.last4 ? `끝 ${info.last4}` : ''].filter(Boolean).join(' · '), mine ? '고르기' : '-');
@@ -5385,7 +5426,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && mdResolve)
 let sheetOpener = null;
 function openSheet(id) {
   const sh = $(id), kb = document.activeElement && document.activeElement !== document.body && document.activeElement.matches(':focus-visible');
-  sheetOpener = document.activeElement; $('#scrim').classList.add('open'); sh.classList.add('open');
+  sheetOpener = document.activeElement; $('#scrim').classList.add('open'); sh.classList.add('open'); document.documentElement.classList.add('sheet-lock');
   if (kb) { sh.setAttribute('tabindex', '-1'); setTimeout(() => sh.focus({ preventScroll: true }), 50); }   // 키보드로 열었으면 시트 안으로
 }
 // 시트를 아래로 끌어서 닫기: 손잡이·제목에서, 또는 시트가 맨 위까지 스크롤된 상태에서 아래로 끌면 따라 내려오고, 충분히 내리면 닫힘
@@ -5564,7 +5605,9 @@ $('#t-amount').addEventListener('input', () => { const a = $('.t-amt'); if (!a |
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') hide(); });
   document.addEventListener('focusin', e => { if (e.target !== inp && e.target.matches('input:not([type=checkbox]):not([type=radio]), textarea') && !kp.classList.contains('hidden')) hide(); });
 })();
-function closeSheets() { window.kpHide && window.kpHide(); $('#scrim').classList.remove('open'); $$('.sheet').forEach(s => s.classList.remove('open')); const back = sheetOpener; sheetOpener = null; const ae = document.activeElement; if (ae && ae.closest && (ae.closest('.sheet') || ae === document.body || !back)) ae.blur(); if (back && back.matches && document.contains(back) && back.matches('button, a, [tabindex]') && document.documentElement.dataset.kb) setTimeout(() => { if (!document.querySelector('.sheet.open')) back.focus({ preventScroll: true }); }, 320); }
+// 시트가 다른 길로 닫혀도(끌어 내리기 등) 뒤 화면 스크롤을 다시 풀어요
+setInterval(() => { if (document.documentElement.classList.contains('sheet-lock') && !document.querySelector('.sheet.open')) document.documentElement.classList.remove('sheet-lock'); }, 500);
+function closeSheets() { window.kpHide && window.kpHide(); document.documentElement.classList.remove('sheet-lock'); $('#scrim').classList.remove('open'); $$('.sheet').forEach(s => s.classList.remove('open')); const back = sheetOpener; sheetOpener = null; const ae = document.activeElement; if (ae && ae.closest && (ae.closest('.sheet') || ae === document.body || !back)) ae.blur(); if (back && back.matches && document.contains(back) && back.matches('button, a, [tabindex]') && document.documentElement.dataset.kb) setTimeout(() => { if (!document.querySelector('.sheet.open')) back.focus({ preventScroll: true }); }, 320); }
 
 function amountInput(el) { el.addEventListener('input', () => { const n = digits(el.value); el.value = n ? n.toLocaleString('ko-KR') : ''; }); }
 
@@ -8303,7 +8346,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v241';
+const APP_VER = 'gagyebu-v242';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
