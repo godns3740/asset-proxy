@@ -357,6 +357,10 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm{position:fixed;inset:0;z-index:300;background:rgba(6,7,10,.985);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(var(--safe-b) + 24px);text-align:center;animation:mmIn .3s ease both;overflow:hidden}
 @keyframes mmIn{from{opacity:0}}
 .mm-out{animation:mmOut .25s ease both}
+#netbar{position:fixed;left:0;right:0;top:0;height:3px;z-index:9999;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(90deg,transparent,var(--accent),transparent);background-size:40% 100%;background-repeat:no-repeat;animation:netbar 1s linear infinite}
+#netbar.on{opacity:1}
+@keyframes netbar{from{background-position:-40% 0}to{background-position:140% 0}}
+button:active:not(:disabled),.row:active{opacity:.72;transition:opacity 0s}
 .fx-gh{display:flex;align-items:center;gap:6px;margin:22px 4px 8px;font-size:15px}
 .fx-gh:first-child{margin-top:4px}
 .fx-gh b{font-weight:700}
@@ -2452,7 +2456,19 @@ function cachePatchTx(b) {
   let hit = false; Object.values(c.data.people || {}).forEach(p => (p.tx || []).forEach(t => { if (t.id === b.id) { Object.assign(t, b); hit = true; } }));
   if (hit) saveBootCache(JSON.stringify(c.data));
 }
+// 서버에 다녀오는 동안 화면 맨 위에 얇은 진행 줄 (멈춘 것처럼 보이지 않게)
+const NET = { n: 0, t: null };
+function netBusy(d) {
+  NET.n = Math.max(0, NET.n + d);
+  const bar = document.getElementById('netbar') || (() => { const b = document.createElement('div'); b.id = 'netbar'; document.body.appendChild(b); return b; })();
+  clearTimeout(NET.t);
+  if (NET.n) NET.t = setTimeout(() => bar.classList.add('on'), 120); else bar.classList.remove('on');
+}
 async function api(path, opts = {}) {
+  netBusy(1);
+  try { return await api0(path, opts); } finally { netBusy(-1); }
+}
+async function api0(path, opts = {}) {
   const b = opts.body, txPatch = opts.method === 'PATCH' && /^transactions(\?|$)/.test(path) && b && !Array.isArray(b) && b.id != null;
   const key = txPatch ? Math.random().toString(36).slice(2) : null;
   if (txPatch) pendWrite([...pendRead(), { k: key, at: Date.now(), b }]);
@@ -5757,8 +5773,11 @@ async function saveTx() {
 }
 async function deleteTx() {
   if (!S.edit.tx || !(await ask({ title: '이 내역을 삭제할까요?', body: '삭제하면 되돌릴 수 없어요.', ok: '삭제', danger: true }))) return;
-  try { await api('transactions?id=' + S.edit.tx, { method: 'DELETE' }); S.tx = S.tx.filter(t => t.id !== S.edit.tx); closeSheets(); render(); toast('삭제했어요'); }
-  catch (e) { toast('삭제 실패: ' + e.message); }
+  // 화면 먼저 (바로 사라지게) → 저장은 뒤에서, 실패하면 되돌림
+  const id = S.edit.tx, t = S.tx.find(x => x.id === id);
+  S.tx = S.tx.filter(x => x.id !== id); closeSheets(); _fxCache.clear(); render(); toast('삭제했어요');
+  try { await api('transactions?id=' + id, { method: 'DELETE' }); }
+  catch (e) { if (t && !S.tx.some(x => x.id === id)) S.tx.push(t); _fxCache.clear(); render(); toast('삭제 실패: ' + e.message); }
 }
 
 function openFx(id) {
@@ -5808,11 +5827,17 @@ async function saveFx() {
   const body = { name, amount, category: $('#f-cat').value.trim() || '기타', is_active: $('#f-active').checked };
   const yearMonth = $('#f-month').classList.contains('hidden') ? 0 : +$('#f-month').value;
   try {
-    if (S.edit.fx) {
-      const f = S.fixed.find(x => x.id === S.edit.fx);
-      await api('fixed', { method: 'PATCH', body: { id: S.edit.fx, ...body } }); Object.assign(f, body);
-      await saveFxYearly(f.id, yearMonth);
-      await saveFixedActual(f, $('#f-actual-box').classList.contains('hidden') ? null : digits($('#f-actual').value));
+    if (S.edit.fx) {   // 화면 먼저 바꾸고 저장은 뒤에서 (실패하면 되돌림)
+      const f = S.fixed.find(x => x.id === S.edit.fx), old = { ...f };
+      const actual = $('#f-actual-box').classList.contains('hidden') ? null : digits($('#f-actual').value);
+      Object.assign(f, body); closeSheets(); _fxCache.clear(); render(); toast('저장했어요');
+      try {
+        await api('fixed', { method: 'PATCH', body: { id: f.id, ...body } });
+        await saveFxYearly(f.id, yearMonth);
+        await saveFixedActual(f, actual);
+        _fxCache.clear(); render();
+      } catch (e) { Object.assign(f, old); _fxCache.clear(); render(); toast('저장 실패: ' + e.message); }
+      return;
     }
     else { const r = await api('fixed', { method: 'POST', body }); const nf = r && r[0] ? r[0] : { id: Date.now(), ...body }; S.fixed.push(nf); if (yearMonth && r && r[0]) await saveFxYearly(nf.id, yearMonth); }
     closeSheets(); render(); toast('저장했어요');
@@ -5838,8 +5863,10 @@ async function saveFixedActual(f, amount) {
 }
 async function deleteFx() {
   if (!S.edit.fx || !(await ask({ title: '이 고정지출을 삭제할까요?', body: '지난 내역은 그대로 남아요.', ok: '삭제', danger: true }))) return;
-  try { await api('fixed?id=' + S.edit.fx, { method: 'DELETE' }); S.fixed = S.fixed.filter(f => f.id !== S.edit.fx); closeSheets(); render(); toast('삭제했어요'); }
-  catch (e) { toast('삭제 실패: ' + e.message); }
+  const id = S.edit.fx, f = S.fixed.find(x => x.id === id);
+  S.fixed = S.fixed.filter(x => x.id !== id); closeSheets(); _fxCache.clear(); render(); toast('삭제했어요');
+  try { await api('fixed?id=' + id, { method: 'DELETE' }); }
+  catch (e) { if (f) S.fixed.push(f); _fxCache.clear(); render(); toast('삭제 실패: ' + e.message); }
 }
 
 let catColorDraft = PALETTE[0];
@@ -5957,8 +5984,9 @@ async function deleteCat() {
   if (!c) return;
   const n = S.tx.filter(t => t.category === c.name).length;
   if (!(await ask({ title: `'${c.name}' 카테고리를 삭제할까요?`, body: n ? `이 카테고리로 정리한 내역 ${n}건은 그대로 남아요.` : '', ok: '삭제', danger: true }))) return;
-  try { await api('categories?id=' + c.id, { method: 'DELETE' }); S.cats = S.cats.filter(x => x.id !== c.id); closeSheets(); render(); toast('삭제했어요'); }
-  catch (e) { toast('삭제 실패: ' + e.message); }
+  S.cats = S.cats.filter(x => x.id !== c.id); closeSheets(); render(); toast('삭제했어요');
+  try { await api('categories?id=' + c.id, { method: 'DELETE' }); }
+  catch (e) { S.cats.push(c); render(); toast('삭제 실패: ' + e.message); }
 }
 
 // ─── 잠금 ────────────────────────────────────────────────────
@@ -8161,7 +8189,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v233';
+const APP_VER = 'gagyebu-v234';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
