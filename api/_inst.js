@@ -86,3 +86,15 @@ export function applyMyCards(tx, text, inst, cards) {
 
 /** 신용카드 카드값이 실제로 빠져나간 알림인지 (예정·청구 안내는 아님) */
 export const billPaidText = text => /출금|납부(?:되|완료)|결제(?:되었|완료)|빠져/.test(text) && !/예정|청구\s*(?:금액|서|내역)|안내/.test(text);
+
+// 통장에서 빠져나가는 신용카드 카드값처럼 보이는 이름 → 카드사 이름 (모르면 '카드', 아니면 '')
+//  예: '신한카드', '삼성카드(주)', 'KB카드결제', '현대카드 자동이체', '카드대금'
+const CARD_CO = /(신한|삼성|현대|롯데|하나|우리|비씨|BC|KB국민|KB|국민|NH농협|농협|NH|씨티|IBK|기업|광주|전북|제주|수협|카카오|토스|케이뱅크)\s*카드/i;
+export function cardBillName(name) {
+  const n = String(name || '').replace(/\s+/g, ' ').trim();
+  if (!n || n.length > 30) return '';
+  const m = CARD_CO.exec(n);
+  if (m) return instOfCard(m[0]) || m[0].replace(/\s+/g, '');
+  if (/카드\s*(대금|결제|값|이용대금|청구)/.test(n)) return '카드';
+  return '';
+}
