@@ -3800,7 +3800,7 @@ function dateCard(t, done, total) {
     <div class="rv-card">
       <div class="rv-tag">📅 날짜 확인 · ${n}건</div>
       <div class="rf-q" style="margin-top:10px">캡처 순서대로 날짜를 확인해 주세요</div>
-      <div class="rf-note" style="margin:-4px 0 12px">캡처 맨 위에 있어서 날짜가 안 보였던 내역이에요. 추정한 날짜를 넣어 뒀으니, 캡처 화면과 비교해서 다른 것만 고쳐 주세요</div>
+      <div class="rf-note" style="margin:-4px 0 12px">캡처 맨 위에 있어서 날짜가 안 보였던 내역이에요. 앞 캡처에서 이어지는 날짜를 넣어 뒀으니, 캡처 화면과 비교해서 다른 것만 고쳐 주세요</div>
       <div id="dq-inline">${dateListHtml()}</div>
       <div class="rf-actions">
         <button class="btn ghost" data-dq-later-all>나중에</button>
@@ -3813,16 +3813,28 @@ function dqTagOrder(t) {
   const m = /:(\d+)-(\d+)$/.exec(String(t.subcategory || ''));
   return m ? [+m[1], +m[2]] : [0, 0];
 }
+// 이미 저장한 내역: 같이 저장된 바로 앞 내역(앞 캡처의 마지막 줄)의 날짜를 제안해요. 저장은 사람이 확인하고 눌러요
+function dqSuggest(t) {
+  const scan = S.tx.filter(x => x.via === 'scan' && Math.abs(x.id - t.id) < 400).sort((a, b) => a.id - b.id), i = scan.findIndex(x => x.id === t.id);
+  if (i < 0) return null;
+  let p = i - 1; while (p >= 0 && isDateCheck(scan[p])) p--;
+  let n = i + 1; while (n < scan.length && isDateCheck(scan[n])) n++;
+  const prev = scan[p], next = scan[n];
+  if (!prev || t.id - prev.id > i - p + 1 || (prev.source || '') !== (t.source || '')) return null;   // 같이 저장된 같은 은행 내역일 때만
+  if (next && next.date > prev.date) return null;   // 최신순으로 이어지지 않으면 제안하지 않음
+  return prev.date <= today() ? prev.date : null;
+}
 function dateListHtml() {
   const list = dateQueue().slice().sort((a, b) => { const x = dqTagOrder(a), y = dqTagOrder(b); return x[0] - y[0] || x[1] - y[1] || a.id - b.id; });
   if (!list.length) return '';
+  const sug = {}; list.forEach(t => { sug[t.id] = dqSuggest(t) || t.date; });
   const groups = []; list.forEach(t => { const k = String(t.subcategory || ''); let g = groups[groups.length - 1]; if (!g || g.k !== k) groups.push(g = { k, items: [] }); g.items.push(t); });
   return groups.map((g, gi) => `
     <div class="dql-g">
       <div class="dql-h"><b>${g.k.includes(':') ? `${dqTagOrder(g.items[0])[1] + 1}번째 캡처` : '날짜를 모른 내역'}</b><span>${g.items.length}건</span>
-        ${g.items.length > 1 ? `<label class="dql-all">모두 <input type="date" data-dql-g="${gi}" value="${esc(g.items[0].date)}"></label>` : ''}</div>
+        ${g.items.length > 1 ? `<label class="dql-all">모두 <input type="date" data-dql-g="${gi}" value="${esc(sug[g.items[0].id])}"></label>` : ''}</div>
       ${g.items.map(t => `<div class="dql-r"><span class="dql-n"><b>${esc(memoName(t) || t.category)}</b><em><span class="dql-a num ${t.type === '수입' ? 'up' : ''}">${t.type === '수입' ? '+' : '-'}${W(t.amount)}</span>${memoTime(t) ? ' · ' + memoTime(t) : ''}</em></span>
-        <input type="date" data-dql-id="${t.id}" data-dql-gi="${gi}" value="${esc(t.date)}"></div>`).join('')}
+        <input type="date" data-dql-id="${t.id}" data-dql-gi="${gi}" value="${esc(sug[t.id])}"></div>`).join('')}
     </div>`).join('');
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-dq-later-all]')) { dateQueue().forEach(t => S.rvSkip.add('d' + t.id)); render(); } });
@@ -7745,7 +7757,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v215';
+const APP_VER = 'gagyebu-v216';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
