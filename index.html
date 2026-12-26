@@ -6671,7 +6671,7 @@ async function kakaoStartInner(mode, prov) {
   try {
     const headers = { 'Content-Type': 'application/json' };
     if (mode === 'link') headers['x-app-token'] = getToken() || '';
-    const r = await fetch(API + `/api/account?action=${prov}-start`, { method: 'POST', headers, body: JSON.stringify({ mode }) });
+    const r = await fetch(API + `/api/account?action=${prov}-start`, { method: 'POST', headers, body: JSON.stringify({ mode, from: IN_APP || IN_IOS_APP ? 'app' : IS_STANDALONE() ? 'pwa' : 'web' }) });
     d = await r.json().catch(() => ({}));
     if (!r.ok || !d.url) throw new Error(d.message || `${provName(prov)} 로그인을 시작하지 못했어요`);
   } catch (e) { return toast(e.message); }
@@ -8219,7 +8219,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v238';
+const APP_VER = 'gagyebu-v239';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;

@@ -71,5 +71,10 @@
       "source": "/auth/google",
       "destination": "/api/account?action=google-callback"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "claude/**": false
+    }
+  }
 }
