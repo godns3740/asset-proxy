@@ -357,6 +357,18 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm{position:fixed;inset:0;z-index:300;background:rgba(6,7,10,.985);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(var(--safe-b) + 24px);text-align:center;animation:mmIn .3s ease both;overflow:hidden}
 @keyframes mmIn{from{opacity:0}}
 .mm-out{animation:mmOut .25s ease both}
+.fx-gh{display:flex;align-items:center;gap:6px;margin:22px 4px 8px;font-size:15px}
+.fx-gh:first-child{margin-top:4px}
+.fx-gh b{font-weight:700}
+.fx-gedit{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--muted);background:none;border:0}
+.fx-gedit:active{background:var(--surface2)}
+.fx-gsum{margin-left:auto;color:var(--muted);font-size:13px}
+.fx-group{padding-top:6px;padding-bottom:6px}
+.fx-group > .row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.fx-drag{position:fixed;z-index:400;pointer-events:none;box-shadow:0 12px 32px rgba(0,0,0,.5);border-radius:14px;background:var(--surface2);transform:scale(1.03);opacity:.96}
+.fx-ph{border:2px dashed var(--surface3);border-radius:14px;margin:4px 0}
+.fx-group.fx-over{outline:2px solid var(--accent);outline-offset:-2px}
+body.fx-dragging{user-select:none;-webkit-user-select:none}
 .added-ok .ao-ic{width:84px;height:84px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;animation:spIn .45s cubic-bezier(.2,.8,.2,1.3) both}
 .added-ok .ao-amt{font-size:30px;font-weight:700;margin-top:10px;letter-spacing:-.03em}
 .added-ok .ao-amt.up{color:var(--accent)}
@@ -3237,7 +3249,11 @@ function renderFixed() {
   const groups = {};
   st.rows.forEach(r => { (groups[r.f.category || '기타'] = groups[r.f.category || '기타'] || []).push(r); });
   S.fixed.filter(f => f.is_active === false).forEach(f => { (groups[f.category || '기타'] = groups[f.category || '기타'] || []).push({ f, off: true }); });
-  const names = Object.keys(groups).sort();
+  const st0 = (S.profile && S.profile.settings) || {}, ord = st0.fixedOrder || [], gord = st0.fixedGroupOrder || [];
+  const gi = g => { const i = gord.indexOf(g); return i < 0 ? 1e6 : i; };
+  const names = Object.keys(groups).sort((a, b) => gi(a) - gi(b) || a.localeCompare(b));
+  const oi = r => { const i = ord.indexOf(r.f.id); return i < 0 ? 1e6 : i; };
+  names.forEach(g => groups[g].sort((a, b) => (!!a.off - !!b.off) || oi(a) - oi(b)));
   const rowHtml = r => {
     if (r.off) return `<button class="row off" data-fx="${r.f.id}"><span class="grow"><span class="t1" style="display:block">${esc(r.f.name)}</span><span class="fx-st wait" style="display:block">꺼 둠</span></span><span class="amt-col"><span class="amt num">${W(Number(r.f.amount))}</span></span></button>`;
     const amt = r.tx ? r.tx.amount - (r.back || 0) + (r.moreSum || 0) : r.exp.amount;
@@ -3252,7 +3268,8 @@ function renderFixed() {
   };
   let html = names.map(g => {
     const sum = groups[g].filter(r => !r.off).reduce((a, r) => a + (r.tx ? (r.group > 1 ? 0 : r.tx.amount - (r.back || 0) + (r.moreSum || 0)) : r.exp.amount), 0);
-    return `<div class="card"><h2>${esc(g)} <span class="num" style="color:var(--text)">${W(sum)}</span></h2>${groups[g].map(rowHtml).join('')}</div>`;
+    return `<div class="fx-gh"><b>${esc(g)}</b>${readOnly() ? '' : `<button class="fx-gedit" data-fx-gedit="${esc(g)}" aria-label="그룹 이름 바꾸기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg></button>`}<span class="fx-gsum num">합계 ${W(sum)}</span></div>
+      <div class="card fx-group" data-fx-group="${esc(g)}">${groups[g].map(rowHtml).join('')}</div>`;
   }).join('');
   if (st.later.length) {
     const nextOf = m => { const y = +S.cycle.slice(0, 4), cm = +S.cycle.slice(5); return `${m > cm ? y : y + 1}년 ${m}월`; };
@@ -3267,6 +3284,85 @@ function renderFixed() {
   $('#f-cat-list').innerHTML = [...new Set(S.fixed.map(f => f.category).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('');
 }
 
+// 고정지출 그룹 이름 바꾸기 (그룹 = 고정지출의 카테고리)
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-fx-gedit]'); if (!b || readOnly()) return;
+  e.stopPropagation();
+  const old = b.dataset.fxGedit;
+  const v = await ask({ title: '그룹 이름 바꾸기', input: { value: old, placeholder: '예: 주거', maxlength: 12 }, ok: '바꾸기' });
+  const name = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 12);
+  if (!name || name === old) return;
+  const list = S.fixed.filter(f => (f.category || '기타') === old);
+  list.forEach(f => { f.category = name; });
+  const st = { ...mySettings() }; if (st.fixedGroupOrder) { st.fixedGroupOrder = st.fixedGroupOrder.map(g => g === old ? name : g); S.profile.settings = st; }
+  _fxCache.clear(); render();
+  try {
+    await Promise.all(list.map(f => api('fixed', { method: 'PATCH', body: { id: f.id, category: name } })));
+    if (st.fixedGroupOrder) await api('profiles', { method: 'PATCH', body: { settings: st } });
+    toast(`'${name}'으로 바꿨어요`);
+  } catch (err) { toast('저장 실패: ' + err.message); }
+}, true);
+// 고정지출 꾹 눌러 끌기: 순서 바꾸기 · 다른 그룹으로 옮기기 (순서는 설정 fixedOrder)
+(function fxDrag() {
+  let timer = null, drag = null, sx = 0, sy = 0, justDragged = 0;
+  const clear = () => { clearTimeout(timer); timer = null; };
+  const groupAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest('.fx-group'); };
+  const start = (row, x, y) => {
+    const r = row.getBoundingClientRect(), ghost = row.cloneNode(true), ph = document.createElement('div');
+    ghost.className += ' fx-drag'; Object.assign(ghost.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    ph.className = 'fx-ph'; ph.style.height = r.height + 'px';
+    row.after(ph); row.style.display = 'none'; document.body.appendChild(ghost); document.body.classList.add('fx-dragging');
+    drag = { row, ghost, ph, dy: y - r.top, left: r.left };
+    try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
+  };
+  const move = (x, y) => {
+    drag.ghost.style.top = (y - drag.dy) + 'px';
+    const g = groupAt(x, y);
+    $$('.fx-group.fx-over').forEach(n => n !== g && n.classList.remove('fx-over'));
+    if (!g) return;
+    g.classList.add('fx-over');
+    const rows = [...g.querySelectorAll(':scope > .row[data-fx]')].filter(n => n !== drag.row && n.style.display !== 'none');
+    const before = rows.find(n => { const b = n.getBoundingClientRect(); return y < b.top + b.height / 2; });
+    if (before) before.before(drag.ph); else g.appendChild(drag.ph);
+    // 화면 끝에서는 저절로 스크롤
+    if (y < 90) window.scrollBy(0, -12); else if (y > innerHeight - 90) window.scrollBy(0, 12);
+  };
+  const end = async () => {
+    const { row, ghost, ph } = drag; drag = null; justDragged = Date.now();
+    ghost.remove(); document.body.classList.remove('fx-dragging'); $$('.fx-over').forEach(n => n.classList.remove('fx-over'));
+    const g = ph.closest('.fx-group'); ph.replaceWith(row); row.style.display = '';
+    if (!g) return render();
+    const id = +row.dataset.fx, f = S.fixed.find(x => x.id === id); if (!f) return;
+    const toG = g.dataset.fxGroup, moved = (f.category || '기타') !== toG;
+    // 지금 화면 순서대로 전체 순서를 저장
+    const order = $$('#fx-list .fx-group > .row[data-fx]').map(n => +n.dataset.fx);
+    const groupsNow = $$('#fx-list .fx-group').map(n => n.dataset.fxGroup);
+    const st = { ...mySettings(), fixedOrder: order, fixedGroupOrder: groupsNow };
+    S.profile.settings = st; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = st;
+    if (moved) f.category = toG;
+    _fxCache.clear(); render();
+    try {
+      await api('profiles', { method: 'PATCH', body: { settings: st } });
+      if (moved) { await api('fixed', { method: 'PATCH', body: { id, category: toG } }); toast(`'${toG}'으로 옮겼어요`); }
+    } catch (err) { toast('저장 실패: ' + err.message); }
+  };
+  document.addEventListener('pointerdown', e => {
+    const row = e.target.closest('#fx-list .fx-group > .row[data-fx]'); if (!row || readOnly() || drag) return;
+    sx = e.clientX; sy = e.clientY; clear();
+    timer = setTimeout(() => { timer = null; start(row, sx, sy); }, 450);
+  });
+  document.addEventListener('pointermove', e => {
+    if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 8) clear();   // 꾹 누르기 전에 움직이면 그냥 스크롤
+    if (drag) { e.preventDefault(); move(e.clientX, e.clientY); }
+  }, { passive: false });
+  document.addEventListener('touchmove', e => { if (!drag) return; e.preventDefault(); const t = e.touches[0]; if (t) move(t.clientX, t.clientY); }, { passive: false });
+  document.addEventListener('touchend', () => { clear(); if (drag) end(); });
+  document.addEventListener('pointerup', () => { clear(); if (drag) end(); });
+  document.addEventListener('pointercancel', () => clear());   // 끄는 중엔 touchend 로 끝냄
+  document.addEventListener('contextmenu', e => { if (e.target.closest('#fx-list .row[data-fx]')) e.preventDefault(); });
+  // 끌고 난 직후의 click 은 무시 (상세가 열리지 않게)
+  document.addEventListener('click', e => { if (Date.now() - justDragged < 400 && e.target.closest('#fx-list')) { e.stopPropagation(); e.preventDefault(); } }, true);
+})();
 // 고정지출이 하나도 없을 때: 등록 안내 + 최근 내역에서 매달 나가는 것 같은 후보
 function fxCandidates() {
   const since = addDays(today(), -100), out = new Map();
@@ -5615,10 +5711,10 @@ async function saveTx() {
     else { body.subcategory = REVIEWED; if (body.category === '정산') body.category = '기타수입'; }
   }
   const btn = $('#t-save'); btn.disabled = true; MO.busy(btn);
-  let added = false;
+  let added = false, edited = false;
   const cur0 = cycleOf(today()), was = (() => { try { const x = cycleSummary(cur0); return x.salary ? x.remain : null; } catch (e) { return null; } })();
   try {
-    if (S.edit.tx) { await api('transactions', { method: 'PATCH', body: { id: S.edit.tx, ...body } }); Object.assign(S.tx.find(t => t.id === S.edit.tx), body); toast('수정했어요'); }
+    if (S.edit.tx) { await api('transactions', { method: 'PATCH', body: { id: S.edit.tx, ...body } }); Object.assign(S.tx.find(t => t.id === S.edit.tx), body); edited = true; }
     else { const r = await api('transactions', { method: 'POST', body }); S.tx.push({ ...(r && r[0] ? r[0] : { id: Date.now(), ...body }), amount }); added = true; }
     // 고정으로 표시했는데 고정지출 목록에 맞는 항목이 없으면 목록에 바로 추가 (다음 달부터 예상 금액에도 들어감)
     const fxItems = S.fixed.filter(f => f.is_active !== false);
@@ -5634,6 +5730,11 @@ async function saveTx() {
     if (billNew) await rememberBill(memoName(body), txDraft.billCard, body.date, amount);
     if (moveNew) await rememberMove(memoName(body), S.edit.tx || (S.tx[S.tx.length - 1] || {}).id);
     await MO.done(btn);
+    if (edited) {   // 수정: 완료 화면 → 보던 화면 그대로
+      closeSheets(); MO.idle(btn, 320);
+      await showAdded(body, amount, '수정했어요'); render();
+      return;
+    }
     if (added) {   // 직접 추가: 완료 화면을 잠깐 보여 주고 → 홈으로 → 남은 돈이 바뀌는 걸 보여 줘요
       closeSheets(); MO.idle(btn, 320);
       await showAdded(body, amount);
@@ -5929,11 +6030,11 @@ function tweenW(el, from, to, ms = 900) {
   const step = now => { const p = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - p, 3); el.textContent = W(from + (to - from) * e); if (p < 1) requestAnimationFrame(step); };
   el.textContent = W(from); setTimeout(() => requestAnimationFrame(step), 250);
 }
-function showAdded(body, amount) {
+function showAdded(body, amount, title = '기록했어요') {
   return new Promise(res => {
     const el = document.createElement('div'); el.className = 'mm added-ok';
     el.innerHTML = `<div class="ao-ic"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-      <div class="mm-t">기록했어요</div><div class="ao-amt num ${body.type === '수입' ? 'up' : ''}">${body.type === '수입' ? '+' : '-'}${W(amount)}</div><div class="mm-s">${esc(memoName(body) || body.category || '')}</div>`;
+      <div class="mm-t">${title}</div><div class="ao-amt num ${body.type === '수입' ? 'up' : ''}">${body.type === '수입' ? '+' : '-'}${W(amount)}</div><div class="mm-s">${esc(memoName(body) || body.category || '')}</div>`;
     document.body.appendChild(el);
     if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {}
     let gone = false; const close = () => { if (gone) return; gone = true; el.classList.add('mm-out'); setTimeout(() => { el.remove(); res(); }, 250); };
@@ -8059,7 +8160,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v231';
+const APP_VER = 'gagyebu-v232';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
