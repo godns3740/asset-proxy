@@ -357,6 +357,10 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm{position:fixed;inset:0;z-index:300;background:rgba(6,7,10,.985);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(var(--safe-b) + 24px);text-align:center;animation:mmIn .3s ease both;overflow:hidden}
 @keyframes mmIn{from{opacity:0}}
 .mm-out{animation:mmOut .25s ease both}
+.h-early{display:flex;align-items:center;gap:12px;margin:10px 0 12px;padding:14px 16px;border-radius:16px;background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.h-early .he-ic{font-size:22px}
+.h-early b{display:block;font-size:15px;font-weight:700}
+.h-early small{display:block;font-size:12.5px;color:var(--sub,var(--muted));margin-top:3px;line-height:1.4}
 @keyframes svShim{0%{background-position:-160px 0}100%{background-position:calc(100% + 160px) 0}}
 .row.saving,.fl-row.saving{position:relative;pointer-events:none}
 .row.saving::after,.fl-row.saving::after{content:'';position:absolute;inset:2px 0;border-radius:12px;pointer-events:none;
@@ -1878,6 +1882,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
       <div class="cycle-label num" id="home-period"></div>
       <button class="h-recap hidden" id="h-recap"><span class="hr-ic" aria-hidden="true"><i>💌</i></span><b id="h-recap-t">리캡이 도착했어요</b><span class="hr-go">보기</span></button>
 
+      <div class="h-early hidden" id="h-early"><span class="he-ic" aria-hidden="true">💰</span><span class="he-t"><b id="h-early-t"></b><small id="h-early-s"></small></span></div>
       <div id="h-next" class="hidden">
         <div class="card nx">
           <div class="nx-bubble" id="nx-bubble"></div>
@@ -2999,6 +3004,12 @@ function renderHome() {
   if (future) { renderNext(cur, key); return; }
   renderStart();
   const s = cycleSummary(key);
+  // 새 달 월급이 미리(주말·공휴일이라 앞당겨) 들어왔으면 이번 달 마지막 날에도 알려 줘요
+  { const nk = ymShift(key, 1), ns = key === cur ? cycleSummary(nk) : null, early = ns && ns.salary ? ns.txs.filter(t => isSalTx(t) && t.date <= today()) : [];
+    const box = $('#h-early'); box.classList.toggle('hidden', !early.length);
+    if (early.length) { const amt = early.reduce((n, t) => n + t.amount, 0), d = Math.round((parseD(ns.start) - parseD(today())) / 864e5);
+      $('#h-early-t').textContent = `월급 ${W(amt)}이 먼저 들어왔어요`;
+      $('#h-early-s').textContent = `${mdOf(ns.start)}${d === 1 ? '(내일)' : d > 1 ? `(${d}일 뒤)` : ''}부터 시작하는 ${cycleTitle(nk)} 수입으로 계산해요`; } }
   $('#home-title').textContent = cycleTitle(key);
   $('#home-period').textContent = `${s.start.replace(/-/g, '.')} ~ ${s.end.replace(/-/g, '.')}`;
   const daily = $('#h-daily');
@@ -6443,11 +6454,14 @@ function checkMoments(force) {
   if (!force && (S.view !== S.me || readOnly() || !S.profile || S.profile.setup_done === false || S.tab === 'setup')) return;
   const cur = cycleOf(today());
   const s = withPerson(S.me, () => cycleSummary(cur));
-  const salDay = s.txs.filter(t => t.type === '수입' && SALARY_CATS.includes(t.category)).map(t => t.date).sort()[0];
-  if (force === 'salary' || (s.salary && salDay && (parseD(today()) - parseD(salDay)) / 864e5 <= 10 && !mmSeen(mmKey('sal', cur)))) {
-    mmMark(mmKey('sal', cur));
-    const prev = ymShift(cur, -1), has = withPerson(S.me, () => cycleSummary(prev).txs.length);
-    return showSalary(s.salary || 3000000, has ? prev : null);
+  // 월급 축하: 새 달 월급이 미리(주말·공휴일이라 앞당겨) 들어왔으면 그 달 것으로 바로
+  let sk = cur, ss = s;
+  { const nk = ymShift(cur, 1), ns = withPerson(S.me, () => cycleSummary(nk)); if (ns.salary && ns.txs.some(t => isSalTx(t) && t.date <= today())) { sk = nk; ss = ns; } }
+  const salDay = ss.txs.filter(t => t.type === '수입' && SALARY_CATS.includes(t.category)).map(t => t.date).sort()[0];
+  if (force === 'salary' || (ss.salary && salDay && (parseD(today()) - parseD(salDay)) / 864e5 <= 10 && !mmSeen(mmKey('sal', sk)))) {
+    mmMark(mmKey('sal', sk));
+    const prev = ymShift(sk, -1), has = withPerson(S.me, () => cycleSummary(prev).txs.length);
+    return showSalary(ss.salary || 3000000, has ? prev : null);
   }
   if (force === 'fail' || (s.goal && s.remain < 0 && !mmSeen(mmKey('fail', cur)))) {
     mmMark(mmKey('fail', cur));
@@ -8542,7 +8556,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v250';
+const APP_VER = 'gagyebu-v251';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
