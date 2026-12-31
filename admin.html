@@ -342,11 +342,13 @@ async function openUser(owner) {
       <div class="row-acts">
         <button class="btn" data-ua="logout">모든 기기 로그아웃</button>
         <button class="btn" data-ua="aireset">이번 주 AI 사용량 되돌리기</button>
+        <button class="btn" data-ua="dups">겹친 내역 점검</button>
         ${(n => n ? `<button class="btn" data-ua="msclear">캡처로 들어온 못 읽은 알림 지우기 (${n}건)</button>` : '')(u.feedback.filter(t => t.kind === 'missed' && (t.meta || {}).source === 'sample').length)}
         ${u.scanTx ? `<button class="btn danger" data-ua="scandel">캡처로 넣은 내역 지우기 (${u.scanTx}건)</button>` : ''}
         ${u.email ? '<button class="btn" data-ua="reset">비밀번호 재설정 메일</button>' : ''}
         ${!u.legacy && !u.admin ? '<button class="btn danger" data-ua="delete">회원 삭제</button>' : ''}
       </div>
+      <div id="dups"></div>
       <p class="muted" style="font-size:12px;margin-top:8px;line-height:1.6">로그아웃해도 자동 기록 키는 그대로라 기록은 계속돼요. 회원 삭제는 데이터를 모두 지우고 되돌릴 수 없어요.</p>
     </div>`;
   $('#close').onclick = () => $('#drawer').classList.remove('open');
@@ -362,6 +364,14 @@ $('#panel').addEventListener('click', async e => {
       const v = await askText(`${owner} 님이 캡처로 넣은 내역을 전부 지울까요? 되돌릴 수 없어요.\n문자·알림·직접 입력한 내역은 그대로예요.\n확인을 위해 "삭제"를 입력해 주세요.`);
       if (v == null) return;
       const r = await api('admin-scan-delete', { owner, confirm: v.trim() }); toast(`${r.deleted}건 지웠어요`);
+    }
+    if (a === 'dups') {
+      const r = await api('admin-dups&owner=' + encodeURIComponent(owner));
+      const via = { push: '앱 알림', sms: '문자', applepay: 'Apple Pay', scan: '캡처', '직접': '직접 입력' };
+      $('#dups').innerHTML = `<div style="margin-top:12px"><b>최근 60일 · 같은 날·금액·가게로 2번 이상 (${r.groups.length}묶음 / 전체 ${r.total}건)</b>
+        <p class="muted" style="font-size:12px">가게 이름·금액은 안 보여요. 차이가 0~3분이면 알림이 겹친 것, 많이 떨어지면 실제로 여러 번 산 것일 가능성이 커요.</p>
+        ${r.groups.length ? r.groups.map(g => `<div class="kv"><span>${esc(g.date)} · ${esc(g.type)} · ${g.count}건<br><span class="muted" style="font-size:12px">${g.times.map((t, k) => `${esc(t)} ${esc(via[g.via[k]] || g.via[k])}`).join(' / ')} · ${esc(g.source.join(', '))}${g.sameCard ? '' : ' · 카드 다름'}</span></span><b>${g.spreadMin == null ? '시각 없음' : `차이 ${g.spreadMin}분`}</b></div>`).join('') : '<div class="muted">겹친 것 같은 내역이 없어요</div>'}</div>`;
+      return;
     }
     if (a === 'aireset') { if (!confirm(`${owner} 님의 이번 주 AI 사용량을 0으로 되돌릴까요?`)) return; await api('admin-ai-reset', { owner }); toast('되돌렸어요'); }
     if (a === 'reset') { const r = await api('admin-reset', { owner }); toast(`${r.email} 로 보냈어요`); }
