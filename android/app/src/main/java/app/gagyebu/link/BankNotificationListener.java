@@ -23,8 +23,13 @@ public class BankNotificationListener extends NotificationListenerService {
             if (body.isEmpty()) body = str(ex.getCharSequence(Notification.EXTRA_TEXT));
             String pkg = sbn.getPackageName();
             String text = Filter.textToSend(pkg, getPackageName(), str(ex.getCharSequence(Notification.EXTRA_TITLE)), body);
-            if (text == null || Store.seen(this, pkg + "|" + text)) return;
-            Sender.send(this, appLabel(pkg), text, false, null);
+            if (text == null) return;
+            // 알림이 처음 뜬 시각: 새 알림이 오면 예전 알림이 다시 올라오는데(같은 key·같은 when), 그건 다시 보내지 않아요
+            long when = n.when > 0 ? n.when : sbn.getPostTime();
+            String again = pkg + "|" + sbn.getKey() + "|" + when;
+            if (Store.seen(this, pkg + "|" + text)) { Store.seen(this, again); return; }
+            if (Store.seen(this, again)) return;
+            Sender.send(this, appLabel(pkg), text, when, false, null);
         } catch (Exception ignored) { }
     }
 

@@ -241,6 +241,12 @@ export default async function handler(req, res) {
     const ai = await parsePush(text, profile.owner_name, appName);
     if (ai && (ai.ok || !p.ok)) p = ai;
   }
+  // 안드로이드 앱(0.4.4~)이 알림이 뜬 시각을 같이 보내요: 글에 시각이 없으면 그 시각으로 (다시 올라온 알림도 같은 시각이라 한 번만 저장됨)
+  const at = fromApp ? Number(body.at) : 0;
+  if (p.ok && p.timeGuessed && at > 0 && Math.abs(Date.now() - at) < 7 * 86400e3) {
+    const k = new Date(at + 9 * 3600e3), pd = n => String(n).padStart(2, '0');
+    p.date = `${k.getUTCFullYear()}-${pd(k.getUTCMonth() + 1)}-${pd(k.getUTCDate())}`; p.time = `${pd(k.getUTCHours())}:${pd(k.getUTCMinutes())}`; p.timeGuessed = false;
+  }
   if (!p.ok) {
     // 그래도 못 읽은 돈 알림은 '기록 못 한 알림'에 남김 (숫자는 가려서, 14일 보관. 사용자가 앱에서 보고 직접 넣거나 운영자에게 알려줄 수 있음)
     if (looksMoney && !req.query?.dryRun) await recordMissed(me, text, { source: fromApp ? 'android' : 'shortcut', app: appName || (fromApp ? '' : '문자'), reason: String(p.reason || '').slice(0, 80) }, profile.owner_name);
