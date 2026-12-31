@@ -3103,8 +3103,13 @@ document.addEventListener('change', e => { if (e.target.id !== 'h-cat-fx') retur
 // 이번 달 실제로 빠져나간 고정지출을 그룹(분류)별로
 function fixedByCat(key) {
   const st = fixedStatus(key), o = {};
-  st.rows.forEach(r => { const v = (r.tx ? r.tx.amount - (r.back || 0) : 0) + (r.moreSum || 0); if (v > 0) { const c = r.f.category || '고정지출'; o[c] = (o[c] || 0) + v; } });
-  st.unmatched.forEach(t => { o[t.category] = (o[t.category] || 0) + t.amount; });
+  // 고정지출 그룹 이름이 아니라 실제 내역의 카테고리로 (눌러서 내역을 볼 때 금액이 같게)
+  const add = (c, v) => { if (v > 0) { c = c || '기타'; o[c] = (o[c] || 0) + v; } }, seen = new Set();
+  st.rows.forEach(r => {
+    if (r.tx && !seen.has(r.tx.id)) { seen.add(r.tx.id); add(r.tx.category, r.tx.amount - (r.back || 0)); }
+    (r.more || []).forEach(t => { if (!seen.has(t.id)) { seen.add(t.id); add(t.category, t.amount); } });
+  });
+  st.unmatched.forEach(t => { if (!seen.has(t.id)) { seen.add(t.id); add(t.category, t.amount); } });
   return o;
 }
 // ─── 이번 주 누가 더 아꼈나 (월~일, 그때그때 쓴 돈) ───
@@ -8614,7 +8619,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v255';
+const APP_VER = 'gagyebu-v256';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
