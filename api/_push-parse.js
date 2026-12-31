@@ -65,7 +65,7 @@ ${text.slice(0, 1500)}`,
       type: d.kind === '입금' ? '수입' : '지출',
       amount: d.amount, date, time, merchant, payment,
       isSelfTransfer: isSafebox || (!!d.to_self && payment === '계좌이체'), isSafebox,
-      balance: d.balance >= 0 ? d.balance : null, bank, viaAi: true,
+      balance: d.balance >= 0 ? d.balance : null, bank, viaAi: true, timeGuessed: !/^\d{1,2}:\d{2}$/.test(d.time || ''),
     };
   } catch (e) {
     return null;   // 못 읽으면 문자 규칙으로
