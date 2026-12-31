@@ -24,12 +24,14 @@ final class Sender {
     interface Done { void done(boolean ok, String message); }
 
     /** 알림 하나 보내기. 인터넷이 없으면 나중에 다시 보내려고 저장 */
-    static void send(Context ctx, String app, String text, boolean dryRun, Done done) {
+    static void send(Context ctx, String app, String text, boolean dryRun, Done done) { send(ctx, app, text, 0, dryRun, done); }
+    /** at: 알림이 뜬 시각(ms). 알림 글에 시각이 없을 때 서버가 이 시각으로 기록해요 */
+    static void send(Context ctx, String app, String text, long at, boolean dryRun, Done done) {
         final Context c = ctx.getApplicationContext();
         POOL.execute(() -> {
             if (!dryRun) flushPending(c);
-            Result r = post(c, app, text, dryRun);
-            if (r.network && !dryRun) Store.addPending(c, app, text);
+            Result r = post(c, app, text, at, dryRun);
+            if (r.network && !dryRun) Store.addPending(c, app, text, at);
             if (!dryRun) Store.addHistory(c, app, text, r.message, r.ok);
             if (done != null) done.done(r.ok, r.message);
         });
@@ -40,8 +42,8 @@ final class Sender {
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             if (o == null) continue;
-            Result r = post(c, o.optString("app"), o.optString("text"), false);
-            if (r.network) { Store.addPending(c, o.optString("app"), o.optString("text")); continue; }
+            Result r = post(c, o.optString("app"), o.optString("text"), o.optLong("at"), false);
+            if (r.network) { Store.addPending(c, o.optString("app"), o.optString("text"), o.optLong("at")); continue; }
             Store.addHistory(c, o.optString("app"), o.optString("text"), r.message + " (다시 보냄)", r.ok);
         }
     }
@@ -51,7 +53,7 @@ final class Sender {
         Result(boolean ok, boolean network, String message) { this.ok = ok; this.network = network; this.message = message; }
     }
 
-    private static Result post(Context c, String app, String text, boolean dryRun) {
+    private static Result post(Context c, String app, String text, long at, boolean dryRun) {
         String token = Store.token(c);
         if (token.isEmpty()) return new Result(false, false, "머니머니와 연결되지 않았어요");
         HttpURLConnection h = null;
@@ -60,6 +62,7 @@ final class Sender {
             body.put("text", text);
             body.put("source", "android");
             body.put("app", app);
+            if (at > 0) body.put("at", at);
             h = (HttpURLConnection) new URL(BASE + "/api/sms" + (dryRun ? "?dryRun=1" : "")).openConnection();
             h.setRequestMethod("POST");
             h.setConnectTimeout(15000);

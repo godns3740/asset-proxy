@@ -78,19 +78,20 @@ final class Store {
         if (("," + list + ",").contains("," + h + ",")) return true;
         String[] parts = list.isEmpty() ? new String[0] : list.split(",");
         StringBuilder sb = new StringBuilder(h);
-        for (int i = 0; i < parts.length && i < 49; i++) sb.append(',').append(parts[i]);
+        for (int i = 0; i < parts.length && i < 199; i++) sb.append(',').append(parts[i]);
         prefs(c).edit().putString("seen", sb.toString()).apply();
         return false;
     }
 
     // ── 인터넷이 없어서 못 보낸 알림: 다음에 다시 보냄 (최대 50개)
-    static synchronized void addPending(Context c, String app, String text) {
+    static synchronized void addPending(Context c, String app, String text, long at) {
         try {
             JSONArray a = new JSONArray(prefs(c).getString("pending", "[]"));
             if (a.length() >= 50) return;
             JSONObject o = new JSONObject();
             o.put("app", app);
             o.put("text", text);
+            if (at > 0) o.put("at", at);
             a.put(o);
             prefs(c).edit().putString("pending", a.toString()).apply();
         } catch (Exception ignored) { }
