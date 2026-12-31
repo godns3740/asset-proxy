@@ -357,6 +357,7 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm{position:fixed;inset:0;z-index:300;background:rgba(6,7,10,.985);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(var(--safe-b) + 24px);text-align:center;animation:mmIn .3s ease both;overflow:hidden}
 @keyframes mmIn{from{opacity:0}}
 .mm-out{animation:mmOut .25s ease both}
+#md-body{white-space:pre-line}
 .tx-dup{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 4px;padding:13px 16px;border-radius:14px;background:color-mix(in srgb,#f5a623 14%,var(--surface));text-align:left;transition:transform .12s}
 .tx-dup:active{transform:scale(.98)}
 .tx-dup b{display:block;font-size:14.5px}
@@ -6019,7 +6020,8 @@ function dupTx(txs) {
     const auto = list.filter(t => t.via || t.source); if (auto.length < 2 && !(auto.length && auto.length < list.length)) return;
     const timed = auto.filter(t => mins(t) != null).sort((a, b) => mins(a) - mins(b) || a.id - b.id), untimed = auto.filter(t => mins(t) == null).sort((a, b) => a.id - b.id);
     let keep = null;
-    for (const t of timed) { if (keep && mins(t) - mins(keep) <= 3) extra.push(t); else keep = t; }
+    // 앱 알림은 시각이 안 적혀 있으면 받은 시각이 붙어서, 다시 올라온 알림이 몇 시간 뒤 시각으로 들어와요 → 같은 날 앱 알림끼리는 하나만
+    for (const t of timed) { if (keep && (mins(t) - mins(keep) <= 3 || (t.via === 'push' && keep.via === 'push'))) extra.push(t); else keep = t; }
     const hasOther = timed.length || list.length > auto.length;   // 시각 없는 건: 같은 게 이미 있으면 겹친 것
     untimed.forEach((t, k) => { if (hasOther || k > 0) extra.push(t); });
   });
@@ -6028,8 +6030,9 @@ function dupTx(txs) {
 document.addEventListener('click', async e => {
   if (!e.target.closest('#tx-dup') || readOnly()) return;
   const extra = dupTx(cycleSummary(S.cycle).txs); if (!extra.length) return;
-  const names = [...new Set(extra.map(t => `${memoName(t) || t.category} ${W(t.amount)}`))].slice(0, 4).join(', ');
-  if (!(await ask({ title: `겹친 내역 ${extra.length}건을 지울까요?`, body: `${names}${extra.length > 4 ? ' 등' : ''}\n같은 것 중 하나씩은 남겨요.`, ok: '지우기', danger: true }))) return;
+  const cnt = {}; extra.forEach(t => { const k = `${mdOf(t.date)} ${memoName(t) || t.category} ${W(t.amount)}`; cnt[k] = (cnt[k] || 0) + 1; });
+  const names = Object.entries(cnt).slice(0, 5).map(([k, n]) => `${k} (${n + 1}건 → 1건)`).join('\n');
+  if (!(await ask({ title: `겹친 내역 ${extra.length}건을 지울까요?`, body: `${names}${Object.keys(cnt).length > 5 ? '\n…' : ''}\n\n같은 것 중 하나씩은 남겨요. 실제로 여러 번 산 거면 취소를 눌러 주세요.`, ok: '지우기', danger: true }))) return;
   const ids = new Set(extra.map(t => t.id)), back = S.tx.filter(t => ids.has(t.id));
   S.tx = S.tx.filter(t => !ids.has(t.id)); _fxCache.clear(); render(); toast(`${extra.length}건 지웠어요`);
   const bad = [];
@@ -8592,7 +8595,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v253';
+const APP_VER = 'gagyebu-v254';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
