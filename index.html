@@ -357,6 +357,9 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm{position:fixed;inset:0;z-index:300;background:rgba(6,7,10,.985);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(var(--safe-b) + 24px);text-align:center;animation:mmIn .3s ease both;overflow:hidden}
 @keyframes mmIn{from{opacity:0}}
 .mm-out{animation:mmOut .25s ease both}
+.cat-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cat-h .cat-fx{margin-left:auto;font-size:13px;font-weight:500;color:var(--sub,var(--muted));display:inline-flex;align-items:center;gap:6px}
+.cat-fxtag{margin-left:6px;font-size:11px;font-weight:600;padding:2px 6px;border-radius:6px;background:var(--surface2);color:var(--muted)}
 #md-body{white-space:pre-line}
 .tx-dup{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 4px;padding:13px 16px;border-radius:14px;background:color-mix(in srgb,#f5a623 14%,var(--surface));text-align:left;transition:transform .12s}
 .tx-dup:active{transform:scale(.98)}
@@ -1920,7 +1923,8 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
       </div>
 
       <div class="card">
-        <h2>어디에 썼나 <span class="muted" style="font-size:12px;font-weight:400">지난달 대비</span></h2>
+        <h2 class="cat-h">어디에 썼나 <span class="muted" style="font-size:12px;font-weight:400">지난달 대비</span>
+          <label class="check cat-fx"><input type="checkbox" id="h-cat-fx"> 고정지출 포함</label></h2>
         <div id="h-cats"></div>
       </div>
 
@@ -3066,15 +3070,20 @@ function renderHome() {
 
   // 카테고리
   const prev = cycleSummary(ymShift(key, -1));
-  const entries = Object.entries(s.byCat).sort((a, b) => b[1] - a[1]);
+  const withFx = catWithFx();
+  $('#h-cat-fx').checked = withFx;
+  const fxNow = withFx ? fixedByCat(key) : {}, fxPrev = withFx ? fixedByCat(ymShift(key, -1)) : {};
+  const merge = (a, b) => { const o = { ...a }; Object.entries(b).forEach(([k, v]) => { o[k] = (o[k] || 0) + v; }); return o; };
+  const cur0 = merge(s.byCat, fxNow), prev0 = merge(prev.byCat, fxPrev);
+  const entries = Object.entries(cur0).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const max = entries.length ? entries[0][1] : 1;
   $('#h-cats').innerHTML = entries.length ? entries.map(([c, v]) => {
-    const p = prev.byCat[c] || 0, d = v - p;
+    const p = prev0[c] || 0, d = v - p, fx = fxNow[c] || 0;
     const delta = p ? `<span class="delta ${d > 0 ? 'dn' : 'up'}">${d > 0 ? '▲' : '▼'}${short(d)}</span>` : '';
     return `<button class="catbar" data-catgo="${esc(c)}" style="width:100%;text-align:left">
-      <span class="nm"><span class="dot" style="background:${esc(catColor(c))}"></span>${esc(c)}</span>
+      <span class="nm"><span class="dot" style="background:${esc(catColor(c))}"></span>${esc(c)}${fx ? `<span class="cat-fxtag">${fx >= v ? '고정' : `고정 ${short(fx)}`}</span>` : ''}</span>
       <span class="amt num">${W(v)}${delta}</span>
-      <span class="track"><i style="width:${(v / max * 100).toFixed(1)}%;background:${esc(catColor(c))}"></i></span>
+      <span class="track"><i style="width:${(v / max * 100).toFixed(1)}%;background:${esc(catColor(c))}${fx ? `;opacity:${fx >= v ? .55 : 1}` : ''}"></i></span>
     </button>`;
   }).join('') : '<div class="empty">아직 지출이 없어요</div>';
 
@@ -3087,6 +3096,16 @@ function renderHome() {
   const rcKey = ymShift(key, -1), showRc = key <= cur && cycleSummary(rcKey).txs.length > 0;
   $('#h-recap').classList.toggle('hidden', !showRc);
   $('#h-recap-t').textContent = `${monthName(cycleMonth(rcKey))} 리캡이 도착했어요`;
+}
+// '어디에 썼나'에 고정지출 포함 (기기에 기억, 기본 꺼짐)
+const catWithFx = () => { try { return localStorage.getItem('mm_cat_fx') === '1'; } catch (e) { return false; } };
+document.addEventListener('change', e => { if (e.target.id !== 'h-cat-fx') return; try { localStorage.setItem('mm_cat_fx', e.target.checked ? '1' : '0'); } catch (err) {} renderHome(); });
+// 이번 달 실제로 빠져나간 고정지출을 그룹(분류)별로
+function fixedByCat(key) {
+  const st = fixedStatus(key), o = {};
+  st.rows.forEach(r => { const v = (r.tx ? r.tx.amount - (r.back || 0) : 0) + (r.moreSum || 0); if (v > 0) { const c = r.f.category || '고정지출'; o[c] = (o[c] || 0) + v; } });
+  st.unmatched.forEach(t => { o[t.category] = (o[t.category] || 0) + t.amount; });
+  return o;
 }
 // ─── 이번 주 누가 더 아꼈나 (월~일, 그때그때 쓴 돈) ───
 function weekRange(off = 0) {
@@ -8595,7 +8614,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v254';
+const APP_VER = 'gagyebu-v255';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
