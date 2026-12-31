@@ -48,6 +48,28 @@ export function maskText(text, ownerName = '') {
   return t;
 }
 
+// 겹친 내역 찾기 (앱의 '겹친 내역 정리'와 같은 규칙): 같은 날·종류·금액·가게·카드, 알림으로 들어온 것만.
+// 3분 안이거나 둘 다 앱 알림이면 겹친 것 → 가장 먼저 들어온 하나만 남김
+async function dupScan(owner) {
+  const since = new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10);
+  const txs = await allRows(`transactions?select=id,date,type,amount,memo,card,via,source,subcategory&owner=eq.${enc(owner)}&date=gte.${since}&order=id.asc`);
+  const name = m => String(m || '').split(' · ')[0].replace(/[\s()]/g, '').toLowerCase();
+  const g = {}, extra = new Set();
+  txs.forEach(t => { const k = [t.date, t.type, t.amount, name(t.memo)].join('|'); (g[k] = g[k] || []).push(t); });
+  const mins = t => { const x = /(?:^|·\s*)(\d{1,2}):(\d{2})\s*$/.exec(String(t.memo || '')); return x ? +x[1] * 60 + +x[2] : null; };
+  Object.values(g).forEach(l => {
+    const byCard = {};
+    l.filter(t => (t.via || t.source) && !String(t.subcategory || '').startsWith('정산')).forEach(t => { (byCard[t.card || ''] = byCard[t.card || ''] || []).push(t); });
+    Object.values(byCard).forEach(list => {
+      if (list.length < 2) return;
+      const timed = list.filter(t => mins(t) != null).sort((a, b) => mins(a) - mins(b) || a.id - b.id), untimed = list.filter(t => mins(t) == null);
+      let keep = null;
+      for (const t of timed) { if (keep && (mins(t) - mins(keep) <= 3 || (t.via === 'push' && keep.via === 'push'))) extra.add(t.id); else keep = t; }
+      untimed.forEach((t, k) => { if (timed.length || k > 0) extra.add(t.id); });
+    });
+  });
+  return { since, txs, g, extra };
+}
 async function rows(path) {
   const r = await db(path);
   const d = await r.json().catch(() => null);
@@ -206,19 +228,14 @@ export async function adminAction(req, res, action, body, helpers) {
     // 겹친 것 같은 내역 점검: 같은 날·종류·금액·가게로 2번 이상 들어온 묶음의 '들어온 시각·경로'만 (가게 이름·금액은 보내지 않음)
     if (action === 'admin-dups') {
       const owner = String(q.owner || '');
-      const since = new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10);
-      const txs = await allRows(`transactions?select=id,date,type,amount,memo,card,via,source&owner=eq.${enc(owner)}&date=gte.${since}&order=id.asc`);
-      const name = m => String(m || '').split(' · ')[0].replace(/[\s()]/g, '').toLowerCase();
-      const time = m => { const x = /(?:^|·\s*)(\d{1,2}):(\d{2})\s*$/.exec(String(m || '')); return x ? `${x[1].padStart(2, '0')}:${x[2]}` : null; };
-      const g = {};
-      txs.forEach(t => { const k = [t.date, t.type, t.amount, name(t.memo)].join('|'); (g[k] = g[k] || []).push(t); });
+      const { since, txs, g, extra } = await dupScan(owner);
       const groups = Object.values(g).filter(l => l.length > 1).map(l => {
         const ts = l.map(t => time(t.memo)), mins = ts.map(x => x ? +x.slice(0, 2) * 60 + +x.slice(3) : null).filter(x => x != null).sort((a, b) => a - b);
         return { date: l[0].date, type: l[0].type, count: l.length, times: ts.map(x => x || '시각 없음'),
           via: l.map(t => t.via || '직접'), source: [...new Set(l.map(t => t.source || '-'))], sameCard: new Set(l.map(t => t.card || '')).size === 1,
-          spreadMin: mins.length > 1 ? mins[mins.length - 1] - mins[0] : null };
+          spreadMin: mins.length > 1 ? mins[mins.length - 1] - mins[0] : null, remove: l.filter(t => extra.has(t.id)).length };
       }).sort((a, b) => b.date.localeCompare(a.date));
-      return res.status(200).json({ owner, since, total: txs.length, groups });
+      return res.status(200).json({ owner, since, total: txs.length, groups, removable: extra.size });
     }
     if (req.method !== 'POST') return fail(res, 405, '지원하지 않는 요청이에요');
     if (action === 'admin-reply') {
@@ -258,6 +275,18 @@ export async function adminAction(req, res, action, body, helpers) {
       if (!r.ok) return fail(res, 502, `지우지 못했어요 (HTTP ${r.status})`);
       const gone = await r.json().catch(() => []);
       return res.status(200).json({ ok: true, deleted: Array.isArray(gone) ? gone.length : 0 });
+    }
+    if (action === 'admin-dups-clean') {
+      // 겹친 내역 지우기: 앱 알림·문자로 들어온 것만, 같은 묶음에서 가장 먼저 들어온 하나는 남김 (직접 입력은 그대로)
+      if (String(body.confirm || '') !== '삭제') return fail(res, 400, '확인을 위해 "삭제"를 입력해 주세요');
+      const { extra } = await dupScan(owner), ids = [...extra];
+      let done = 0;
+      for (let k = 0; k < ids.length; k += 200) {
+        const r = await db(`transactions?owner=eq.${enc(owner)}&id=in.(${ids.slice(k, k + 200).join(',')})`, { method: 'DELETE' });
+        if (!r.ok) return fail(res, 502, `${done}건 지우다가 멈췄어요 (HTTP ${r.status})`);
+        done += Math.min(200, ids.length - k);
+      }
+      return res.status(200).json({ ok: true, deleted: done });
     }
     if (action === 'admin-scan-delete') {
       // 캡처로 넣은 내역(via=scan)만 전부 지우기. 문자·알림·직접 입력은 그대로

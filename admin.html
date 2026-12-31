@@ -370,8 +370,15 @@ $('#panel').addEventListener('click', async e => {
       const via = { push: '앱 알림', sms: '문자', applepay: 'Apple Pay', scan: '캡처', '직접': '직접 입력' };
       $('#dups').innerHTML = `<div style="margin-top:12px"><b>최근 60일 · 같은 날·금액·가게로 2번 이상 (${r.groups.length}묶음 / 전체 ${r.total}건)</b>
         <p class="muted" style="font-size:12px">가게 이름·금액은 안 보여요. 차이가 0~3분이면 알림이 겹친 것, 많이 떨어지면 실제로 여러 번 산 것일 가능성이 커요.</p>
-        ${r.groups.length ? r.groups.map(g => `<div class="kv"><span>${esc(g.date)} · ${esc(g.type)} · ${g.count}건<br><span class="muted" style="font-size:12px">${g.times.map((t, k) => `${esc(t)} ${esc(via[g.via[k]] || g.via[k])}`).join(' / ')} · ${esc(g.source.join(', '))}${g.sameCard ? '' : ' · 카드 다름'}</span></span><b>${g.spreadMin == null ? '시각 없음' : `차이 ${g.spreadMin}분`}</b></div>`).join('') : '<div class="muted">겹친 것 같은 내역이 없어요</div>'}</div>`;
+        ${r.removable ? `<button class="btn danger" data-ua="dupclean" style="margin:6px 0 10px">겹친 내역 ${r.removable}건 지우기 (묶음마다 하나씩은 남김)</button>` : ''}
+        ${r.groups.length ? r.groups.map(g => `<div class="kv"><span>${esc(g.date)} · ${esc(g.type)} · ${g.count}건<br><span class="muted" style="font-size:12px">${g.times.map((t, k) => `${esc(t)} ${esc(via[g.via[k]] || g.via[k])}`).join(' / ')} · ${esc(g.source.join(', '))}${g.sameCard ? '' : ' · 카드 다름'}</span></span><b>${g.spreadMin == null ? '시각 없음' : `차이 ${g.spreadMin}분`}${g.remove ? `<br><span class="muted" style="font-size:12px">${g.remove}건 지움</span>` : ''}</b></div>`).join('') : '<div class="muted">겹친 것 같은 내역이 없어요</div>'}</div>`;
       return;
+    }
+    if (a === 'dupclean') {
+      const v = await askText(`${owner} 님의 겹친 내역을 지울까요? 묶음마다 가장 먼저 들어온 하나는 남기고, 직접 입력한 내역은 그대로예요. 되돌릴 수 없어요.\n확인을 위해 "삭제"를 입력해 주세요.`);
+      if (v == null) return;
+      const r = await api('admin-dups-clean', { owner, confirm: v.trim() }); toast(`${r.deleted}건 지웠어요`);
+      b.closest('#dups').innerHTML = ''; $('#panel').querySelector('[data-ua="dups"]').click(); return;
     }
     if (a === 'aireset') { if (!confirm(`${owner} 님의 이번 주 AI 사용량을 0으로 되돌릴까요?`)) return; await api('admin-ai-reset', { owner }); toast('되돌렸어요'); }
     if (a === 'reset') { const r = await api('admin-reset', { owner }); toast(`${r.email} 로 보냈어요`); }
