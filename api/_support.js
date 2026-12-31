@@ -203,6 +203,23 @@ export async function adminAction(req, res, action, body, helpers) {
         devices: toks.filter(t => t.kind !== 'kakao'), members, setup, tx: st[0] ? st[0].tx_count : null, scanTx: scans.length, lastTx: st[0] ? st[0].last_date : null, feedback: fb,
       });
     }
+    // 겹친 것 같은 내역 점검: 같은 날·종류·금액·가게로 2번 이상 들어온 묶음의 '들어온 시각·경로'만 (가게 이름·금액은 보내지 않음)
+    if (action === 'admin-dups') {
+      const owner = String(q.owner || '');
+      const since = new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10);
+      const txs = await allRows(`transactions?select=id,date,type,amount,memo,card,via,source&owner=eq.${enc(owner)}&date=gte.${since}&order=id.asc`);
+      const name = m => String(m || '').split(' · ')[0].replace(/[\s()]/g, '').toLowerCase();
+      const time = m => { const x = /(?:^|·\s*)(\d{1,2}):(\d{2})\s*$/.exec(String(m || '')); return x ? `${x[1].padStart(2, '0')}:${x[2]}` : null; };
+      const g = {};
+      txs.forEach(t => { const k = [t.date, t.type, t.amount, name(t.memo)].join('|'); (g[k] = g[k] || []).push(t); });
+      const groups = Object.values(g).filter(l => l.length > 1).map(l => {
+        const ts = l.map(t => time(t.memo)), mins = ts.map(x => x ? +x.slice(0, 2) * 60 + +x.slice(3) : null).filter(x => x != null).sort((a, b) => a - b);
+        return { date: l[0].date, type: l[0].type, count: l.length, times: ts.map(x => x || '시각 없음'),
+          via: l.map(t => t.via || '직접'), source: [...new Set(l.map(t => t.source || '-'))], sameCard: new Set(l.map(t => t.card || '')).size === 1,
+          spreadMin: mins.length > 1 ? mins[mins.length - 1] - mins[0] : null };
+      }).sort((a, b) => b.date.localeCompare(a.date));
+      return res.status(200).json({ owner, since, total: txs.length, groups });
+    }
     if (req.method !== 'POST') return fail(res, 405, '지원하지 않는 요청이에요');
     if (action === 'admin-reply') {
       const id = parseInt(body.id, 10), reply = String(body.reply || '').trim();
