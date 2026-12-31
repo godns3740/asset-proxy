@@ -229,6 +229,7 @@ export async function adminAction(req, res, action, body, helpers) {
     if (action === 'admin-dups') {
       const owner = String(q.owner || '');
       const { since, txs, g, extra } = await dupScan(owner);
+      const time = m => { const x = /(?:^|·\s*)(\d{1,2}):(\d{2})\s*$/.exec(String(m || '')); return x ? `${x[1].padStart(2, '0')}:${x[2]}` : null; };
       const groups = Object.values(g).filter(l => l.length > 1).map(l => {
         const ts = l.map(t => time(t.memo)), mins = ts.map(x => x ? +x.slice(0, 2) * 60 + +x.slice(3) : null).filter(x => x != null).sort((a, b) => a - b);
         return { date: l[0].date, type: l[0].type, count: l.length, times: ts.map(x => x || '시각 없음'),
