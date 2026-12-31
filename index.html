@@ -357,6 +357,11 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm{position:fixed;inset:0;z-index:300;background:rgba(6,7,10,.985);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(var(--safe-b) + 24px);text-align:center;animation:mmIn .3s ease both;overflow:hidden}
 @keyframes mmIn{from{opacity:0}}
 .mm-out{animation:mmOut .25s ease both}
+.tx-dup{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 4px;padding:13px 16px;border-radius:14px;background:color-mix(in srgb,#f5a623 14%,var(--surface));text-align:left;transition:transform .12s}
+.tx-dup:active{transform:scale(.98)}
+.tx-dup b{display:block;font-size:14.5px}
+.tx-dup small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.tx-dup i{font-style:normal;font-size:13px;font-weight:700;color:var(--accent);white-space:nowrap}
 .h-early{display:flex;align-items:center;gap:12px;margin:10px 0 12px;padding:14px 16px;border-radius:16px;background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
 .h-early .he-ic{font-size:22px}
 .h-early b{display:block;font-size:15px;font-weight:700}
@@ -1969,6 +1974,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
         <button class="tx-fbtn" id="tx-acct" aria-label="은행·카드별로 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="tx-acct-t"></span></button>
       </div>
       <div class="chips" id="tx-cats"></div>
+      <button class="tx-dup hidden" id="tx-dup"><span>⚠️</span><span class="grow"><b id="tx-dup-t"></b><small>알림이 여러 번 와서 같은 결제가 겹쳐 들어간 것 같아요</small></span><i>정리하기</i></button>
       <div class="filter-sum num hidden" id="tx-sum"></div>
       <div class="cal-wrap"><div id="tx-cal" class="hidden"></div></div>
       <div id="tx-list"></div>
@@ -3278,6 +3284,7 @@ function renderTx() {
   const used = [...new Set(s.txs.filter(t => !S.txType || t.type === S.txType).map(t => t.category))].sort();
   $('#tx-cats').innerHTML = used.map(c => `<button class="chip ${S.txCats.has(c) ? 'on' : ''}" data-c="${esc(c)}"><span class="dot" style="background:${esc(catColor(c))}"></span>${esc(c)}</button>`).join('');
   { const on = $('#tx-cats .chip.on'), box = $('#tx-cats'); if (on && box) requestAnimationFrame(() => { const l = on.offsetLeft - box.offsetLeft, r = l + on.offsetWidth; if (l < box.scrollLeft || r > box.scrollLeft + box.clientWidth) box.scrollTo({ left: Math.max(0, l - 20), behavior: S._chipSmooth ? 'smooth' : 'auto' }); }); }
+  { const d = readOnly() ? [] : dupTx(s.txs); $('#tx-dup').classList.toggle('hidden', !d.length); if (d.length) $('#tx-dup-t').textContent = `같은 내역이 겹쳐 있어요 (${d.length}건)`; }
   const list = filteredTx(s);
   const filtered = S.txType || S.txCats.size || S.txAcct || $('#tx-search').value.trim();
   $('#tx-acct').classList.toggle('on', !!S.txAcct);
@@ -6000,6 +6007,35 @@ async function saveTx() {
     }
   } catch (e) { MO.idle(btn); toast('저장 실패: ' + e.message); } finally { btn.disabled = false; }
 }
+// 겹쳐 들어간 내역 찾기: 같은 날·종류·금액·이름·카드이고 3분 안(시각이 없으면 같은 날이면)
+function dupTx(txs) {
+  const g = {};
+  txs.filter(t => !isSettle(t) && t.subcategory !== FIXED_MANUAL && t.id > 0).forEach(t => { const k = [t.date, t.type, t.amount, normName(memoName(t) || t.category), t.card || t.payment || ''].join('|'); (g[k] = g[k] || []).push(t); });
+  const extra = [];
+  Object.values(g).forEach(list => {
+    if (list.length < 2) return;
+    const mins = t => { const m = /(\d{1,2}):(\d{2})/.exec(memoTime(t) || ''); return m ? +m[1] * 60 + +m[2] : null; };
+    // 알림으로 들어온 것만 (직접 넣은 건 건드리지 않아요)
+    const auto = list.filter(t => t.via || t.source); if (auto.length < 2 && !(auto.length && auto.length < list.length)) return;
+    const timed = auto.filter(t => mins(t) != null).sort((a, b) => mins(a) - mins(b) || a.id - b.id), untimed = auto.filter(t => mins(t) == null).sort((a, b) => a.id - b.id);
+    let keep = null;
+    for (const t of timed) { if (keep && mins(t) - mins(keep) <= 3) extra.push(t); else keep = t; }
+    const hasOther = timed.length || list.length > auto.length;   // 시각 없는 건: 같은 게 이미 있으면 겹친 것
+    untimed.forEach((t, k) => { if (hasOther || k > 0) extra.push(t); });
+  });
+  return extra;
+}
+document.addEventListener('click', async e => {
+  if (!e.target.closest('#tx-dup') || readOnly()) return;
+  const extra = dupTx(cycleSummary(S.cycle).txs); if (!extra.length) return;
+  const names = [...new Set(extra.map(t => `${memoName(t) || t.category} ${W(t.amount)}`))].slice(0, 4).join(', ');
+  if (!(await ask({ title: `겹친 내역 ${extra.length}건을 지울까요?`, body: `${names}${extra.length > 4 ? ' 등' : ''}\n같은 것 중 하나씩은 남겨요.`, ok: '지우기', danger: true }))) return;
+  const ids = new Set(extra.map(t => t.id)), back = S.tx.filter(t => ids.has(t.id));
+  S.tx = S.tx.filter(t => !ids.has(t.id)); _fxCache.clear(); render(); toast(`${extra.length}건 지웠어요`);
+  const bad = [];
+  for (const t of back) { try { await api('transactions?id=' + t.id, { method: 'DELETE' }); } catch (err) { bad.push(t); } }
+  if (bad.length) { S.tx.push(...bad); _fxCache.clear(); render(); toast(`${bad.length}건은 못 지웠어요`); }
+});
 async function deleteTx() {
   if (!S.edit.tx || !(await ask({ title: '이 내역을 삭제할까요?', body: '삭제하면 되돌릴 수 없어요.', ok: '삭제', danger: true }))) return;
   // 화면 먼저 (바로 사라지게) → 저장은 뒤에서, 실패하면 되돌림
@@ -8556,7 +8592,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v252';
+const APP_VER = 'gagyebu-v253';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
