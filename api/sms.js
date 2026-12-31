@@ -280,7 +280,9 @@ export default async function handler(req, res) {
       && guessSalary(p, text, appName, profile)) { category = salCat; salaryLearn = p.merchant.trim(); }
     // 문자 이름에 고정지출 이름이 없으면 앞에 붙여서, 앱이 이름으로 고정지출을 찾을 수 있게 (예: 쿠팡와우 (쿠팡 주식회사))
     const shown = fixedHit && !norm(p.merchant).includes(norm(fixedHit.name)) ? `${fixedHit.name} (${p.merchant})` : p.merchant;
-    const memo = p.time ? `${shown} · ${p.time}` : shown;
+    // 알림에 시각이 없으면 받은 지금 시각을 붙여 둬요 (나중에 같은 거래가 또 오면 시각으로 구분)
+    const kst = new Date(Date.now() + 9 * 3600e3), nowT = `${String(kst.getUTCHours()).padStart(2, '0')}:${String(kst.getUTCMinutes()).padStart(2, '0')}`;
+    const memo = p.time ? `${shown} · ${p.time}` : p.date === kst.toISOString().slice(0, 10) ? `${shown} · ${nowT}` : shown;
     const instGuess = instOf(text, appName) || p.bank || '';
     // 이 은행 체크카드를 등록했는지 (예전 '체크카드' 묶음에 카드사를 정해 둔 것도)
     const hasCheck = Object.entries(profile.settings.cards || {}).some(([k, v]) => v && !v.same && (v.kind === 'check' || (!v.kind && k === '체크카드')) && instGuess && (v.issuer === instGuess || k.startsWith(instGuess)));
@@ -430,7 +432,10 @@ export default async function handler(req, res) {
       // 알림에 시각이 없으면 받은 지금 시각으로 (알림은 거래 직후에 오니까)
       const k = new Date(Date.now() + 9 * 3600e3), nowHM = `${String(k.getUTCHours()).padStart(2, '0')}:${String(k.getUTCMinutes()).padStart(2, '0')}`;
       const at = minutesOf(tx.date, memoTime(tx.memo) || (tx.date === k.toISOString().slice(0, 10) ? nowHM : null));
-      const twin = Array.isArray(same) && at != null ? same.find(t => t.via && t.via !== via && Math.abs((minutesOf(t.date, memoTime(t.memo)) ?? 1e9) - at) <= 3) : null;
+      // 같은 경로(앱 알림 둘: 은행 앱 + 카카오톡 알림톡 등)로 두 번 와도 같은 가게·같은 카드면 같은 거래
+      const nm = x => String(x || '').split(' · ')[0].replace(/[\s()]/g, '').toLowerCase();
+      const sameShop = t => nm(t.memo) && nm(t.memo) === nm(tx.memo), sameCard = t => t.card && tx.card && t.card === tx.card;
+      const twin = Array.isArray(same) && at != null ? same.find(t => (t.via && t.via !== via || sameShop(t) || sameCard(t)) && Math.abs((minutesOf(t.date, memoTime(t.memo)) ?? 1e9) - at) <= 3) : null;
       if (twin) {
         // 먼저 온 쪽이 가게 이름을 못 찾았으면 이번 이름으로 채움
         const fix = {};
@@ -444,7 +449,7 @@ export default async function handler(req, res) {
 
     // 같은 문자를 두 번 보내도 한 번만 저장합니다.
     // 단, 아이폰 문자에 잔액이 찍혀 있으면 같은 분에 같은 금액을 여러 번 결제한 것(인형뽑기 등)이라 따로 기록
-    const dr = p.balance != null && !fromApp ? { json: async () => [] } : await fetch(`${base}/transactions?select=id${mine}&date=eq.${p.date}&type=eq.${q(p.type)}&amount=eq.${p.amount}&memo=eq.${q(tx.memo)}&limit=1`, { headers: headers() });
+    const dr = p.balance != null && !fromApp ? { json: async () => [] } : await fetch(`${base}/transactions?select=id${mine}&date=eq.${p.date}&type=eq.${q(p.type)}&amount=eq.${p.amount}&${p.time || tx.memo === shown ? `memo=eq.${q(tx.memo)}` : `memo=like.${q(shown.replace(/[*%]/g, ''))}*`}&limit=1`, { headers: headers() });
     const dup = await dr.json();
     if (Array.isArray(dup) && dup[0]) {
       return res.status(200).json({ ok: true, duplicate: true, id: dup[0].id, message: `이미 기록됨: ${p.merchant} ${won(p.amount)}` });
