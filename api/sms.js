@@ -196,6 +196,8 @@ export default async function handler(req, res) {
   // 아이폰(iOS 27~) 단축어 자동화 '앱에서 알림을 받을 때': 앱 이름·제목·본문을 따로 보내요 { app, title, body }
   const iosPush = !!body && typeof body === 'object' && !text && (typeof body.title === 'string' || typeof body.body === 'string');
   if (iosPush) text = [String(body.title || '').trim(), String(body.body || '').trim()].filter(Boolean).join('\n').slice(0, 2000);
+  // 앱 알림은 광고·공지도 같이 와요: 금액이 없으면 AI를 부르지 않고 조용히 넘김 (단축어 필터를 안 걸어도 되게)
+  if (iosPush && !MONEY_AMOUNT.test(text)) return res.status(200).json({ ok: true, skipped: true, message: '돈 알림이 아니라 넘겼어요' });
   // 아이폰 앱의 'Apple Pay 결제 기록' 동작: 단축어 자동화(거래 → Apple Pay로 결제할 때)가 금액·가게·카드 이름을 보내요
   const applePay = body && typeof body === 'object' && body.source === 'applepay';
   let apP = null;

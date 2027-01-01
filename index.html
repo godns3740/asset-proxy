@@ -357,11 +357,17 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm{position:fixed;inset:0;z-index:300;background:rgba(6,7,10,.985);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(var(--safe-b) + 24px);text-align:center;animation:mmIn .3s ease both;overflow:hidden}
 @keyframes mmIn{from{opacity:0}}
 .mm-out{animation:mmOut .25s ease both}
-.ios-way{background:var(--surface2);border-radius:14px;padding:14px;margin:0 0 16px;display:flex;flex-direction:column;gap:8px;font-size:14px}
-.ios-way span{color:var(--muted);font-size:13px;line-height:1.5}
-.ios-way.muted-note{color:var(--muted);font-size:13px}
-.ios-way-btns{display:flex;gap:8px}.ios-way-btns .btn{flex:1}
-.ios-way-seg{display:flex;background:var(--bg);border-radius:10px;padding:3px}.ios-way-seg button{flex:1;padding:9px;border-radius:8px;font-weight:600;color:var(--muted);background:none}.ios-way-seg button.on{background:var(--surface);color:var(--text)}
+.gs-ask{display:flex;flex-direction:column;gap:10px;margin-top:28px}.gs-ask .btn{padding:17px;font-size:17px}
+.gs-card{background:var(--surface);border-radius:20px;padding:24px 20px 18px;margin-top:22px;min-height:300px;display:flex;flex-direction:column}
+.gs-n{font-size:13px;font-weight:700;color:var(--accent,#4c8dff);margin-bottom:10px}
+.gs-t{font-size:22px;font-weight:700;line-height:1.35;margin-bottom:10px}
+.gs-d{font-size:15px;color:var(--muted);line-height:1.6}
+.gs-x{margin-top:18px}.gs-x .cp-chip{font-size:15px}.gs-main{width:100%;padding:15px;font-size:16px}.gs-open{display:inline-block;text-decoration:none}
+.gs-kv{display:flex;flex-direction:column;gap:8px;margin:12px 0;color:var(--text)}
+.gs-bar{height:4px;border-radius:2px;background:var(--surface2);margin:auto 0 14px;overflow:hidden}.gs-bar i{display:block;height:100%;background:var(--accent,#4c8dff);transition:width .25s}
+.gs-card .gs-bar{margin-top:24px}
+.gs-nav{display:flex;gap:8px}.gs-nav .btn{flex:1;padding:15px;font-size:16px}
+.gs-alt{display:block;margin:16px auto 0;font-size:14px;color:var(--muted);background:none;text-decoration:underline;text-underline-offset:3px}
 .cat-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cat-h .cat-fx{margin-left:auto;font-size:13px;font-weight:500;color:var(--sub,var(--muted));display:inline-flex;align-items:center;gap:6px}
 .cat-fxtag{margin-left:6px;font-size:11px;font-weight:600;padding:2px 6px;border-radius:6px;background:var(--surface2);color:var(--muted)}
@@ -4975,48 +4981,85 @@ const IOS_MAJOR = (() => {
 // 아이폰 자동 기록 방법: iOS 27 이상은 '앱 알림', 그 아래는 '문자'. 버전을 모르면 물어봄
 function iosVer() { try { return +localStorage.getItem('mm_ios_ver') || IOS_MAJOR; } catch (e) { return IOS_MAJOR; } }
 function iosWay() { let w = ''; try { w = localStorage.getItem('mm_ios_way') || ''; } catch (e) {} const v = iosVer(); return w || (v >= 27 ? 'push' : v ? 'sms' : 'ask'); }
-function iosWayBox() {
-  const v = iosVer(), w = iosWay();
-  if (w === 'ask') return `<div class="ios-way"><b>아이폰 iOS 버전이 몇이에요?</b><span>설정 › 일반 › 정보 › iOS 버전에서 볼 수 있어요. 27 이상이면 카드·은행 <b>앱 알림</b>도 받을 수 있어요.</span>
-    <div class="ios-way-btns"><button class="btn primary small" data-ios-ver="27">27 이상이에요</button><button class="btn ghost small" data-ios-ver="26">그 아래예요</button></div></div>`;
-  if (v && v < 27) return `<div class="ios-way muted-note">iOS ${v}이에요. iOS 27로 업데이트하면 문자가 안 오는 앱(카카오뱅크·토스 등) 알림도 받을 수 있어요.</div>`;
-  return `<div class="ios-way"><b>${v ? `iOS ${v}이라서 ` : ''}두 가지 방법이 있어요</b>
-    <div class="seg ios-way-seg"><button class="${w === 'push' ? 'on' : ''}" data-ios-way="push">앱 알림 (추천)</button><button class="${w === 'sms' ? 'on' : ''}" data-ios-way="sms">문자</button></div>
-    <span>${w === 'push' ? '카드·은행 앱에서 알림이 오면 기록해요. 문자가 안 오는 앱도 돼요.' : '은행·카드 문자(Web발신)가 오면 기록해요.'}</span></div>`;
+// 버전을 모를 때: 이것만 물어봄
+function iosAskScreen() {
+  return `<div class="st-title">아이폰 iOS 버전을<br>알려 주세요</div>
+    <div class="st-desc">버전에 따라 더 쉬운 방법을 알려 드려요.<br><b>설정 › 일반 › 정보 › iOS 버전</b>에서 볼 수 있어요.</div>
+    <div class="gs-ask"><button class="btn primary" data-ios-ver="27">27 이상이에요</button><button class="btn ghost" data-ios-ver="26">26 이하예요</button></div>`;
 }
-function iosPushGuide(ok, onb, url, chip) {
-  const apps = '쓰는 카드·은행 앱을 골라요 (예: KB Pay, 신한 SOL페이, 카카오뱅크, 토스). 여러 개를 고를 수 있으면 한 번에, 안 되면 앱마다 하나씩 만들어요';
-  const head = `<li>단축어 앱 아래 <b>자동화</b> → 오른쪽 위 <b>＋</b> → 검색창에 ${chip('알림')} → <b>알림</b></li>
-    <li>${apps}</li>
-    <li><b>필터 추가</b> → <b>메시지</b> 포함 ${chip('원')} (광고 알림은 가계부가 또 걸러요)</li>
-    <li><b>즉시 실행</b>을 고르고 <b>다음</b> → <b>새로운 빈 자동화</b></li>`;
-  const body = IN_IOS_APP ? `${head}
-    <li>검색창에 ${chip('은행 문자 기록')} → 머니머니의 <b>은행 문자 기록</b>을 추가</li>
-    <li>흐린 <b>문자 내용</b>을 누르고, 키보드 위 변수에서 <b>제목</b>과 <b>본문</b>을 차례로 넣어요</li>
-    <li><b>완료</b></li>` : `${head}
-    <li>검색창에 ${chip('URL 콘텐츠 가져오기')} → 추가 → 파란 <b>URL</b>에 1번 주소를 길게 눌러 <b>붙여넣기</b></li>
-    <li>오른쪽 <b>›</b> → <b>방법</b>을 <b>POST</b>, <b>요청 본문</b>을 <b>JSON</b>으로</li>
-    <li><b>＋ 새로운 필드</b> → <b>텍스트</b> 세 개: ${chip('app')} 값은 <b>앱</b>, ${chip('title')} 값은 <b>제목</b>, ${chip('body')} 값은 <b>본문</b> (키보드 위 변수에서 골라요)</li>
-    <li><b>완료</b></li>`;
-  return `<div class="st-title">${ok ? '자동 기록이<br>연결됐어요 🎉' : '카드·은행 앱 알림이 오면<br>알아서 기록되게 해요'}</div>
-    <div class="st-desc">${ok ? '이제 카드·은행 앱 알림이 오면 알아서 가계부에 기록돼요. 앱을 더 쓰면 같은 자동화를 하나 더 만들어요.' : '단축어 앱에서 자동화를 한 번만 만들면 돼요. 순서대로 따라 해 주세요.'}</div>
-    ${ok ? '<div class="allow-ok">✓ 연결 확인됐어요</div>' : ''}
-    <div class="ios-steps">
-      ${IN_IOS_APP ? '' : `<div class="ios-step"><span class="and-n">1</span><div><b>내 주소 복사하기</b>
-        <span>이 주소에 내 가계부로 들어가는 열쇠가 들어 있어요. 다른 사람에게 보내지 마세요.</span>
-        <button class="btn primary small ios-btn" id="st-url-copy">${url ? '✓ 복사했어요 · 다시 복사' : '📋 내 주소 복사하기'}</button></div></div>`}
-      <div class="ios-step"><span class="and-n">${IN_IOS_APP ? 1 : 2}</span><div><b>자동화 만들기</b><ol class="ios-ol">${body}</ol></div></div>
-      ${ok ? '' : `<div class="ios-step"><span class="and-n">${IN_IOS_APP ? 2 : 3}</span><div><b>연결 확인</b>
-        <span>카드로 결제하거나 입금을 받으면 몇 초 안에 기록돼요. 연결되면 여기에 바로 표시돼요.</span>
-        <div class="ios-wait"><span class="typing"><i></i><i></i><i></i></span> 첫 알림을 기다리고 있어요</div></div></div>`}
-    </div>`;
+// 한 화면에 한 단계씩: [제목, 설명, 버튼·칩]
+function iosSteps(way, url, chip) {
+  const open = '<a class="btn ghost small gs-open" href="shortcuts://">단축어 앱 열기</a>';
+  const copy = `<button class="btn primary gs-main" id="st-url-copy">${url ? '✓ 복사했어요 · 다시 복사' : '📋 내 주소 복사하기'}</button>`;
+  const copyStep = ['내 주소를 복사해요', '이 주소로 가계부에 기록돼요. 다른 사람에게는 보내지 마세요.', copy];
+  if (way === 'push') return [
+    ...(IN_IOS_APP ? [] : [copyStep]),
+    ['단축어 앱에서<br>자동화를 새로 만들어요', '아래 <b>자동화</b> → 오른쪽 위 <b>＋</b>', open],
+    ['\'알림\'을 골라요', '검색창에 알림을 쳐요', chip('알림')],
+    ['쓰는 카드·은행 앱을 골라요', '예: KB Pay, 신한 SOL페이, 카카오뱅크, 토스<br>여러 개 고를 수 있으면 한 번에 골라요', ''],
+    ['\'즉시 실행\'을 골라요', '<b>즉시 실행</b> → <b>다음</b> → <b>새로운 빈 자동화</b>', ''],
+    ...(IN_IOS_APP ? [
+      ['\'은행 문자 기록\'을 추가해요', '검색창에 쳐서 머니머니의 <b>은행 문자 기록</b>을 눌러요', chip('은행 문자 기록')],
+      ['\'문자 내용\'에 제목·본문을 넣어요', '흐린 <b>문자 내용</b>을 누르고 키보드 위에서 <b>제목</b>, <b>본문</b>을 차례로 골라요. 그리고 <b>완료</b>', ''],
+    ] : [
+      ['\'URL 콘텐츠 가져오기\'를 추가해요', '검색해서 추가하고, 파란 <b>URL</b>을 길게 눌러 <b>붙여넣기</b>', chip('URL 콘텐츠 가져오기')],
+      ['방법은 POST, 본문은 JSON', '오른쪽 <b>›</b>를 눌러 <b>방법 → POST</b>, <b>요청 본문 → JSON</b>', ''],
+      ['칸 3개를 추가해요', '<b>＋ 새로운 필드 → 텍스트</b>를 세 번. 값은 키보드 위에서 골라요<div class="gs-kv"><span>' + chip('app') + ' → 앱</span><span>' + chip('title') + ' → 제목</span><span>' + chip('body') + ' → 본문</span></div>그리고 <b>완료</b>', ''],
+    ]),
+  ];
+  return [
+    copyStep,
+    ['단축어를 새로 만들어요', '단축어 앱 오른쪽 위 <b>＋</b> → <b>동작 추가</b>', open],
+    ['\'URL 콘텐츠 가져오기\'를 추가해요', '검색해서 추가하고, 파란 <b>URL</b>을 길게 눌러 <b>붙여넣기</b>', chip('URL 콘텐츠 가져오기')],
+    ['방법은 POST, 본문은 JSON', '오른쪽 <b>›</b>를 눌러 <b>방법 → POST</b>, <b>요청 본문 → JSON</b>', ''],
+    ['칸 1개를 추가해요', '<b>＋ 새로운 필드 → 텍스트</b><div class="gs-kv"><span>' + chip('text') + ' → 단축어 입력</span></div>', ''],
+    ['이름을 바꾸고 완료', '맨 위 이름을 바꾸고 <b>완료</b>', chip('머니머니로 보내기')],
+    ['이제 자동화를 만들어요', '아래 <b>자동화</b> → <b>＋</b> → <b>메시지</b><br><b>메시지 포함</b>에 Web발신', chip('Web발신')],
+    ['\'즉시 실행\' → 머니머니로 보내기', '<b>즉시 실행</b> → <b>다음</b> → <b>머니머니로 보내기</b>를 골라요', ''],
+  ];
 }
+// 아이폰 따라하기 중에는 아래 큰 버튼을 숨겨요 (버튼이 둘이면 헷갈려서). 마지막 단계·연결됨이면 보여요
+function gsHideNext() {
+  if (PLATFORM !== 'ios') return false;
+  const w = iosWay(); if (w === 'ask') return true;
+  if (!(w === 'push' || !IN_IOS_APP)) return false;
+  const d = setupDraft(); if (((S.profile || {}).settings || {}).smsOk && !d.iosRedo) return false;
+  return (d.iosStep || 0) < iosSteps(w, '', x => x).length;
+}
+function iosWizard(ok, way, url, chip) {
+  const d = setupDraft(), steps = iosSteps(way, url, chip), n = steps.length;
+  const k = Math.max(0, Math.min(n, d.iosStep || 0)), last = k === n;
+  const v = iosVer();
+  const alt = way === 'push' ? '<button class="gs-alt" data-ios-way="sms">앱 알림 대신 문자로 할래요</button>'
+    : v >= 27 ? '<button class="gs-alt" data-ios-way="push">앱 알림으로 할래요 (더 많이 잡혀요)</button>' : '';
+  const title = way === 'push' ? '카드 앱 알림이 오면<br>알아서 기록돼요' : '은행 문자가 오면<br>알아서 기록돼요';
+  if (ok && !d.iosRedo) return `<div class="st-title">자동 기록이<br>연결됐어요 🎉</div>
+    <div class="st-desc">${way === 'push' ? '카드·은행 앱 알림이 오면' : '은행·카드 문자가 오면'} 알아서 가계부에 기록돼요.</div>
+    <div class="allow-ok">✓ 연결 확인됐어요</div><button class="gs-alt" data-gs-redo="1">자동화를 다시 만들어야 하면 ›</button>`;
+  const [t, desc, extra] = last ? ['다 됐어요!', way === 'push' ? '카드로 결제하거나 입금을 받으면 몇 초 안에 기록돼요.' : '은행·카드 문자가 오면 몇 초 안에 기록돼요.', `<div class="ios-wait"><span class="typing"><i></i><i></i><i></i></span> 첫 ${way === 'push' ? '알림' : '문자'}을 기다리고 있어요</div>`] : steps[k];
+  return `<div class="st-title">${title}</div>
+    <div class="gs-card">
+      <div class="gs-n">${last ? '✓' : `${k + 1} / ${n}`}</div>
+      <div class="gs-t">${t}</div><div class="gs-d">${desc}</div>${extra ? `<div class="gs-x">${extra}</div>` : ''}
+      <div class="gs-bar"><i style="width:${(Math.min(k, n) / n * 100).toFixed(0)}%"></i></div>
+      <div class="gs-nav">${k ? '<button class="btn ghost" data-gs="-1">이전</button>' : ''}${last ? '' : `<button class="btn ${/gs-main/.test(extra || '') ? 'ghost' : 'primary'}" data-gs="1">${k === n - 1 ? '다 했어요' : '다음'}</button>`}</div>
+    </div>
+    ${alt}${(() => { try { return localStorage.getItem('mm_ios_ver') ? '<button class="gs-alt" data-ios-ver="0">iOS 버전 다시 고르기</button>' : ''; } catch (e) { return ''; } })()}`;
+}
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-gs],[data-gs-redo]'); if (!g) return;
+  const d = setupDraft();
+  if (g.dataset.gsRedo) { d.iosRedo = true; d.iosStep = 0; } else d.iosStep = Math.max(0, (d.iosStep || 0) + +g.dataset.gs);
+  renderSetup(); window.scrollTo(0, 0);
+});
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-ios-ver],[data-ios-way]'); if (!a) return;
   try {
-    if (a.dataset.iosVer) { localStorage.setItem('mm_ios_ver', a.dataset.iosVer); localStorage.removeItem('mm_ios_way'); }
+    if (a.dataset.iosVer === '0') { localStorage.removeItem('mm_ios_ver'); localStorage.removeItem('mm_ios_way'); }
+    else if (a.dataset.iosVer) { localStorage.setItem('mm_ios_ver', a.dataset.iosVer); localStorage.removeItem('mm_ios_way'); }
     else localStorage.setItem('mm_ios_way', a.dataset.iosWay);
   } catch (err) {}
+  setupDraft().iosStep = 0;
   renderSetup();
 });
 const IS_STANDALONE = () => window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
@@ -5148,7 +5191,7 @@ function renderSetup() {
   $('#st-later').textContent = d.flow.length === 1 ? '닫기' : '나중에';
   $('#st-prev').classList.toggle('hidden', (d.pos === 0 && !(i === 1 && (d.sub || 0) > 0)) || (i === 1 && !!d.cardEdit));
   // 앱 안 자동 기록 단계: 허용 전에는 '허용하러 가기' 버튼 하나만 (다음 버튼 숨김)
-  $('#st-next').classList.toggle('hidden', (i === 'android' && IN_APP && !appStatus().listener) || (i === 2 && !!d.sgTest && !d.sgTestOk));   // 연결 테스트는 건너뛸 수 없어요
+  $('#st-next').classList.toggle('hidden', (i === 'android' && IN_APP && !appStatus().listener) || (i === 2 && !!d.sgTest && !d.sgTestOk) || (i === 2 && gsHideNext()));   // 연결 테스트는 건너뛸 수 없어요
   // 이전·다음이 둘 다 숨겨지면 아래 막대도 숨김 (본문 버튼을 가리지 않게)
   $('.st-nav').classList.toggle('hidden', $('#st-prev').classList.contains('hidden') && $('#st-next').classList.contains('hidden'));
   const midSub = i === 1 && (d.sub || 0) < stSubs(d).length - 1;   // 은행·카드 단계의 중간 화면
@@ -5306,7 +5349,9 @@ function renderSetup() {
     const ok = !!((S.profile.settings || {}).smsOk);
     const url = d.smsKey ? `${location.origin}/api/sms?k=${encodeURIComponent(d.smsKey)}` : '';
     const chip = v => `<button class="cp-chip" data-copy="${esc(v)}">${esc(v)} <i>복사</i></button>`;
-    if (PLATFORM === 'ios' && iosWay() === 'push') b.innerHTML = iosPushGuide(ok, onb, url, chip);
+    const way = PLATFORM === 'ios' ? iosWay() : '';
+    if (way === 'ask') b.innerHTML = iosAskScreen();
+    else if (way === 'push' || (way === 'sms' && !IN_IOS_APP)) b.innerHTML = iosWizard(ok, way, url, chip);
     else if (IN_IOS_APP) {
       const linked = !!appStatus().linked;
       const redo = ok && !!(d.howOpen && d.howOpen.redo), done = ok && !redo;   // 자동화를 지웠거나 폰을 바꾼 경우 다시 보기
@@ -5363,7 +5408,7 @@ function renderSetup() {
         <div class="ios-wait"><span class="typing"><i></i><i></i><i></i></span> 연결을 기다리고 있어요</div></div></div>`}
     </div>`}`;
     // 아이폰: 버전에 맞는 방법 고르기 (제목·설명 바로 아래)
-    if (PLATFORM === 'ios' && !d.sgTest) { const sd = b.querySelector('.st-desc'); if (sd) sd.insertAdjacentHTML('afterend', iosWayBox()); }
+    if (way === 'sms' && IN_IOS_APP && !d.sgTest && iosVer() >= 27) b.insertAdjacentHTML('beforeend', '<button class="gs-alt" data-ios-way="push">앱 알림으로 할래요 (더 많이 잡혀요)</button>');
   }
   if (i === 3) b.innerHTML = `
     <div class="st-title">카테고리를<br>선택해 주세요</div>
@@ -8690,7 +8735,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v258';
+const APP_VER = 'gagyebu-v259';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
