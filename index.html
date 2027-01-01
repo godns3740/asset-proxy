@@ -583,7 +583,7 @@ body.on-setup .st-nav .btn{pointer-events:auto}
 .rv-card{background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:20px 18px;animation:rvIn .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes rvIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
 .rv-when{font-size:13px;color:var(--sub)}
-.rv-amt{font-size:34px;font-weight:700;letter-spacing:-.03em;margin:2px 0 4px}
+.rv-amt{font-size:34px;font-weight:700;letter-spacing:-.03em;margin:14px 0 14px;line-height:1.15}
 .rv-orig{font-size:15px;color:var(--text);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .rv-hint{display:flex;gap:10px;align-items:flex-start;background:rgba(251,191,36,.09);border:1px solid rgba(251,191,36,.22);color:#f5d27a;border-radius:14px;padding:11px 12px;font-size:13px;margin:14px 0 16px}
 .rv-hint b{color:var(--yellow)}
@@ -1615,6 +1615,8 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .t-sec{border-radius:14px;margin-left:-8px;margin-right:-8px;padding:6px 8px}
 .t-del{display:block;width:100%;margin:18px 0 6px;padding:14px 0;background:none;border:0;color:var(--red);font:inherit;font-size:15px;font-weight:500;text-align:center;cursor:pointer}
 .t-opts{border-radius:18px;background:var(--surface2);padding:0 16px;margin-bottom:8px}
+.t-opts-move{margin:4px 0 18px}
+.rv-orig+.field,.rv-orig+.rv-hint{margin-top:18px}
 .t-opts .field{margin:0;padding:14px 0;border-top:1px solid var(--border)}
 .t-opts .field:not(.hidden)~.field{border-top:1px solid var(--border)}
 .t-opts > .field:first-child{border-top:0}
@@ -2222,12 +2224,14 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
   <input class="t-date-in" id="t-date" type="date" tabindex="-1" aria-label="날짜">
   <input class="t-date-in" id="t-time" type="time" tabindex="-1" aria-label="시간">
   <div class="field t-sec" id="t-pay-sec"><label>결제수단</label><div class="pick" id="t-pay"></div></div>
+  <div class="t-opts t-opts-move">
+  <div class="field"><label class="check sw"><input type="checkbox" id="t-move"><span><b>내 계좌끼리 옮긴 돈</b><small>쓴 돈·들어온 돈 어디에도 세지 않아요</small></span></label></div>
+  </div>
   <div class="field t-sec" id="t-cat-sec"><label>카테고리</label><div class="pick" id="t-cats"></div></div>
   <div class="t-opts">
   <div class="field"><label class="check sw"><input type="checkbox" id="t-fixed"><span><b>고정지출</b><small>쓴 돈 합계에서 빼요</small></span></label>
     <button type="button" class="fx-linkrow hidden" id="t-fx-link"><span>연결할 고정지출</span><b id="t-fx-link-v"></b><i>›</i></button></div>
   <div class="field"><label class="check sw"><input type="checkbox" id="t-except"><span><b>특별 지출</b><small>생신 선물·경조사처럼 예산에서 빼요</small></span></label></div>
-  <div class="field"><label class="check sw"><input type="checkbox" id="t-move"><span><b>내 계좌끼리 옮긴 돈</b><small>쓴 돈·들어온 돈 어디에도 세지 않아요</small></span></label></div>
   <div class="field"><label class="check sw"><input type="checkbox" id="t-bill"><span><b>신용카드 대금이 빠져나갔어요</b><small id="t-bill-s">쓸 때마다 이미 기록돼서 쓴 돈에 세지 않아요</small></span></label></div>
   <div class="field hidden" id="t-hide-box"><label class="check sw"><input type="checkbox" id="t-hide"><span><b>🙈 짝꿍에게 숨기기</b><small class="hide-note" id="t-hide-note"></small></span></label></div>
   <div class="field hidden" id="t-settle-box"><label class="check sw"><input type="checkbox" id="t-settle"><span><b id="t-settle-label">정산 · 내가 낸 결제에서 빼기</b></span></label></div>
@@ -3332,9 +3336,11 @@ function viaLabel(t) {
   return t.via === 'push' ? `${e('📲')}${esc(src)}앱 알림으로 기록됐어요` : t.via === 'sms' ? `${e('✉️')}${esc(src)}문자로 기록됐어요` : t.via === 'applepay' ? `${e('💳')}Apple Pay로 기록됐어요`
     : t.via === 'scan' ? `${e('📷')}캡처로 기록됐어요` : t.via ? '' : `${e('✏️')}직접 입력했어요`;
 }
+// 이름이 '입금'·'****'처럼 비어 있으면 은행 이름을 앞에 (예전 내역도): '토스뱅크 입금'
+const dispName = (t, n = memoName(t)) => (NO_NAME.test(String(n || '').trim()) && t.source && !/카드$/.test(t.source) ? `${t.source} ${t.type === '수입' ? '입금' : '출금'}` : n);
 function txRow(t, opts = {}) {
   const c = catColor(t.category);
-  const [title, time] = String(t.memo || '').split(' · ');
+  const [title0, time] = String(t.memo || '').split(' · '), title = dispName(t, title0);
   const back = t.type === '지출' && !opts.card ? settledOf(t.id) : 0;
   const tg = isSettle(t) ? S.tx.find(x => x.id === settleTarget(t)) : null;
   return `<button class="tx" data-tx="${t.id}">
@@ -4500,7 +4506,7 @@ function rvIncCard(t, done, total) {
     <div class="rv-card" id="rv-card">
       <div class="rv-when num">${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]}${memoTime(t) ? ' · ' + memoTime(t) : ''}${t.source ? ' · ' + esc(t.source) + '에 들어옴' : ''}</div>
       <div class="rv-amt num" style="color:var(--up)">+${W(t.amount)}</div>
-      <div class="rv-orig">${esc(memoName(t) || '(이름 없음)')}</div>
+      <div class="rv-orig">${esc(dispName(t) || '(이름 없음)')}</div>
       <div class="field"><label>어떤 돈인가요?</label><div class="seg rv-kind"><button data-inck="inc" class="${d.move ? '' : 'on'}">들어온 돈 (수입)</button><button data-inck="move" class="${d.move ? 'on' : ''}">내 계좌끼리 옮긴 돈</button></div></div>
       ${d.move ? `<div class="rv-hint"><span>🔁</span><span>내 다른 통장에서 옮긴 돈은 쓴 돈·들어온 돈 어디에도 세지 않아요</span></div>` : `
       <div class="field"><label>어디서 받았나요?</label><input class="input" id="rv-name" value="${esc(d.name)}" placeholder="예: 엄마, 중고거래, 환급" autocomplete="off"></div>
@@ -6129,7 +6135,7 @@ function openTx(id) {
   // 제목은 가게 이름만 고쳐요. 뒤에 붙은 ' · 09:12' 같은 건 저장할 때 그대로 다시 붙여요
   const mm = String((t && t.memo) || ''), cut = mm.indexOf(' · ');
   txDraft.memoTail = cut >= 0 ? mm.slice(cut) : '';
-  $('#t-memo').value = cut >= 0 ? mm.slice(0, cut) : mm;
+  $('#t-memo').value = t ? dispName(t, cut >= 0 ? mm.slice(0, cut) : mm) : (cut >= 0 ? mm.slice(0, cut) : mm);
   $('#t-head').classList.remove('editing'); paintName();
   $('#t-memo').placeholder = t && isTossUnknown(t) ? '토스 앱 결제내역에서 가게 이름을 확인해 적어 주세요' : (txDraft.type === '수입' ? '✏️ 어디서 받았나요? (예: 월급)' : '✏️ 어디서 썼나요? (예: 스타벅스)');
   $('#t-date').value = t ? t.date : (S.calSel || today());
@@ -8901,7 +8907,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v270';
+const APP_VER = 'gagyebu-v271';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
