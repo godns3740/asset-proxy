@@ -480,13 +480,9 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 #sh-cardcolor .wl-colors button b{font-size:11px;padding:2px 6px;border-radius:99px;background:rgba(0,0,0,.35);color:#fff}
 #sh-cardcolor .ce-note{font-size:12px;color:var(--sub);margin:-12px 0 18px}
 #sh-cardcolor{max-height:80vh;overflow-y:auto}
-.ce-name-w{display:inline-grid;min-width:0;max-width:calc(100% - 34px)}
-.ce-name-w>*{grid-area:1/1;font:inherit;font-size:24px;font-weight:700;padding:4px 0;white-space:pre;min-width:0}
-.ce-mirror{visibility:hidden;padding-right:2px!important;overflow:hidden}
-.ce-name{width:100%;background:none;border:0;border-bottom:1.5px solid transparent;color:var(--text);outline:none}
-.ce-name:focus{border-bottom-color:var(--primary,#3182f6)}
-.ce-name::placeholder{color:var(--text);opacity:1}
-.ce-head{cursor:text}
+.ce-name-b{display:inline-flex;align-items:center;min-width:0;max-width:100%;background:none;border:0;padding:4px 0;color:var(--text);font:inherit;cursor:pointer;text-align:left}
+.ce-name{font-size:24px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
 .ce-pen{flex:none;width:18px;height:18px;color:var(--sub);pointer-events:none;margin-left:6px}
 .ce-sub{font-size:14px;color:var(--sub);margin:0 0 20px}
 .ce-sw{display:inline-block;width:24px;height:24px;border-radius:50%;vertical-align:middle;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
@@ -4105,11 +4101,13 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-wl-color]'); if (!b || !cardEdit || readOnly()) return;
   saveCardConf(cardEdit.key, { color: b.dataset.wlColor || undefined }); paintCardSheet(); closeSheets();
 });
-let ceNameT = 0;
-const ceNameSave = el => { clearTimeout(ceNameT); const v = el.value.trim(); if (v === (cardsOf(S.me)[cardEdit.key] || {}).name || (!v && !(cardsOf(S.me)[cardEdit.key] || {}).name)) return; $('#cd-name').value = v; saveCard('name'); };
-document.addEventListener('input', e => { if (e.target.id === 'ce-name') { const m = e.target.previousElementSibling; if (m) m.textContent = e.target.value || e.target.placeholder; } if (e.target.id === 'ce-name' && cardEdit) { const el = e.target; clearTimeout(ceNameT); ceNameT = setTimeout(() => { if (document.activeElement !== el) ceNameSave(el); else { $('#cd-name').value = el.value.trim(); saveCardName(el.value.trim()); } }, 700); } });
-document.addEventListener('focusout', e => { if (e.target.id === 'ce-name' && cardEdit) ceNameSave(e.target); });
-document.addEventListener('click', e => { if (e.target.closest('.ce-head') && !e.target.closest('#ce-name')) { const i = $('#ce-name'); if (i && !i.disabled) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } });
+document.addEventListener('click', async e => {
+  if (!e.target.closest('#ce-name-b') || !cardEdit || readOnly()) return;
+  const conf = cardsOf(S.me)[cardEdit.key] || {};
+  const v = await ask({ title: '카드 이름', body: '비워 두면 카드사 이름으로 보여요', ok: '저장', input: { value: conf.name || '', placeholder: cardTitle(cardEdit.key), maxlength: 20 } });
+  if (v == null) return;
+  $('#cd-name').value = String(v).trim(); saveCard('name');
+});
 // 글자 칠 때는 화면을 다시 그리지 않고 이름만 저장 (입력 중인 칸이 바뀌지 않게)
 async function saveCardName(name) {
   const settings = { ...mySettings() }, cards = { ...(settings.cards || {}) };
@@ -4117,7 +4115,6 @@ async function saveCardName(name) {
   S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
   await api('profiles', { method: 'PATCH', body: { settings } }).catch(err => toast('저장 실패: ' + err.message));
 }
-document.addEventListener('keydown', e => { if (e.target.id === 'ce-name' && e.key === 'Enter') e.target.blur(); });
 function paintColorSheet() {
   const { key, owner } = cardEdit, conf = cardsOf(owner)[key] || {}, info = cardInfo(key, owner), mine = owner === S.me;
   const base = (WL_COLORS.find(([re]) => re.test(String(info.issuer || conf.name || key))) || [])[1];
@@ -4132,7 +4129,7 @@ function paintCardSheet() {
   $('#cd-title').textContent = '카드 수정';
   $('#ce-sw').style.cssText = wlStyle(info.issuer || conf.name || key, conf.color);
   $('#cd-sum').innerHTML = `<div class="ce-head">
-      <span class="ce-name-w"><span class="ce-mirror" aria-hidden="true">${esc(conf.name || cardTitle(key, owner))}</span><input class="ce-name" id="ce-name" size="1" maxlength="20" value="${esc(conf.name || '')}" placeholder="${esc(cardTitle(key, owner))}" ${mine && !readOnly() ? '' : 'disabled'} aria-label="카드 이름"></span>${mine && !readOnly() ? '<svg class="ce-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/></svg>' : ''}</div>
+      <button class="ce-name-b" id="ce-name-b" ${mine && !readOnly() ? '' : 'disabled'} aria-label="카드 이름 바꾸기"><span class="ce-name">${esc(conf.name || cardTitle(key, owner))}</span>${mine && !readOnly() ? '<svg class="ce-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/></svg>' : ''}</button></div>
     <div class="ce-sub">${credit ? '신용카드' : '체크카드'} · ${+today().slice(5, 7)}월 ${W(c.spent || 0)} 썼어요</div>
     `;   // 카드값·실적 요약은 카드 탭에서 보여요
   const val = (id, v, ph) => { const el = $(id); el.textContent = v || ph; el.classList.toggle('cs-none', !v); };
@@ -9180,7 +9177,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v289';
+const APP_VER = 'gagyebu-v290';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
