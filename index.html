@@ -437,7 +437,36 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 .sheet{overscroll-behavior:contain}
 #scrim{touch-action:none}
 .cd-found-h{margin:22px 4px 8px;font-size:15px;font-weight:700}
-.wallet{display:grid;gap:18px;padding-bottom:20px}
+.wallet{margin:0 -20px}
+.wl-rail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px calc(50% - 90px) 18px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.wl-rail::-webkit-scrollbar{display:none}
+.wl-slot{position:relative;flex:none;width:180px;scroll-snap-align:center;transition:opacity .2s,transform .2s;opacity:.55;transform:scale(.92);cursor:pointer}
+.wl-slot.on{opacity:1;transform:none}
+.wl-slot .wl-card{aspect-ratio:1/1.586;padding:18px 16px;border-radius:18px}
+.wl-slot .wl-top{flex-direction:column;align-items:flex-start;gap:8px}
+.wl-slot .wl-top b{font-size:15px;white-space:normal;line-height:1.3}
+.wl-slot .wl-chip{width:34px;height:26px;transform:rotate(90deg);margin-left:4px}
+.wl-slot .wl-bot{flex-direction:column;align-items:flex-start;gap:6px}
+.wl-slot .wl-amt{text-align:left}
+.wl-slot .wl-amt b{font-size:20px}
+.wl-slot .wl-no{font-size:13px}
+.wl-new-tag{position:absolute;top:10px;right:10px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--primary,#3182f6);color:#fff}
+.wl-dots{display:flex;justify-content:center;gap:6px;margin:-6px 0 6px}
+.wl-dots i{width:6px;height:6px;border-radius:50%;background:var(--surface3)}
+.wl-dots i.on{background:var(--text);width:16px;border-radius:99px}
+.wl-name{display:flex;align-items:center;justify-content:space-between;margin:14px 2px 4px}
+.wl-name b{font-size:19px}
+.wl-newbox{margin:10px 2px 0;background:var(--surface2);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:6px}
+.wl-newbox span{font-size:13px;color:var(--sub);line-height:1.5}
+#v-cardedit .cd-hd-wl{max-width:200px;margin:4px auto 14px}
+#v-cardedit .cd-hd-wl .wl-card{aspect-ratio:1/1.586;padding:18px 16px}
+#v-cardedit .cd-hd-wl .wl-top{flex-direction:column;align-items:flex-start;gap:8px}
+#v-cardedit .cd-hd-wl .wl-bot{flex-direction:column;align-items:flex-start;gap:6px}
+#v-cardedit .cd-hd-wl .wl-amt{text-align:left}
+#v-cardedit .cd-hd-wl .wl-chip{transform:rotate(90deg);margin-left:4px}
+#v-cardedit .wl-colors{justify-content:center;flex-wrap:wrap}
+#v-cardedit #cd-tx,#v-cardedit #cd-sum>.cd-note,#v-cardedit #cd-sum>.cd-bar{display:none}
+#v-cardedit .wl-colors::before{content:'카드 색';width:100%;text-align:center;font-size:13px;color:var(--sub)}
 .wl-item{display:block;width:100%;border:0;padding:0;background:none;color:var(--text);text-align:left;font-family:inherit;cursor:pointer}
 .wl-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1.586;border-radius:20px;padding:20px 22px;box-shadow:0 12px 28px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.18);overflow:hidden}
 .wl-card::after{content:'';position:absolute;right:-30%;top:-40%;width:90%;height:120%;background:radial-gradient(closest-side,rgba(255,255,255,.18),transparent);pointer-events:none}
@@ -467,7 +496,7 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 .wl-row+.wl-set,.wl-goal+.wl-set{border-top:1px solid var(--border)}
 .wl-set i{font-style:normal}
 .wl-new{position:relative}
-.wl-new .wl-card{filter:grayscale(.7) brightness(.55)}
+.wl-new .wl-card{filter:grayscale(.7) brightness(.6)}
 .wl-new-ov{position:absolute;inset:0;aspect-ratio:1.586;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;color:#fff;pointer-events:none;padding:0 20px}
 .wl-new-ov b{font-size:17px}
 .wl-new-ov span{font-size:13px;opacity:.85}
@@ -2100,6 +2129,39 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
     <section id="v-cards" data-view class="hidden">
       <div class="top"><h1 id="cd-head">내 카드</h1><span class="sub" id="cd-month" style="font-size:13px;font-weight:500;margin-left:8px;align-self:center"></span><button class="btn small ghost" id="cd-add" style="margin-left:auto">＋ 카드 추가</button></div>
       <div id="cd-list" class="wallet"></div>
+      <div id="cd-detail"></div>
+    </section>
+
+    <section id="v-cardedit" data-view class="hidden">
+      <div class="top"><button class="back-btn" data-go="cards" aria-label="카드로">‹</button><h1 id="cd-title" style="margin-right:auto">카드</h1></div>
+      <div id="sh-card">
+  <div id="cd-sum"></div>
+  <!-- 설정: 줄마다 지금 값을 보여 주고, 누르면 그 줄만 펼쳐서 고쳐요. 고치면 바로 저장 -->
+  <div class="cs-list" id="cs-list">
+    <div class="cs cs-inline"><span class="cs-k">종류</span><div class="seg" id="cd-kind"><button data-kind="credit">신용</button><button data-kind="check">체크</button></div></div>
+    <div class="cs" data-cs="name"><button class="cs-h"><span class="cs-k">이름</span><span class="cs-v" id="cs-v-name"></span><i>›</i></button>
+      <div class="cs-ed"><input class="input" id="cd-name" maxlength="20" placeholder="예: 생활비 카드, 현대 M"><button class="btn primary small cs-ok">확인</button></div></div>
+    <div class="cs" data-cs="issuer"><button class="cs-h"><span class="cs-k">카드사 · 끝 4자리</span><span class="cs-v" id="cs-v-issuer"></span><i>›</i></button>
+      <div class="cs-ed"><select class="input" id="cd-issuer"></select><input class="input num" id="cd-last4" inputmode="numeric" maxlength="4" placeholder="1234" style="max-width:84px"><button class="btn primary small cs-ok">확인</button></div></div>
+    <div class="cs cr" data-cs="payday"><button class="cs-h"><span class="cs-k">결제일</span><span class="cs-v" id="cs-v-payday"></span><i>›</i></button>
+      <div class="cs-ed"><input class="input num" id="cd-payday" inputmode="numeric" maxlength="2" placeholder="매달 며칠 (예: 14)"><button class="btn primary small cs-ok">확인</button></div>
+      <div class="cs-help" id="cd-payday-hint"></div></div>
+    <div class="cs cr" data-cs="bill"><button class="cs-h"><span class="cs-k">통장에 찍히는 카드값</span><span class="cs-v" id="cs-v-bill"></span><i>›</i></button>
+      <div class="cs-ed cs-bill"><div id="cd-bill" style="width:100%"></div></div></div>
+    <div class="cs" data-cs="goal"><button class="cs-h"><span class="cs-k">실적 목표</span><span class="cs-v" id="cs-v-goal"></span><i>›</i></button>
+      <div class="cs-ed"><input class="input num" id="cd-goal" inputmode="numeric" placeholder="한 달에 (예: 300,000)"><button class="btn primary small cs-ok">확인</button></div>
+      <div class="cs-help" id="cd-goal-hint"></div></div>
+    <div class="cs cr" data-cs="limit"><button class="cs-h"><span class="cs-k">한도</span><span class="cs-v" id="cs-v-limit"></span><i>›</i></button>
+      <div class="cs-ed"><input class="input num" id="cd-limit" inputmode="numeric" placeholder="예: 3,000,000"><button class="btn primary small cs-ok">확인</button></div></div>
+    <div class="cs hidden" id="cd-same-f" data-cs="same"><button class="cs-h"><span class="cs-k">다른 카드와 합치기</span><span class="cs-v">같은 카드면 한 줄로</span><i>›</i></button>
+      <div class="cs-ed"><select class="input" id="cd-same"></select><button class="btn primary small cs-ok">합치기</button></div></div>
+  </div>
+  <button class="link-row hidden" id="cd-xfer" style="width:100%;margin-top:4px"><span class="lr-t" id="cd-xfer-t"></span> <span>›</span></button>
+  <button class="link-row hidden" id="cd-flip" style="width:100%"><span class="lr-t" id="cd-flip-t"></span> <span>›</span></button>
+  <div class="sub" style="font-size:11px;margin-top:10px" id="cd-key"></div>
+  <div id="cd-tx"></div>
+  <button class="link-row" id="cd-del" style="width:100%;margin-top:6px;color:var(--danger,#f04452)"><span class="lr-t">내 카드에서 삭제</span></button>
+</div>
     </section>
 
     <section id="v-chat" data-view class="hidden">
@@ -2458,38 +2520,6 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
     <button class="btn ghost" data-close>닫기</button>
     <button class="btn primary" id="sm-go" disabled>보내기</button>
   </div>
-</div>
-
-<div class="sheet" id="sh-card" role="dialog" aria-modal="true">
-  <div class="grab"></div>
-  <h3 id="cd-title">카드</h3>
-  <div id="cd-sum"></div>
-  <!-- 설정: 줄마다 지금 값을 보여 주고, 누르면 그 줄만 펼쳐서 고쳐요. 고치면 바로 저장 -->
-  <div class="cs-list" id="cs-list">
-    <div class="cs cs-inline"><span class="cs-k">종류</span><div class="seg" id="cd-kind"><button data-kind="credit">신용</button><button data-kind="check">체크</button></div></div>
-    <div class="cs" data-cs="name"><button class="cs-h"><span class="cs-k">이름</span><span class="cs-v" id="cs-v-name"></span><i>›</i></button>
-      <div class="cs-ed"><input class="input" id="cd-name" maxlength="20" placeholder="예: 생활비 카드, 현대 M"><button class="btn primary small cs-ok">확인</button></div></div>
-    <div class="cs" data-cs="issuer"><button class="cs-h"><span class="cs-k">카드사 · 끝 4자리</span><span class="cs-v" id="cs-v-issuer"></span><i>›</i></button>
-      <div class="cs-ed"><select class="input" id="cd-issuer"></select><input class="input num" id="cd-last4" inputmode="numeric" maxlength="4" placeholder="1234" style="max-width:84px"><button class="btn primary small cs-ok">확인</button></div></div>
-    <div class="cs cr" data-cs="payday"><button class="cs-h"><span class="cs-k">결제일</span><span class="cs-v" id="cs-v-payday"></span><i>›</i></button>
-      <div class="cs-ed"><input class="input num" id="cd-payday" inputmode="numeric" maxlength="2" placeholder="매달 며칠 (예: 14)"><button class="btn primary small cs-ok">확인</button></div>
-      <div class="cs-help" id="cd-payday-hint"></div></div>
-    <div class="cs cr" data-cs="bill"><button class="cs-h"><span class="cs-k">통장에 찍히는 카드값</span><span class="cs-v" id="cs-v-bill"></span><i>›</i></button>
-      <div class="cs-ed cs-bill"><div id="cd-bill" style="width:100%"></div></div></div>
-    <div class="cs" data-cs="goal"><button class="cs-h"><span class="cs-k">실적 목표</span><span class="cs-v" id="cs-v-goal"></span><i>›</i></button>
-      <div class="cs-ed"><input class="input num" id="cd-goal" inputmode="numeric" placeholder="한 달에 (예: 300,000)"><button class="btn primary small cs-ok">확인</button></div>
-      <div class="cs-help" id="cd-goal-hint"></div></div>
-    <div class="cs cr" data-cs="limit"><button class="cs-h"><span class="cs-k">한도</span><span class="cs-v" id="cs-v-limit"></span><i>›</i></button>
-      <div class="cs-ed"><input class="input num" id="cd-limit" inputmode="numeric" placeholder="예: 3,000,000"><button class="btn primary small cs-ok">확인</button></div></div>
-    <div class="cs hidden" id="cd-same-f" data-cs="same"><button class="cs-h"><span class="cs-k">다른 카드와 합치기</span><span class="cs-v">같은 카드면 한 줄로</span><i>›</i></button>
-      <div class="cs-ed"><select class="input" id="cd-same"></select><button class="btn primary small cs-ok">합치기</button></div></div>
-  </div>
-  <button class="link-row hidden" id="cd-xfer" style="width:100%;margin-top:4px"><span class="lr-t" id="cd-xfer-t"></span> <span>›</span></button>
-  <button class="link-row hidden" id="cd-flip" style="width:100%"><span class="lr-t" id="cd-flip-t"></span> <span>›</span></button>
-  <div class="sub" style="font-size:11px;margin-top:10px" id="cd-key"></div>
-  <div id="cd-tx"></div>
-  <button class="link-row" id="cd-del" style="width:100%;margin-top:6px;color:var(--danger,#f04452)"><span class="lr-t">내 카드에서 삭제</span></button>
-  <div class="sheet-actions" style="margin-top:14px"><button class="btn ghost" data-close>닫기</button></div>
 </div>
 
 <div class="sheet" id="sh-help" role="dialog" aria-modal="true">
@@ -3844,14 +3874,34 @@ function renderCards() {
   $('#cd-month').textContent = `${m}월 사용`;
   const all = cardSummary(owner), found = [], list = all;   // 알림에서 찾은 카드도 지갑에 같이 (눌러서 등록·합치기)
   const foundHtml = found.length ? `<div class="cd-found-h">내역에서 찾은 카드 <span>눌러서 내 카드로 등록하거나 합쳐 주세요</span></div>` + found.map(c => `<button class="cd-row found" data-card="${esc(c.key)}" data-found="1"><span class="cd-ic">${GENERIC_CARD[c.key] ? '💳' : cardIc(cardInfo(c.key, owner).issuer || c.key)}</span><span class="grow"><span class="cd-t">${esc(c.title)}</span><span class="cd-sub">${c.txs.length}건</span></span><span class="cd-amt num">${W(c.spent)}</span></button>`).join('') : '';
-  $('#cd-list').innerHTML = (list.length ? '' : `<div class="wl-empty"><div class="big">💳</div><b>아직 카드가 없어요</b><p>카드로 결제하면 알림을 보고 여기에 카드가 자동으로 생겨요.<br>미리 넣어 두려면 위 ＋ 카드 추가를 눌러요.</p></div>`) + list.map(c => {
-    const isNew = isFoundCard(c.key, owner);
-    return `<div class="wl-item${isNew ? ' wl-new' : ''}">
-      <button class="wl-press" data-card="${esc(c.key)}"${isNew ? ' data-found="1"' : ''} aria-label="${esc(c.title)} 설정">${wlCardHtml(c, owner)}</button>
-      ${isNew ? `<div class="wl-new-ov"><b>알림에서 새로 찾은 카드예요</b><span>내 카드가 맞으면 등록해 주세요</span><div class="wl-new-btns"><button class="btn primary small" data-found-reg="${esc(c.key)}">내 카드로 등록</button><button class="btn ghost small" data-card="${esc(c.key)}" data-found="1">다른 선택</button></div></div>` : wlInfo(c, mine)}
-    </div>`;
-  }).join('');
+  if (!list.length) { $('#cd-list').innerHTML = `<div class="wl-empty"><div class="big">💳</div><b>아직 카드가 없어요</b><p>카드로 결제하면 알림을 보고 여기에 카드가 자동으로 생겨요.<br>미리 넣어 두려면 위 ＋ 카드 추가를 눌러요.</p></div>`; $('#cd-detail').innerHTML = ''; return; }
+  if (!list.some(c => c.key === S.cardSel)) S.cardSel = list[0].key;
+  const sc = $('#cd-list .wl-rail'), keep = sc && sc.scrollLeft;
+  $('#cd-list').innerHTML = `<div class="wl-rail">${list.map(c => `<div class="wl-slot${isFoundCard(c.key, owner) ? ' wl-new' : ''}${c.key === S.cardSel ? ' on' : ''}" data-wl="${esc(c.key)}">${wlCardHtml(c, owner)}${isFoundCard(c.key, owner) ? '<span class="wl-new-tag">새 카드</span>' : ''}</div>`).join('')}</div>
+    ${list.length > 1 ? `<div class="wl-dots">${list.map(c => `<i class="${c.key === S.cardSel ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
+  const rail = $('#cd-list .wl-rail');
+  if (keep != null) rail.scrollLeft = keep; else { const on = rail.querySelector('.on'); if (on) rail.scrollLeft = on.offsetLeft - (rail.clientWidth - on.clientWidth) / 2; }
+  rail.onscroll = () => { clearTimeout(rail._t); rail._t = setTimeout(() => {
+    const mid = rail.scrollLeft + rail.clientWidth / 2;
+    const slot = [...rail.children].reduce((a, x) => Math.abs(x.offsetLeft + x.clientWidth / 2 - mid) < Math.abs(a.offsetLeft + a.clientWidth / 2 - mid) ? x : a);
+    if (slot.dataset.wl !== S.cardSel) { S.cardSel = slot.dataset.wl; $$('#cd-list .wl-slot').forEach((x, i) => { x.classList.toggle('on', x === slot); const d = $$('#cd-list .wl-dots i')[i]; if (d) d.classList.toggle('on', x === slot); }); paintCardDetail(); }
+  }, 90); };
+  paintCardDetail();
 }
+// 고른 카드의 요약·이번 달 결제 (카드 아래)
+function paintCardDetail() {
+  const owner = cardOwner(), mine = owner === S.me, c = cardSummary(owner).find(x => x.key === S.cardSel); if (!c) return;
+  const isNew = isFoundCard(c.key, owner), month = calMonth(today()), tm = t => String(t.memo || '').split(' · ')[1] || '';
+  const txs = c.txs.filter(t => calMonth(t.date) === month).sort((a, b) => b.date.localeCompare(a.date) || tm(b).localeCompare(tm(a)));
+  $('#cd-detail').innerHTML = `<div class="wl-name"><b>${esc(c.title)}</b>${mine && !readOnly() ? (isNew ? '' : `<button class="btn small ghost" data-card="${esc(c.key)}">수정</button>`) : ''}</div>
+    ${isNew ? `<div class="wl-newbox"><b>알림에서 새로 찾은 카드예요</b><span>내 카드가 맞으면 등록해 주세요. 이미 등록한 카드와 같으면 합칠 수 있어요.</span><div class="wl-new-btns"><button class="btn primary small" data-found-reg="${esc(c.key)}">내 카드로 등록</button><button class="btn ghost small" data-card="${esc(c.key)}" data-found="1">다른 선택</button></div></div>` : wlInfo(c, mine)}
+    <div class="fs-h" style="margin-top:22px">${+month.slice(5)}월 결제 ${txs.length}건</div>
+    ${txs.length ? txs.map(t => txRow(t, { card: true })).join('') : '<div class="empty" style="padding:16px 0">이번 달 결제가 없어요</div>'}`;
+}
+$('#cd-list').addEventListener('click', e => {
+  const slot = e.target.closest('.wl-slot'); if (!slot) return;
+  const rail = slot.parentElement; rail.scrollTo({ left: slot.offsetLeft - (rail.clientWidth - slot.clientWidth) / 2, behavior: 'smooth' });
+});
 // 카드 실물 모양 (지갑·카드 설정 화면이 같이 써요)
 function wlCardHtml(c, owner) {
   const conf = cardsOf(owner)[c.key] || {}, credit = cardKind(c.key, owner) === 'credit', issuer = cardInfo(c.key, owner).issuer || conf.name || c.key;
@@ -3870,7 +3920,7 @@ function wlInfo(c, mine) {
   if (goal) rows.push(`<div class="wl-goal"><div class="wl-row"><span>실적 ${manW(goal)}</span><b class="${left > 0 ? 'wl-left' : 'wl-ok'}">${left > 0 ? `${W(left)} 남았어요` : '✓ 채웠어요'}</b></div><div class="wl-bar"><i style="width:${Math.min(100, c.spent / goal * 100)}%"></i></div></div>`);
   if (credit && limit) rows.push(`<div class="wl-row"><span>한도 ${manW(limit)}</span><b>${Math.round(c.spent / limit * 100)}% 썼어요</b></div>`);
   const missing = mine && (credit ? [!c.payDay && '결제일', !goal && '실적', !limit && '한도'] : [!goal && '실적']).filter(Boolean);
-  return `<div class="wl-info">${rows.join('')}${missing && missing.length ? `<button class="wl-set" data-card="${esc(c.key)}">⚙️ ${missing.join('·')} 정하기 <i>›</i></button>` : ''}</div>`;
+  return `<div class="wl-info">${rows.join('')}${missing && missing.length ? `<button class="wl-set" data-card="${esc(c.key)}">${missing.join('·')} 정하기 <i>›</i></button>` : ''}</div>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-found-reg]'); if (!b || readOnly()) return;
@@ -3881,7 +3931,7 @@ document.addEventListener('click', e => {
   let el = null;
   const off = () => { if (el) { el.style.transform = ''; el = null; } };
   document.addEventListener('pointerdown', e => {
-    const c = e.target.closest('.wl-press .wl-card, .cd-hd .wl-card'); if (!c) return;
+    const c = e.target.closest('.wl-slot .wl-card, .cd-hd .wl-card'); if (!c) return;
     const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
     el = c; c.style.transform = `perspective(700px) rotateX(${(-y * 10).toFixed(1)}deg) rotateY(${(x * 12).toFixed(1)}deg) scale(.97)`;
   }, { passive: true });
@@ -3927,7 +3977,7 @@ document.addEventListener('click', async e => {
   cards[key] = { hidden: true };   // 설정(결제일·실적 등)은 지우고 숨김만
   Object.keys(cards).forEach(k => { if (cards[k] && cards[k].same === key) cards[k] = { hidden: true }; });
   settings.cards = cards; S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
-  renderCards(); render(); toast('삭제했어요');
+  go('cards'); toast('삭제했어요');
   api('profiles', { method: 'PATCH', body: { settings } }).catch(err => toast('저장 실패: ' + err.message));
 });
 // 찾은 카드·이름 없는 카드 칸을 누르면: 등록 / 다른 카드와 같아요 / 숨기기
@@ -4047,7 +4097,7 @@ document.addEventListener('click', e => {
   const txs = txOf(owner).filter(t => t.type === '지출' && cardKeyOf(t, owner) === key && calMonth(t.date) === month).sort((a, b) => b.date.localeCompare(a.date) || tm(b).localeCompare(tm(a)));
   $('#cd-tx').innerHTML = txs.length ? `<div class="fs-h" style="margin-top:20px">${+month.slice(5)}월 결제 ${txs.length}건</div>
     ${mine ? '<div class="cd-note" style="margin:2px 0 6px">카드 앱 금액과 다르면, 카드가 아닌 이체는 눌러서 결제수단을 \'계좌이체\'로 바꿔 주세요. 카드 사용액에서 빠져요.</div>' : ''}` + txs.map(t => txRow(t, { card: true })).join('') : '';
-  openSheet('#sh-card');
+  go('cardedit');
 });
 $('#cd-xfer').addEventListener('click', async () => {
   const list = cardEdit.xfers || []; if (!list.length) return;
@@ -4055,7 +4105,7 @@ $('#cd-xfer').addEventListener('click', async () => {
   if (!(await ask({ title: `${list.length}건을 계좌이체로 바꿀까요?`, body: `적금·청약·충전·사람에게 보낸 돈처럼 카드가 아닌 기록이에요.\n${names}${list.length > 6 ? ' 등' : ''}\n결제수단만 바뀌고 금액·날짜는 그대로예요. 지출 합계도 그대로예요.`, ok: '바꾸기' }))) return;
   try {
     for (let k = 0; k < list.length; k += 10) await Promise.all(list.slice(k, k + 10).map(t => api('transactions', { method: 'PATCH', body: { id: t.id, payment: '계좌이체' } }).then(() => { t.payment = '계좌이체'; })));
-    closeSheets(); renderCards(); toast(`${list.length}건을 계좌이체로 바꿨어요`);
+    go('cards'); toast(`${list.length}건을 계좌이체로 바꿨어요`);
   } catch (err) { toast(err.message); await loadAll(); renderCards(); }
 });
 $('#cd-flip').addEventListener('click', async () => {
@@ -4063,7 +4113,7 @@ $('#cd-flip').addEventListener('click', async () => {
   if (!(await ask({ title: `${list.length}건을 ${to}로 바꿀까요?`, body: `결제수단이 '${cardEdit.key}'로 기록된 예전 내역의 결제수단만 '${to}'로 바꿔요. 금액·날짜는 그대로예요.`, ok: '바꾸기' }))) return;
   try {
     for (let k = 0; k < list.length; k += 10) await Promise.all(list.slice(k, k + 10).map(t => api('transactions', { method: 'PATCH', body: { id: t.id, payment: to } }).then(() => { t.payment = to; })));
-    closeSheets(); renderCards(); toast(`${list.length}건을 ${to}로 바꿨어요`);
+    go('cards'); toast(`${list.length}건을 ${to}로 바꿨어요`);
   } catch (err) { toast(err.message); await loadAll(); renderCards(); }
 });
 // 줄 누르기 → 그 줄만 펼치기 (다른 줄은 접기). 확인·엔터 → 바로 저장
@@ -5878,14 +5928,14 @@ function go(tab) {
   const fromTab = S.tab;
   S.tab = tab;
   $$('[data-view]').forEach(v => v.classList.toggle('hidden', v.id !== 'v-' + tab));
-  const TAB_OF = { chat: 'more', settings: 'more', together: 'more', fixed: 'home', fxsetup: 'home', assets: 'home', goal: 'home' };
+  const TAB_OF = { cardedit: 'cards', chat: 'more', settings: 'more', together: 'more', fixed: 'home', fxsetup: 'home', assets: 'home', goal: 'home' };
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === (TAB_OF[tab] || tab)));
-  $('#fab').classList.toggle('hidden', ['cards', 'more', 'settings', 'fixed', 'review', 'assets', 'together', 'setup', 'chat', 'cats', 'fxsetup', 'goal'].includes(tab));
+  $('#fab').classList.toggle('hidden', ['cardedit', 'cards', 'more', 'settings', 'fixed', 'review', 'assets', 'together', 'setup', 'chat', 'cats', 'fxsetup', 'goal'].includes(tab));
   document.body.classList.toggle('on-fs', tab === 'fxsetup');
   document.body.classList.toggle('on-setup', tab === 'setup');
   if (!window._stNavRO && window.ResizeObserver) { const nv = $('.st-nav'); if (nv) { window._stNavRO = new ResizeObserver(() => document.body.style.setProperty('--st-nav-h', nv.offsetHeight + 'px')); window._stNavRO.observe(nv); } } // 아래 고정 버튼 높이만큼 본문 여백을 잡아서 마지막 입력란이 가려지지 않게
   // 상세(뒤로 가기) 화면에서는 아래 탭을 숨겨요
-  document.body.classList.toggle('no-nav', ['setup', 'fixed', 'fxsetup', 'assets', 'together', 'settings', 'cats', 'goal'].includes(tab));
+  document.body.classList.toggle('no-nav', ['cardedit', 'setup', 'fixed', 'fxsetup', 'assets', 'together', 'settings', 'cats', 'goal'].includes(tab));
   document.body.classList.toggle('onb', tab === 'setup' && !(S.profile && S.profile.setup_done));
   if (tab === 'fxsetup') FS.rows = null;
   document.body.classList.toggle('on-chat', tab === 'chat');
@@ -9023,7 +9073,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v278';
+const APP_VER = 'gagyebu-v279';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
