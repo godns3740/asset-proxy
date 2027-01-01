@@ -451,6 +451,13 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 .mo-list{margin-top:14px;border-radius:18px;background:rgba(255,255,255,.045);padding:2px 18px}
 .mo-list .link-row{width:100%}
 .mo-list .link-row+.link-row{border-top:1px solid rgba(255,255,255,.06)}
+.set-h{font-size:14px;font-weight:600;color:var(--sub);margin:26px 4px 10px}
+.set-h:first-of-type{margin-top:10px}
+.set-box{border-radius:18px;background:rgba(255,255,255,.045);padding:0 18px;margin-bottom:12px;overflow:hidden}
+.set-box:empty,.set-box:not(:has(> :not(.hidden))){display:none}
+.set-box .link-row{width:100%;padding:17px 0;border:0;margin:0;box-shadow:0 -1px 0 rgba(255,255,255,.06)}   /* 맨 위 줄의 선은 상자 밖이라 안 보여요 */
+.set-box #my-set{display:block}
+.hp-new{min-width:18px;text-align:center}
 .wallet{margin:0 -20px}
 .wl-rail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px calc(50% - 90px) 18px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .wl-rail::-webkit-scrollbar{display:none}
@@ -2306,48 +2313,49 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
         <button data-mo="fixed"><i class="tf">📅</i><span>고정지출</span></button>
         <button data-mo="goal"><i class="tf">🎯</i><span>남길 돈</span></button>
         <button data-mo="assets"><i class="tf">🏦</i><span>통장 잔액</span></button>
-        <button data-mo="report"><i class="tf">📄</i><span>리포트</span></button>
+        <button data-mo="add"><i class="tf">✏️</i><span>직접 추가</span></button>
         <button data-mo="cats"><i class="tf">🏷️</i><span>카테고리</span></button>
         <button data-mo="hide"><i class="tf">🙈</i><span>숨긴 내역</span></button>
       </div>
       <div class="mo-list">
-        <button class="link-row" data-mo="help"><span class="lr-t">문의하기 <b class="hp-new hidden" id="mo-hp-new">답변 왔어요</b></span> <span>›</span></button>
+        <button class="link-row" data-mo="help"><span class="lr-t">문의하기 <b class="hp-new hidden" id="mo-hp-new"></b></span> <span>›</span></button>
       </div>
     </section>
 
     <section id="v-settings" data-view class="hidden">
       <div class="top"><button class="back-btn" data-go="more" aria-label="더보기로">‹</button><h1 style="margin-right:auto">설정</h1></div>
-      <div class="card">
-        <h2>자동 기록</h2>
-        <button class="link-row hidden" id="app-status" style="width:100%">자동 기록 상태 (알림 읽기) <span>›</span></button>
-        <button class="link-row" id="st-resetup" style="width:100%"><span class="lr-t" id="st-resetup-t">단축어 다시 설정하기</span> <span>›</span></button>
-      </div>
-      <div class="card">
-        <h2>내 설정</h2>
+      <div class="set-h">내 정보</div>
+      <div class="set-box">
         <div id="my-set"></div>
       </div>
-      <div class="card">
-        <h2>월급날 리포트</h2>
-        <div class="sub" style="font-size:13px;margin:-4px 0 10px">월급날 아침마다 지난 기간 결산을 PDF로 메일 보내 드려요.</div>
-        <button class="link-row" id="rp-pdf" style="width:100%">지난 기간 리포트 PDF 보기 <span>›</span></button>
-        <button class="link-row" id="rp-send" style="width:100%">지난 기간 리포트 메일로 보내기 <span>›</span></button>
+      <div class="set-h">자동 기록</div>
+      <div class="set-box">
+        <button class="link-row" id="st-resetup" style="width:100%"><span class="lr-t" id="st-resetup-t">단축어 다시 설정하기</span> <span>›</span></button>
+        <button class="link-row hidden" id="app-status" style="width:100%">자동 기록 상태 (알림 읽기) <span>›</span></button>
+        <button class="link-row" id="ac-sms" style="width:100%">단축어 키 새로 만들기 <span>›</span></button>
+        <div id="ac-sms-box" class="hidden"><div class="sub" style="font-size:12px;margin:6px 0 4px">단축어의 'URL 콘텐츠 가져오기' 주소를 아래 주소로 바꿔 주세요 (헤더는 지워도 돼요). 예전 키는 이제 안 돼요.</div><div id="ac-sms-key"></div></div>
       </div>
-      <div class="card">
-        <h2>도움</h2>
-        <button class="link-row" id="hp-ask" style="width:100%"><span class="lr-t">문의하기 <b class="hp-new hidden" id="hp-new">답변 왔어요</b></span> <span>›</span></button>
+      <div class="set-h">도움</div>
+      <div class="set-box">
+        <button class="link-row" id="hp-ask" style="width:100%"><span class="lr-t">문의하기 <b class="hp-new hidden" id="hp-new"></b></span> <span>›</span></button>
         <button class="link-row hidden" id="hp-missed" style="width:100%"><span class="lr-t" id="hp-missed-t">기록 못 한 알림</span> <span>›</span></button>
         <a class="link-row hidden" id="hp-admin" href="/admin.html" style="width:100%">운영자 화면 <span>›</span></a>
       </div>
-      <div class="card">
-        <h2>계정</h2>
+      <div class="set-h">로그인</div>
+      <div class="set-box" id="set-login">
         <button class="link-row hidden" id="ac-link" style="width:100%">이메일로 로그인할 수 있게 만들기 <span>›</span></button>
         <button class="link-row hidden" id="ac-kakao" style="width:100%"><span class="lr-t" id="ac-kakao-t">카카오로 로그인할 수 있게 연결하기</span> <span>›</span></button>
         <button class="link-row hidden" id="ac-apple" style="width:100%"><span class="lr-t" id="ac-apple-t">Apple로 로그인할 수 있게 연결하기</span> <span>›</span></button>
         <button class="link-row hidden" id="ac-google" style="width:100%"><span class="lr-t" id="ac-google-t">구글로 로그인할 수 있게 연결하기</span> <span>›</span></button>
-        <button class="link-row" id="ac-sms" style="width:100%">단축어 키 새로 만들기 <span>›</span></button>
-        <div id="ac-sms-box" class="hidden"><div class="sub" style="font-size:12px;margin:6px 0 4px">단축어의 'URL 콘텐츠 가져오기' 주소를 아래 주소로 바꿔 주세요 (헤더는 지워도 돼요). 예전 키는 이제 안 돼요.</div><div id="ac-sms-key"></div></div>
+      </div>
+      <div class="set-box">
         <button class="link-row" id="logout" style="width:100%">로그아웃 <span>›</span></button>
         <button class="link-row hidden" id="ac-delete" style="width:100%;color:var(--red)">회원 탈퇴 (데이터 전부 삭제) <span>›</span></button>
+      </div>
+      <div class="hidden">
+        <div class="sub" style="font-size:13px;margin:-4px 0 10px">월급날 아침마다 지난 기간 결산을 PDF로 메일 보내 드려요.</div>
+        <button class="link-row" id="rp-pdf" style="width:100%">지난 기간 리포트 PDF 보기 <span>›</span></button>
+        <button class="link-row" id="rp-send" style="width:100%">지난 기간 리포트 메일로 보내기 <span>›</span></button>
       </div>
       <div class="legal-links"><a href="/terms.html">이용약관</a><span>·</span><a href="/privacy.html"><b>개인정보처리방침</b></a></div>
       <p class="biz-info">디아랩(DIA LAB) · 대표 박규원 · 사업자등록번호 746-12-03130<br>경기도 용인시 수지구 신수로 767, B동 2219호<br>통신판매업 신고번호 신고 예정 · 문의 <a href="mailto:dialab.official@gmail.com">dialab.official@gmail.com</a></p>
@@ -2362,7 +2370,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
     <button data-tab="tx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".9" fill="currentColor"/><circle cx="4" cy="12" r=".9" fill="currentColor"/><circle cx="4" cy="18" r=".9" fill="currentColor"/></svg>내역</button>
     <button data-tab="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 12l2 2 4-4"/></svg>확인<span class="tab-badge hidden" id="rv-badge"></span></button>
     <button data-tab="cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg>카드</button>
-    <button data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>더보기</button>
+    <button data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>더보기<span class="tab-badge hidden" id="more-badge"></span></button>
   </nav></div>
 </div>
 
@@ -4350,8 +4358,8 @@ const MY_SET = () => {
   return [
     ['name', '이름', p.display_name || S.me],
     ['pay', '월급날', st.noSalary ? '달력 한 달 기준' : `매달 ${p.payday || 25}일 · ${rule}`],
-    ['realname', '내 실명', p.owner_name || '안 적었어요'],
-    [1, '월급 통장 · 카드', [st.salaryBank, cards ? `카드 ${cards}장` : ''].filter(Boolean).join(' · ') || '정하지 않았어요'],
+    ['realname', '내 실명 (내 계좌 이동 알아보기)', p.owner_name || '안 적었어요'],
+    ['cards', '내 카드', cards ? `${cards}장` : '없어요'],
     ['goal', '매달 남길 돈', st.saveGoal ? W(Number(st.saveGoal)) : '정하지 않았어요'],
   ];
 };
@@ -4360,7 +4368,7 @@ function paintMySet() {
 }
 $('#my-set').addEventListener('click', e => {
   const b = e.target.closest('[data-myset]'); if (!b || readOnly()) return;
-  const k = b.dataset.myset; openSetupFlow([/^\d+$/.test(k) ? +k : k]);
+  const k = b.dataset.myset; if (k === 'cards') return go('cards'); openSetupFlow([/^\d+$/.test(k) ? +k : k]);
 });
 function renderSettings() {
   paintMySet();
@@ -4394,7 +4402,7 @@ document.addEventListener('click', e => {
   if (k === 'goal') return openGoal();
   if (k === 'assets') return goFrom('assets', 'more');
   if (k === 'cats') return goFrom('cats', 'more');
-  if (k === 'report') return $('#rp-pdf').click();
+  if (k === 'add') return openTx(null);
   if (k === 'hide') return openHideInfo();
   if (k === 'help') return $('#hp-ask').click();
   if (k === 'auto') return $('#st-resetup').click();
@@ -4402,7 +4410,6 @@ document.addEventListener('click', e => {
 function renderMore() {
   renderPair();
   renderMoreAuto();
-  $('#mo-hp-new').classList.toggle('hidden', $('#hp-new').classList.contains('hidden'));
   const c = moreCache();
   if (c && c.account && !S.account) { S.account = c.account; paintAccount(c.account); }
   else if (S.account) paintAccount(S.account);
@@ -4423,7 +4430,10 @@ async function loadSupport() {
   if ($('#sh-missed').classList.contains('open')) renderMissed();
 }
 function paintSupport(d) {
-  $('#hp-new').classList.toggle('hidden', !d.unread);
+  const un = Number(d.unread) || 0;
+  $('#hp-new').textContent = un > 9 ? '9+' : un; $('#hp-new').classList.toggle('hidden', !un);
+  const mb = $('#mo-hp-new'); if (mb) { mb.textContent = un > 9 ? '9+' : un; mb.classList.toggle('hidden', !un); }
+  const tb = $('#more-badge'); if (tb) { tb.textContent = un > 9 ? '9+' : un; tb.classList.toggle('hidden', !un); }
   $('#gear-dot').classList.toggle('hidden', !d.unread);
   const n = (d.missed || []).filter(m => !m.shared).length;
   $('#hp-missed').classList.toggle('hidden', !(d.missed || []).length);
@@ -9246,7 +9256,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v298';
+const APP_VER = 'gagyebu-v299';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
