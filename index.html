@@ -437,6 +437,20 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 .sheet{overscroll-behavior:contain}
 #scrim{touch-action:none}
 .cd-found-h{margin:22px 4px 8px;font-size:15px;font-weight:700}
+.mo-auto{display:flex;align-items:center;gap:12px;width:100%;margin:14px 0 0;padding:16px 18px;border:0;border-radius:18px;background:rgba(255,255,255,.045);color:var(--text);font-family:inherit;text-align:left;cursor:pointer}
+.mo-auto b{display:block;font-size:15px;font-weight:600}
+.mo-auto .grow span{display:block;font-size:13px;color:var(--sub);margin-top:3px}
+.mo-auto em{font-style:normal;font-size:13px;font-weight:600;color:var(--primary,#3182f6)}
+.mo-auto i{font-style:normal;color:var(--muted)}
+.mo-dot{flex:none;width:10px;height:10px;border-radius:50%;background:#1fae5b;box-shadow:0 0 0 4px rgba(31,174,91,.18)}
+.mo-auto.warn .mo-dot{background:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.18)}
+.mo-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 4px;margin:22px 0 8px}
+.mo-grid button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0;border:0;border-radius:16px;background:none;color:var(--text);font-family:inherit;font-size:13px;cursor:pointer}
+.mo-grid button:active{background:rgba(255,255,255,.05)}
+.mo-grid i{font-family:Tossface,sans-serif;font-style:normal;font-size:28px;line-height:1;width:52px;height:52px;border-radius:16px;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center}
+.mo-list{margin-top:14px;border-radius:18px;background:rgba(255,255,255,.045);padding:2px 18px}
+.mo-list .link-row{width:100%}
+.mo-list .link-row+.link-row{border-top:1px solid rgba(255,255,255,.06)}
 .wallet{margin:0 -20px}
 .wl-rail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px calc(50% - 90px) 18px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .wl-rail::-webkit-scrollbar{display:none}
@@ -2285,26 +2299,32 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
         <div class="pf-row"><button class="avatar" id="pf-av" aria-label="내 색깔 고르기"></button><div class="grow"><div class="pf-name" id="pf-name"></div><div class="pf-sub" id="ac-email"></div></div><button class="btn small ghost" id="pf-edit">이름 바꾸기</button></div>
         <div id="pair-body" class="pair-in"></div>
       </div>
-      <button class="link-row more-chat" data-go="chat" style="width:100%"><span class="lr-t">💬 채팅 · 무엇이든 물어보기</span> <span>›</span></button>
+      <div id="mo-auto"></div>
+      <div class="mo-grid">
+        <button data-mo="chat"><i class="tf">💬</i><span>AI 채팅</span></button>
+        <button data-mo="scan"><i class="tf">📷</i><span>캡처로 넣기</span></button>
+        <button data-mo="fixed"><i class="tf">📅</i><span>고정지출</span></button>
+        <button data-mo="goal"><i class="tf">🎯</i><span>남길 돈</span></button>
+        <button data-mo="assets"><i class="tf">🏦</i><span>통장 잔액</span></button>
+        <button data-mo="report"><i class="tf">📄</i><span>리포트</span></button>
+        <button data-mo="cats"><i class="tf">🏷️</i><span>카테고리</span></button>
+        <button data-mo="hide"><i class="tf">🙈</i><span>숨긴 내역</span></button>
+      </div>
+      <div class="mo-list">
+        <button class="link-row" data-mo="help"><span class="lr-t">문의하기 <b class="hp-new hidden" id="mo-hp-new">답변 왔어요</b></span> <span>›</span></button>
+      </div>
     </section>
 
     <section id="v-settings" data-view class="hidden">
       <div class="top"><button class="back-btn" data-go="more" aria-label="더보기로">‹</button><h1 style="margin-right:auto">설정</h1></div>
       <div class="card">
-        <h2>가계부 설정</h2>
-        <button class="link-row" data-go="cats" style="width:100%">카테고리 수정 <span>›</span></button>
+        <h2>자동 기록</h2>
         <button class="link-row hidden" id="app-status" style="width:100%">자동 기록 상태 (알림 읽기) <span>›</span></button>
         <button class="link-row" id="st-resetup" style="width:100%"><span class="lr-t" id="st-resetup-t">단축어 다시 설정하기</span> <span>›</span></button>
-        <button class="link-row" data-scan="tx" style="width:100%">빠진 내역 캡처로 넣기 <span>›</span></button>
-        <button class="link-row" data-scan="assets" style="width:100%">자산 캡처로 맞추기 <span>›</span></button>
       </div>
       <div class="card">
         <h2>내 설정</h2>
         <div id="my-set"></div>
-      </div>
-      <div class="card">
-        <h2>자산</h2>
-        <button class="link-row" data-go="assets" style="width:100%">통장별 잔액 <span>›</span></button>
       </div>
       <div class="card">
         <h2>월급날 리포트</h2>
@@ -4350,8 +4370,39 @@ function renderSettings() {
   renderAccount();
   loadSupport();
 }
+// 더보기: 자동 기록이 잘 들어오는지 (마지막 자동 기록)
+function renderMoreAuto() {
+  const el = $('#mo-auto'); if (!el) return;
+  const mine = cardOwner() === S.me;
+  const auto = txOf(S.me).filter(t => ['push', 'sms', 'applepay'].includes(t.via));
+  if (!mine || (PLATFORM === 'pc' && !auto.length)) { el.innerHTML = ''; return; }
+  const last = auto.reduce((a, t) => !a || (t.created_at || t.date) > (a.created_at || a.date) ? t : a, null);
+  const days = last ? Math.round((Date.parse(today()) - Date.parse(last.date)) / 864e5) : null;
+  const how = t => `${t.source ? esc(t.source) + ' ' : ''}${t.via === 'push' ? '앱 알림' : t.via === 'applepay' ? 'Apple Pay' : '문자'}`;
+  const when = t => { const tm = txTime(t); return `${days === 0 ? '오늘' : days === 1 ? '어제' : mdOf(t.date)}${tm ? ' ' + tm : ''}`; };
+  const stale = !last || days >= 3;
+  el.innerHTML = `<button class="mo-auto ${stale ? 'warn' : ''}" data-mo="auto">
+    <span class="mo-dot"></span><span class="grow"><b>${!last ? '자동 기록을 연결해 주세요' : stale ? `${days}일째 자동 기록이 없어요` : '자동 기록 켜짐'}</b>
+    <span>${last ? `마지막 기록 ${when(last)} · ${how(last)}` : '결제·입금 알림이 오면 알아서 기록돼요'}</span></span><em>${stale ? (last ? '다시 연결' : '연결하기') : ''}</em><i>›</i></button>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-mo]'); if (!b) return;
+  const k = b.dataset.mo;
+  if (k === 'chat') return go('chat');
+  if (k === 'scan') return openScan('tx');
+  if (k === 'fixed') return goFrom('fixed', 'more');
+  if (k === 'goal') return openGoal();
+  if (k === 'assets') return goFrom('assets', 'more');
+  if (k === 'cats') return goFrom('cats', 'more');
+  if (k === 'report') return $('#rp-pdf').click();
+  if (k === 'hide') return openHideInfo();
+  if (k === 'help') return $('#hp-ask').click();
+  if (k === 'auto') return $('#st-resetup').click();
+});
 function renderMore() {
   renderPair();
+  renderMoreAuto();
+  $('#mo-hp-new').classList.toggle('hidden', $('#hp-new').classList.contains('hidden'));
   const c = moreCache();
   if (c && c.account && !S.account) { S.account = c.account; paintAccount(c.account); }
   else if (S.account) paintAccount(S.account);
@@ -6022,7 +6073,10 @@ function slideViews(fromEl, toEl, pop, r) {
   setTimeout(() => { fromEl.classList.remove('mo-pop-out', 'mo-under'); fromEl.removeAttribute('style'); if (S.tab !== fromEl.id.slice(2)) fromEl.classList.add('hidden'); toEl.classList.remove('mo-push-in', 'mo-pop-under'); }, 340);
   return true;
 }
+// 더보기에서 연 화면은 뒤로 가면 더보기로 (다른 곳에서 열면 원래 뒤로 가기)
+function goFrom(tab, back) { const b = $(`#v-${tab} .top .back-btn[data-go]`); if (b) { b.dataset.goDefault = b.dataset.goDefault || b.dataset.go; b.dataset.go = back; } S.backOv = tab; go(tab); }
 function go(tab) {
+  { const bb = $(`#v-${tab} .top .back-btn[data-go-default]`); if (bb && S.backOv !== tab) bb.dataset.go = bb.dataset.goDefault; S.backOv = null; }
   const fromTab = S.tab, fromEl = fromTab && $('#v-' + fromTab), fromRect = fromEl && fromEl.getBoundingClientRect();
   const nav = !fromTab || fromTab === tab ? '' : backOf(fromTab) === tab ? 'pop' : backOf(tab) ? 'push' : '';
   S.tab = tab;
@@ -9192,7 +9246,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v297';
+const APP_VER = 'gagyebu-v298';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
