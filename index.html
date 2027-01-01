@@ -5380,15 +5380,17 @@ function iosPlanScreen() {
 //  WEB: 'URL 콘텐츠 가져오기'의 주소를 가져오기 질문으로 받는 단축어 / APP: 머니머니 앱의 '은행 문자 기록' 동작을 쓰는 단축어
 //  트리거 두 개(문자 Web발신 / 은행 앱 알림)가 한 단축어에 들어 있어서 사용자는 고르거나 지울 게 없어요 (겹치면 서버가 하나로 합침)
 //  pickApps: 공유 단축어에 은행 앱을 미리 넣어 둔 게 받는 폰에서 안 먹으면 true → '은행 앱 고르기' 한 단계 추가
-const SC27 = { WEB: '', APP: '', pickApps: true };
-const sc27Link = () => iosVer() >= 27 ? (IN_IOS_APP ? SC27.APP : SC27.WEB) : '';
+const SC27 = { WEB: 'https://www.icloud.com/shortcuts/3a4c5c3720b54a639f2328f589b90fbb', APP: '', pickApps: true };
+// 앱 전용 단축어가 아직 없으면 앱에서도 주소를 붙여 넣는 WEB 단축어를 써요
+const sc27Web = () => !IN_IOS_APP || !SC27.APP;
+const sc27Link = () => iosVer() >= 27 ? (sc27Web() ? SC27.WEB : SC27.APP) : '';
 function iosSteps(url, chip) {
   const link = sc27Link();
   if (link) {
     return [
-      ['단축어를 받아요', IN_IOS_APP ? '버튼을 누르면 단축어 앱이 열려요' : '버튼을 누르면 <b>내 주소가 복사되고</b> 단축어 앱이 열려요',
+      ['단축어를 받아요', !sc27Web() ? '버튼을 누르면 단축어 앱이 열려요' : '버튼을 누르면 <b>내 주소가 복사되고</b> 단축어 앱이 열려요',
         '<button class="btn primary gs-main" data-sc27="1">⬇️ 단축어 받기</button>', ''],
-      ['\'단축어 추가\'를 눌러요', IN_IOS_APP ? '아래 <b>단축어 추가</b>를 누르면 끝이에요' : '주소 칸을 <b>길게 눌러 붙여넣기</b> → <b>단축어 추가</b>', '', ''],
+      ['\'단축어 추가\'를 눌러요', !sc27Web() ? '아래 <b>단축어 추가</b>를 누르면 끝이에요' : '주소 칸을 <b>길게 눌러 붙여넣기</b> → <b>단축어 추가</b>', '', ''],
       ...(SC27.pickApps ? [['\'앱\'을 누르고 사용하는<br>은행 앱들을 추가해 주세요', '방금 받은 단축어를 열고 파란 <b>앱</b>을 눌러요. ＋를 누르면 여러 개 추가할 수 있어요', '', '', ['p05c', 19.6, 34, 'wide', 52, 76]]] : []),    ];
   }
   const push = [], sms = true;   // iOS 26 이하는 앱 알림 트리거가 없어서 문자만
@@ -5489,7 +5491,7 @@ function iosWizard(ok, url, chip) {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-sc27]'); if (!b) return;
   const link = sc27Link(); if (!link) return;
-  if (!IN_IOS_APP) {
+  if (sc27Web()) {
     const d = setupDraft();
     if (!d.smsKey) {
       if ((S.profile.settings || {}).smsOk && !(await ask({ title: '새 주소를 만들까요?', body: '예전에 만든 단축어는 더 이상 동작하지 않아요.\n새 단축어 하나로 문자·앱 알림을 다 받아요.', ok: '새로 만들기' }))) return;
@@ -9256,7 +9258,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v300';
+const APP_VER = 'gagyebu-v301';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
