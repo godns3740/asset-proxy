@@ -470,8 +470,29 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 #v-cardedit .cd-hd-wl .wl-amt{text-align:left}
 #v-cardedit .cd-hd-wl .wl-chip{transform:rotate(90deg);margin-left:4px}
 #v-cardedit .wl-colors{justify-content:center;flex-wrap:wrap}
-#v-cardedit #cd-tx,#v-cardedit #cd-sum>.cd-note,#v-cardedit #cd-sum>.cd-bar{display:none}
-#v-cardedit .wl-colors::before{content:'카드 색';width:100%;text-align:center;font-size:13px;color:var(--sub)}
+#v-cardedit #cd-tx,#v-cardedit #cd-sum>.cd-note,#v-cardedit #cd-sum>.cd-bar,#v-cardedit [data-cs="name"]{display:none}
+#v-cardedit #sh-card{padding:8px 0 40px}
+.ce-head{display:flex;align-items:center;gap:14px;margin:8px 0 6px}
+.ce-dot{flex:none;width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.ce-name{flex:1;min-width:0;background:none;border:0;border-bottom:1.5px solid transparent;color:var(--text);font:inherit;font-size:24px;font-weight:700;padding:4px 0;outline:none}
+.ce-name:focus{border-bottom-color:var(--primary,#3182f6)}
+.ce-name::placeholder{color:var(--text)}
+.ce-pen{font-size:20px;color:var(--sub);pointer-events:none}
+.ce-sub{font-size:14px;color:var(--sub);margin:0 0 30px 58px}
+.ce-h{font-size:14px;color:var(--sub);font-weight:600;margin:0 0 12px}
+#v-cardedit .wl-colors{justify-content:flex-start;flex-wrap:wrap;gap:12px;padding:0 0 34px}
+#v-cardedit .wl-colors button{width:40px;height:40px}
+#v-cardedit .cs-list{border-top:0;margin-top:10px;background:rgba(255,255,255,.045);border-radius:20px;padding:4px 20px}
+#v-cardedit .cs{border-bottom:1px solid rgba(255,255,255,.06)}
+#v-cardedit .cs:last-child{border-bottom:0}
+#v-cardedit .cs-h,#v-cardedit .cs-inline{padding:19px 0}
+#v-cardedit .cs-k{font-size:16px;font-weight:500}
+#v-cardedit .cs-v{font-size:16px;color:var(--sub)}
+#v-cardedit .cs-list::before{content:'카드 정보';display:block;font-size:14px;color:var(--sub);font-weight:600;margin:-38px 0 20px -20px}
+#v-cardedit .cs-list{margin-top:48px}
+#v-cardedit #cd-sum>div[class*="bill"],#v-cardedit #cd-sum>.cd-bill{margin-bottom:14px}
+#v-cardedit #cd-key{margin:14px 4px 0}
+#v-cardedit #cd-del{margin-top:28px!important;justify-content:center;border-radius:16px;background:rgba(240,68,82,.08);padding:16px}
 .wl-item{display:block;width:100%;border:0;padding:0;background:none;color:var(--text);text-align:left;font-family:inherit;cursor:pointer}
 .wl-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1.586;border-radius:20px;padding:20px 22px;box-shadow:0 12px 28px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.18);overflow:hidden}
 .wl-card::after{content:'';position:absolute;right:-30%;top:-40%;width:90%;height:120%;background:radial-gradient(closest-side,rgba(255,255,255,.18),transparent);pointer-events:none}
@@ -2998,7 +3019,7 @@ function setView(v) {
   go(S.tab);
 }
 // 사람 전환: 아바타 두 개를 겹쳐 두고(뒤는 흐리게), 두 번 누르면 상대 화면으로
-const WHO_OFF = ['chat', 'review', 'setup', 'settings', 'cats', 'fxsetup', 'together'];
+const WHO_OFF = ['cardedit', 'chat', 'review', 'setup', 'settings', 'cats', 'fxsetup', 'together'];
 const nextPerson = () => { const i = S.profiles.findIndex(p => p.owner === S.view); return (S.profiles[(i + 1) % S.profiles.length] || {}).owner || S.me; };
 function renderWho() {
   const box = $('#who');
@@ -4050,14 +4071,21 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-wl-color]'); if (!b || !cardEdit || readOnly()) return;
   saveCardConf(cardEdit.key, { color: b.dataset.wlColor || undefined }); paintCardSheet();
 });
+document.addEventListener('change', e => {
+  if (e.target.id !== 'ce-name' || !cardEdit) return;
+  $('#cd-name').value = e.target.value.trim(); saveCard('name');
+});
+document.addEventListener('keydown', e => { if (e.target.id === 'ce-name' && e.key === 'Enter') e.target.blur(); });
 function paintCardSheet() {
   const { key, owner } = cardEdit, mine = owner === S.me;
   $('#cd-del').classList.toggle('hidden', !mine || readOnly());
   const c = cardSummary(owner).find(x => x.key === key) || { key, spent: 0 };
   const conf = cardsOf(owner)[key] || {}, info = cardInfo(key, owner), credit = cardEdit.kind === 'credit';
-  $('#cd-title').textContent = cardTitle(key, owner);
-  $('#cd-sum').innerHTML = `<div class="cd-hd cd-hd-wl">${wlCardHtml(c, owner)}</div>
-    ${mine ? `<div class="wl-colors">${['', ...WL_PICK.map(x => x[0])].map(col => `<button data-wl-color="${col}" class="${(conf.color || '') === col ? 'on' : ''}" style="${col ? wlStyle('', col) : wlStyle(info.issuer || conf.name || key)}" aria-label="${col ? '카드 색' : '기본 색'}">${col ? '' : '기본'}</button>`).join('')}</div>` : ''}${credit ? cardBillBox(c, mine) : ''}${cardNotes({ ...c, kind: cardEdit.kind, bill: credit ? null : c.bill, paid: credit ? null : c.paid })}`;
+  $('#cd-title').textContent = '카드 수정';
+  $('#cd-sum').innerHTML = `<div class="ce-head"><span class="ce-dot" style="${wlStyle(info.issuer || conf.name || key, conf.color)}"></span>
+      <input class="ce-name" id="ce-name" maxlength="20" value="${esc(conf.name || '')}" placeholder="${esc(cardTitle(key, owner))}" ${mine && !readOnly() ? '' : 'disabled'} aria-label="카드 이름"><span class="ce-pen" aria-hidden="true">✎</span></div>
+    <div class="ce-sub">${credit ? '신용카드' : '체크카드'} · ${+today().slice(5, 7)}월 ${W(c.spent || 0)} 썼어요</div>
+    ${mine ? `<div class="ce-h">카드 색</div><div class="wl-colors">${['', ...WL_PICK.map(x => x[0])].map(col => `<button data-wl-color="${col}" class="${(conf.color || '') === col ? 'on' : ''}" style="${col ? wlStyle('', col) : wlStyle(info.issuer || conf.name || key)}" aria-label="${col ? '카드 색' : '기본 색'}">${col ? '' : '기본'}</button>`).join('')}</div>` : ''}`;   // 카드값·실적 요약은 카드 탭에서 보여요
   const val = (id, v, ph) => { const el = $(id); el.textContent = v || ph; el.classList.toggle('cs-none', !v); };
   val('#cs-v-name', conf.name, mine ? '이름 짓기' : '-');
   val('#cs-v-issuer', [info.issuer, info.last4 ? `끝 ${info.last4}` : ''].filter(Boolean).join(' · '), mine ? '고르기' : '-');
@@ -9089,7 +9117,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v280';
+const APP_VER = 'gagyebu-v281';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
