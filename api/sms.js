@@ -193,6 +193,9 @@ export default async function handler(req, res) {
 
   const body = req.body;
   let text = typeof body === 'string' ? body : (body?.text || body?.message || '');
+  // 아이폰(iOS 27~) 단축어 자동화 '앱에서 알림을 받을 때': 앱 이름·제목·본문을 따로 보내요 { app, title, body }
+  const iosPush = !!body && typeof body === 'object' && !text && (typeof body.title === 'string' || typeof body.body === 'string');
+  if (iosPush) text = [String(body.title || '').trim(), String(body.body || '').trim()].filter(Boolean).join('\n').slice(0, 2000);
   // 아이폰 앱의 'Apple Pay 결제 기록' 동작: 단축어 자동화(거래 → Apple Pay로 결제할 때)가 금액·가게·카드 이름을 보내요
   const applePay = body && typeof body === 'object' && body.source === 'applepay';
   let apP = null;
@@ -231,7 +234,7 @@ export default async function handler(req, res) {
   }
   let p = apP || parseSms(text, undefined, { ownerName: profile.owner_name });
   // 안드로이드 연결 앱이 보낸 은행·카드 앱 푸시: 문구가 앱마다 달라서 AI로 읽음 (은행 문자 [Web발신]은 문자 규칙 그대로)
-  const fromApp = body && typeof body === 'object' && body.source === 'android';
+  const fromApp = (body && typeof body === 'object' && body.source === 'android') || iosPush;
   const appName = fromApp ? String(body.app || '').slice(0, 40) : '';
   // 처음 보는 은행·카드 문자도 놓치지 않게: 문자 규칙으로 못 읽었지만 돈 얘기(금액 + 입금·결제 같은 단어)면 AI로 한 번 더 읽음
   const looksMoney = MONEY_AMOUNT.test(text) && MONEY_WORD.test(text);
@@ -249,7 +252,7 @@ export default async function handler(req, res) {
   }
   if (!p.ok) {
     // 그래도 못 읽은 돈 알림은 '기록 못 한 알림'에 남김 (숫자는 가려서, 14일 보관. 사용자가 앱에서 보고 직접 넣거나 운영자에게 알려줄 수 있음)
-    if (looksMoney && !req.query?.dryRun) await recordMissed(me, text, { source: fromApp ? 'android' : 'shortcut', app: appName || (fromApp ? '' : '문자'), reason: String(p.reason || '').slice(0, 80) }, profile.owner_name);
+    if (looksMoney && !req.query?.dryRun) await recordMissed(me, text, { source: iosPush ? 'ios-push' : fromApp ? 'android' : 'shortcut', app: appName || (fromApp ? '' : '문자'), reason: String(p.reason || '').slice(0, 80) }, profile.owner_name);
     return res.status(422).json({ ok: false, message: `기록 못 함: ${p.reason}` });
   }
 
