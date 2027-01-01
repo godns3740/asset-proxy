@@ -1898,9 +1898,9 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 }
 
 /* 금액 키패드 (앱이 직접 그림) */
-.kp{margin:18px 0 18px;animation:kpIn 260ms var(--mo-ease)}
+.kp{margin:-4px 0 18px;animation:kpIn 260ms var(--mo-ease)}
 @keyframes kpIn{from{opacity:0;transform:translateY(10px)}}
-.kp-quick{display:flex;gap:6px;margin-bottom:8px}
+.kp-quick{display:flex;gap:6px;margin-bottom:22px}
 .kp-quick button{flex:1;padding:10px 0;border-radius:12px;background:var(--field);color:var(--text);font-size:14px;font-weight:600}
 .kp-quick .kp-ok{background:var(--accent);color:#fff}
 .kp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -1914,7 +1914,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 #sh-tx.kp-on .kp{animation:moKpIn 240ms var(--mo-ease) both}
 @keyframes moKpIn{from{opacity:0;transform:translateY(16px)}}
 @keyframes moKpBack{from{opacity:0;transform:translateY(10px)}}
-@media (max-height:700px){.kp-grid button{height:46px;font-size:22px}.kp-quick button{padding:8px 0}.kp-quick{margin-bottom:4px}}
+@media (max-height:700px){.kp-grid button{height:46px;font-size:22px}.kp-quick button{padding:8px 0}.kp-quick{margin-bottom:14px}}
 @media (prefers-reduced-motion:reduce){.kp{animation:kpFade 200ms var(--mo-ease)}.kp button.kp-down{transform:none}}
 @keyframes kpFade{from{opacity:0}}
 
@@ -9191,7 +9191,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v295';
+const APP_VER = 'gagyebu-v296';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
