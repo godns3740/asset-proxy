@@ -4101,7 +4101,7 @@ document.addEventListener('keydown', e => { if (e.target.id === 'ce-name' && e.k
 function paintColorSheet() {
   const { key, owner } = cardEdit, conf = cardsOf(owner)[key] || {}, info = cardInfo(key, owner), mine = owner === S.me;
   const base = (WL_COLORS.find(([re]) => re.test(String(info.issuer || conf.name || key))) || [])[1];
-  $('#sh-color-body').innerHTML = `<div class="wl-colors">${['', ...WL_PICK.filter(x => x[0] !== base).map(x => x[0])].map(col => `<button data-wl-color="${col}" class="${(conf.color || '') === col ? 'on' : ''}" style="${col ? wlStyle('', col) : wlStyle(info.issuer || conf.name || key)}" aria-label="${col ? '카드 색' : '카드사 기본 색'}">${col ? '' : '<b>기본</b>'}</button>`).join('')}</div><div class="ce-note">기본은 카드사 색이에요</div>`;
+  $('#sh-color-body').innerHTML = `<div class="wl-colors">${['', ...WL_PICK.filter(x => x[0] !== base).map(x => x[0])].map(col => `<button data-wl-color="${col}" class="${(conf.color || '') === col ? 'on' : ''}" style="${col ? wlStyle('', col) : wlStyle(info.issuer || conf.name || key)}" aria-label="${col ? '카드 색' : '카드사 기본 색'}">${col ? '' : '<b>기본</b>'}</button>`).join('')}</div>`;
 }
 document.addEventListener('click', e => { if (e.target.closest('#ce-dot') && cardEdit) { paintColorSheet(); openSheet('#sh-cardcolor'); } });
 function paintCardSheet() {
@@ -9146,7 +9146,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v285';
+const APP_VER = 'gagyebu-v286';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
