@@ -391,9 +391,33 @@ export default async function handler(req, res) {
     if (!refundOf && moveNames.includes(norm(p.merchant))) return res.status(200).json({ ok: true, ignored: true, message: `내 계좌 이동 ${won(p.amount)} (${p.merchant}) · 기록 안 함${syncMsg}` });
 
     // 내 계좌끼리 옮긴 돈은 수입/지출이 아니므로 기록하지 않습니다.
+    //  세이프박스(같은 통장 안)는 그대로 건너뛰고, 다른 계좌로 옮긴 돈은 '내 계좌 이동'으로 남겨요 (쓴 돈·들어온 돈에는 안 셈)
+    //  보낸 쪽(출금)과 받은 쪽(입금) 알림이 둘 다 오면 한 줄로 합쳐 '토스뱅크 → 카카오뱅크'
+    if (p.isSelfTransfer && !selfHit && !refundOf && p.isSafebox) {
+      return res.status(200).json({ ok: true, ignored: true, message: `${p.kind === '출금' ? '세이프박스에 넣음' : '세이프박스에서 꺼냄'} ${won(p.amount)} · 기록 안 함${syncMsg}` });
+    }
     if (p.isSelfTransfer && !selfHit && !refundOf) {
-      const what = p.isSafebox ? (p.kind === '출금' ? '세이프박스에 넣음' : '세이프박스에서 꺼냄') : '내 계좌 이체';
-      return res.status(200).json({ ok: true, ignored: true, message: `${what} ${won(p.amount)} · 기록 안 함${syncMsg}` });
+      const MOVE = '내 계좌 이동', bank = tx.source || p.bank || '', out = p.kind === '출금';
+      const k = new Date(Date.now() + 9 * 3600e3), nowHM = `${String(k.getUTCHours()).padStart(2, '0')}:${String(k.getUTCMinutes()).padStart(2, '0')}`;
+      const hm = memoTime(tx.memo) || (tx.date === k.toISOString().slice(0, 10) ? nowHM : null), at = minutesOf(tx.date, hm);
+      const from = new Date(Date.parse(p.date) - 86400e3).toISOString().slice(0, 10), to = new Date(Date.parse(p.date) + 86400e3).toISOString().slice(0, 10);
+      const mr = await fetch(`${base}/transactions?select=id,date,type,memo,source${mine}&subcategory=eq.${enc(MOVE)}&amount=eq.${tx.amount}&date=gte.${from}&date=lte.${to}&order=id.desc`, { headers: headers() }).catch(() => null);
+      const moves = mr && mr.ok ? await mr.json().catch(() => []) : [];
+      const near = (t, m) => at != null && Math.abs((minutesOf(t.date, memoTime(t.memo)) ?? 1e9) - at) <= m;
+      const arrow = t => String(t.memo || '').split(' · ')[0].split(' → ');
+      // 같은 쪽 알림이 또 옴 (문자 + 앱 알림): 한 번만
+      const same = Array.isArray(moves) && moves.find(t => t.type === tx.type && near(t, 3));
+      if (same) return res.status(200).json({ ok: true, duplicate: true, id: same.id, message: `이미 기록됨: 내 계좌 이동 ${won(p.amount)}` });
+      // 반대쪽이 먼저 기록돼 있으면 그 줄에 이어 붙임
+      const pair = Array.isArray(moves) && moves.find(t => t.type !== tx.type && near(t, 10) && (!bank || !t.source || t.source !== bank));
+      if (pair) {
+        const [a0, b0] = arrow(pair), tm = memoTime(pair.memo);
+        const name = out ? `${bank || '내 계좌'} → ${b0 || '내 계좌'}` : `${a0 || '내 계좌'} → ${bank || '내 계좌'}`;
+        await fetch(`${base}/transactions?id=eq.${pair.id}`, { method: 'PATCH', headers: headers(), body: JSON.stringify({ memo: tm ? `${name} · ${tm}` : name }) });
+        return res.status(200).json({ ok: true, merged: pair.id, message: `내 계좌 이동 ${won(p.amount)}: ${name}` });
+      }
+      const name = out ? `${bank || '내 계좌'} → 내 계좌` : `내 계좌 → ${bank || '내 계좌'}`;
+      Object.assign(tx, { subcategory: MOVE, memo: hm ? `${name} · ${hm}` : name, is_fixed: false, category: '이체', payment: '계좌이체', card: null });
     }
 
     // 결제 취소: 같은 가맹점·금액의 최근 지출을 지웁니다.
