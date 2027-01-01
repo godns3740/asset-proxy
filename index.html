@@ -380,7 +380,7 @@ body.together .tabs,body.together .fab{display:none!important}
 .gs-shot.wide{height:auto;width:100%;aspect-ratio:460/486}
 .gs-mine{margin-top:8px;font-size:13px;color:var(--text)}
 .gs-alt{display:block;margin:16px auto 0;font-size:14px;color:var(--muted);background:none;text-decoration:underline;text-underline-offset:3px}
-.t-via{font-size:13px;color:var(--muted);margin:-6px 0 12px;display:flex;align-items:center;gap:6px}
+.t-via{font-size:13px;color:var(--muted);margin:-4px 0 22px;display:flex;align-items:center;gap:6px}
 .t-via .tf{font-family:Tossface,sans-serif;font-style:normal;font-size:16px;line-height:1}
 .cat-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cat-h .cat-fx{margin-left:auto;font-size:13px;font-weight:500;color:var(--sub,var(--muted));display:inline-flex;align-items:center;gap:6px}
@@ -2346,7 +2346,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
 
 <div class="sheet" id="sh-tx" role="dialog" aria-modal="true">
   <div class="grab"></div>
-  <h3 id="sh-tx-title">내역 추가</h3><div id="t-via" class="t-via hidden"></div>
+  <h3 id="sh-tx-title">내역 추가</h3>
   <div id="t-sms-box" class="hidden" style="margin:-6px 0 14px">
     <button class="btn ghost small" id="t-sms-toggle">📋 문자 붙여 넣어 기록하기</button>
     <div id="t-sms-area" class="hidden" style="margin-top:8px">
@@ -2367,7 +2367,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
   <div class="t-say" id="t-say"></div>
   <input class="t-date-in" id="t-date" type="date" tabindex="-1" aria-label="날짜">
   <input class="t-date-in" id="t-time" type="time" tabindex="-1" aria-label="시간">
-  <div class="field t-sec" id="t-pay-sec"><label>결제수단</label><div class="pick" id="t-pay"></div></div>
+  <div class="field t-sec" id="t-pay-sec"><label>결제수단</label><div class="pick" id="t-pay"></div></div><div id="t-via" class="t-via hidden"></div>
   <div class="t-opts t-opts-move">
   <div class="field"><label class="check sw"><input type="checkbox" id="t-move"><span><b>내 계좌끼리 옮긴 돈</b><small>쓴 돈·들어온 돈 어디에도 세지 않아요</small></span></label></div>
   </div>
@@ -9176,7 +9176,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v291';
+const APP_VER = 'gagyebu-v292';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
