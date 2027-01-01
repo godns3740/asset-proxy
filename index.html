@@ -2437,7 +2437,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
 <div class="sheet" id="sh-fx" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <h3 id="sh-fx-title">고정지출 추가</h3>
-  <div class="field"><label>그룹</label><input type="hidden" id="f-cat"><button type="button" class="input pick-btn" id="f-cat-btn"><span id="f-cat-v"></span><i>›</i></button></div>
+  <div class="field"><label>카테고리</label><input type="hidden" id="f-cat"><button type="button" class="input pick-btn" id="f-cat-btn"><span id="f-cat-v"></span><i>›</i></button></div>
   <div class="field"><label>이름 (문자에 찍히는 이름과 같게 하면 자동 구분돼요)</label><input class="input" id="f-name" placeholder="예: 넷플릭스" autocomplete="off"></div>
   <div class="field"><label>금액</label><input class="input num" id="f-amount" inputmode="numeric" placeholder="0원" autocomplete="off"></div>
   <div class="field"><label>언제 나가요?</label>
@@ -2816,7 +2816,25 @@ async function loadAll(opts = {}) {
   const data = await Promise.all(owners.map(load));
   setPeople(Object.fromEntries(owners.map((o, i) => [o, data[i]])));
   setTimeout(autoFixXfers, 0);
+  setTimeout(fxGroupsToCats, 0);
   return true;
+}
+// 예전 고정지출 '그룹' 이름이 카테고리 목록에 없으면 지출 카테고리로 추가 (한 번만, 내 데이터만)
+let fxCatsBusy = false;
+async function fxGroupsToCats() {
+  const d = (S.people || {})[S.me]; if (!d || fxCatsBusy) return;
+  const have = new Set((d.cats || []).filter(c => c.type === '지출').map(c => c.name));
+  const miss = [...new Set((d.fixed || []).map(f => String(f.category || '').trim()).filter(n => n && !have.has(n)))];
+  if (!miss.length) return;
+  fxCatsBusy = true;
+  try {
+    const body = miss.map((name, k) => ({ name, type: '지출', color: PALETTE[((d.cats || []).length + k) % PALETTE.length] }));
+    const r = await api('categories', { method: 'POST', body });
+    (Array.isArray(r) && r.length ? r : body).forEach(c => d.cats.push(c));
+    if (S.dataOwner === S.me) S.cats = d.cats;
+    if (S.tab && S.tab !== 'setup') render();
+  } catch (e) { /* 다음에 다시 */ }
+  finally { fxCatsBusy = false; }
 }
 let xferFixing = false;
 async function autoFixXfers() {
@@ -6135,17 +6153,24 @@ document.addEventListener('click', async e => {
   if (!t.is_fixed) { t.is_fixed = true; api('transactions', { method: 'PATCH', body: { id: t.id, is_fixed: true } }).catch(err => toast('저장 실패: ' + err.message)); }
   await setFxLinks({ [t.id]: f.id }); paintFxLinks(); toast('연결했어요');
 });
-function paintFxCat() { const v = $('#f-cat').value; $('#f-cat-v').textContent = v || '그룹 고르기'; $('#f-cat-v').classList.toggle('empty', !v); }
+function paintFxCat() { const v = $('#f-cat').value; $('#f-cat-v').innerHTML = v ? `<span class="dot" style="background:${esc(catColor(v))};display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:middle"></span>${esc(v)}` : '카테고리 고르기'; $('#f-cat-v').classList.toggle('empty', !v); }
 document.addEventListener('click', async e => {
   if (!e.target.closest('#f-cat-btn')) return;
-  const cur = $('#f-cat').value, gs = [...new Set(S.fixed.map(f => f.category).filter(Boolean))];
-  const ord = ((S.profile || {}).settings || {}).fixedGroupOrder || [];
-  gs.sort((a, b) => ((ord.indexOf(a) + 1) || 999) - ((ord.indexOf(b) + 1) || 999));
-  const k = await openPick({ title: '어느 그룹에 넣을까요?', cur, groups: [{ t: '', items: gs.map(g => ({ k: g, ic: false, label: g, right: `${S.fixed.filter(f => f.category === g).length}개` })) }, { t: '', items: [{ k: '\u0000new', ic: false, label: '＋ 새 그룹 만들기' }] }] });
+  // 고정지출도 지출 카테고리에서 골라요 (예전 '그룹' 대신). 고정지출에 많이 쓰인 것부터
+  const cur = $('#f-cat').value, used = c => S.fixed.filter(f => f.category === c).length;
+  const cats = S.cats.filter(c => c.type === '지출').map(c => c.name);
+  if (cur && !cats.includes(cur)) cats.unshift(cur);
+  cats.sort((a, b) => used(b) - used(a));
+  const k = await openPick({ title: '어느 카테고리예요?', cur, groups: [{ t: '', items: cats.map(c => ({ k: c, ic: false, label: c, right: used(c) ? `고정 ${used(c)}개` : '' })) }, { t: '', items: [{ k: '\u0000new', ic: false, label: '＋ 새 카테고리 만들기' }] }] });
   if (!k) return;
   if (k === '\u0000new') {
-    const v = await ask({ title: '새 그룹 이름', input: { placeholder: '예: 구독, 통신, 보험', maxlength: 12 }, ok: '만들기' });
+    const v = await ask({ title: '새 카테고리 이름', input: { placeholder: '예: 구독, 통신, 보험', maxlength: 12 }, ok: '만들기' });
     const n = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 12); if (!n) return;
+    if (!S.cats.some(c => c.type === '지출' && c.name === n)) {
+      const color = PALETTE[S.cats.length % PALETTE.length];
+      try { const r = await api('categories', { method: 'POST', body: { name: n, color, type: '지출' } }); S.cats.push(r && r[0] ? r[0] : { id: Date.now(), name: n, color, type: '지출' }); }
+      catch (err) { return toast('카테고리를 못 만들었어요: ' + err.message); }
+    }
     $('#f-cat').value = n;
   } else $('#f-cat').value = k;
   paintFxCat();
@@ -8619,7 +8644,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v256';
+const APP_VER = 'gagyebu-v257';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
