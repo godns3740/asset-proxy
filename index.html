@@ -377,6 +377,8 @@ body.together .tabs,body.together .fab{display:none!important}
 .gs-go{width:100%;margin-top:22px;padding:17px;font-size:17px}
 .gs-tag{margin-left:8px;font-size:11px;padding:2px 7px;border-radius:6px;background:var(--surface2);color:var(--muted);font-weight:600}
 .gs-shot{margin:18px auto 0;height:min(44vh,380px);aspect-ratio:46/100}
+.gs-shot.wide{height:auto;width:100%;aspect-ratio:460/550}
+.gs-mine{margin-top:8px;font-size:13px;color:var(--text)}
 .gs-alt{display:block;margin:16px auto 0;font-size:14px;color:var(--muted);background:none;text-decoration:underline;text-underline-offset:3px}
 .cat-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cat-h .cat-fx{margin-left:auto;font-size:13px;font-weight:500;color:var(--sub,var(--muted));display:inline-flex;align-items:center;gap:6px}
@@ -5051,7 +5053,7 @@ function iosSteps(url, chip) {
     tag === P ? ['칸 3개를 추가해요', '<b>＋ 새로운 필드 → 텍스트</b>를 세 번. 값은 키보드 위에서 골라요<div class="gs-kv"><span>' + chip('app') + ' → 앱</span><span>' + chip('title') + ' → 제목</span><span>' + chip('body') + ' → 본문</span></div>그리고 <b>완료</b>', '', tag]
       : ['칸 1개를 추가해요', '<b>＋ 새로운 필드 → 텍스트</b><div class="gs-kv"><span>' + chip('text') + ' → 단축어 입력</span></div>그리고 <b>완료</b>', '', tag],
   ];
-  // iOS 27: 단축어를 새로 만들고 '자동화'에서 트리거를 넣어요 (실제 화면 캡처: guide/ios/p01~p09)
+  // iOS 27: 단축어를 새로 만들고 '자동화'에서 트리거를 넣어요 (실제 화면 캡처: guide/ios/p01~p05c)
   const v27 = iosVer() >= 27;
   const start = [
     ['단축어 앱에서 ＋를 눌러요', '<b>모든 단축어</b> 화면 아래 가운데 <b>＋</b>', open, '', ['p01', 50, 92]],
@@ -5063,10 +5065,7 @@ function iosSteps(url, chip) {
   if (push.length) out.push(
     ...tagged(start, P),
     ['\'알림\'을 검색해서 골라요', '검색창에 알림을 치고 <b>알림</b>을 눌러요', chip('알림'), P, ['p04', 22, 23]],
-    ['파란 \'앱\'을 눌러요', '<b>앱에서 알림을 수신할 때</b>의 파란 <b>앱</b>', '', P, ['p05', 20, 23]],
-    [`${esc(push[0])} 앱을 골라요`, '검색해서 눌러요', chip(push[0]), P, ['p06', 23, 33]],
-    ...(push.length > 1 ? [['＋로 다른 앱도 넣어요', `${push.slice(1).map(esc).join(', ')}도 <b>＋</b>를 눌러 하나씩 넣어요`, '', P, ['p07', 52, 18]]] : []),
-    ['이렇게 되면 돼요', `<b>${push.map(esc).join(', ')} 앱에서 알림을 수신할 때</b>${push.length > 1 ? ' (또는으로 이어져요)' : ''}<br>필터는 안 넣어도 돼요. 금액 없는 알림은 가계부가 걸러요.<br>Face ID로 잠근 앱은 알림이 안 넘어올 수 있어요.`, '', P, ['p09']],
+    ['\'앱\'을 누르고 사용하는<br>은행 앱들을 추가해 주세요', '＋를 누르면 여러 개 추가할 수 있어요' + (push.length ? `<div class="gs-mine">내가 고른 곳: ${push.map(esc).join(', ')}</div>` : ''), '', P, ['p05c', 19.6, 36, 'wide', 52, 79]],
     ...sendP(P),
     ['저장하고 나와요', '맨 위 이름을 바꾸고 왼쪽 위 <b>‹</b>', chip('머니머니 앱 알림'), P]);
   if (sms) out.push(
@@ -5102,7 +5101,7 @@ function iosWizard(ok, url, chip) {
     <div class="gs-card">
       <div class="gs-n">${last ? '✓' : `${k + 1} / ${n}`}${tag ? `<span class="gs-tag">${tag} 설정</span>` : ''}</div>
       <div class="gs-t">${t}</div><div class="gs-d">${desc}</div>${extra ? `<div class="gs-x">${extra}</div>` : ''}
-      ${shot ? `<div class="sg-shot gs-shot"><img src="/guide/ios/${shot[0]}.webp" alt="" decoding="async">${shot[1] == null ? '' : `<i class="sg-ring" style="left:${shot[1]}%;top:${shot[2]}%"></i>`}</div>` : ''}
+      ${shot ? `<div class="sg-shot gs-shot ${shot[3] || ''}"><img src="/guide/ios/${shot[0]}.webp" alt="" decoding="async">${shot[1] == null ? '' : `<i class="sg-ring" style="left:${shot[1]}%;top:${shot[2]}%"></i>`}${shot[4] == null ? '' : `<i class="sg-ring" style="left:${shot[4]}%;top:${shot[5]}%"></i>`}</div>` : ''}
       <div class="gs-bar"><i style="width:${(Math.min(k, n) / n * 100).toFixed(0)}%"></i></div>
       <div class="gs-nav">${k ? '<button class="btn ghost" data-gs="-1">이전</button>' : ''}${last ? '' : `<button class="btn ${/gs-main/.test(extra || '') ? 'ghost' : 'primary'}" data-gs="1">${k === n - 1 ? '다 했어요' : '다음'}</button>`}</div>
     </div>
@@ -8808,7 +8807,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v262';
+const APP_VER = 'gagyebu-v263';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
