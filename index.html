@@ -380,7 +380,7 @@ body.together .tabs,body.together .fab{display:none!important}
 .gs-shot.wide{height:auto;width:100%;aspect-ratio:460/486}
 .gs-mine{margin-top:8px;font-size:13px;color:var(--text)}
 .gs-alt{display:block;margin:16px auto 0;font-size:14px;color:var(--muted);background:none;text-decoration:underline;text-underline-offset:3px}
-.t-via{font-size:13px;color:var(--muted);margin:-4px 0 22px;display:flex;align-items:center;gap:6px}
+.t-via{font-size:13px;color:var(--muted);margin:22px 0 4px;display:flex;align-items:center;justify-content:center;gap:6px}
 .t-via .tf{font-family:Tossface,sans-serif;font-style:normal;font-size:16px;line-height:1}
 .cat-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cat-h .cat-fx{margin-left:auto;font-size:13px;font-weight:500;color:var(--sub,var(--muted));display:inline-flex;align-items:center;gap:6px}
@@ -1908,8 +1908,12 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .kp button{transition:transform 320ms var(--mo-back),background-color 120ms}
 .kp button.kp-down{transform:scale(.92);background:var(--field);transition-duration:70ms;transition-timing-function:var(--mo-ease)}
 .kp-quick button.kp-down{transform:scale(.95)}
-#sh-tx.kp-on :is(.t-say,.t-sec,.t-opts,.t-del,.sheet-actions,#t-sms-box){display:none!important}
-#sh-tx.kp-back :is(.t-say,.t-sec,.t-opts,.sheet-actions){animation:moFade 260ms var(--mo-ease)}
+#sh-tx.kp-on :is(.t-say,.t-sec,.t-opts,.t-via,.t-del,.sheet-actions,#t-sms-box){display:none!important}
+#sh-tx.kp-out :is(.t-say,.t-sec,.t-opts,.t-via,.t-del,.sheet-actions,#t-sms-box){opacity:0;transform:translateY(10px);transition:opacity 140ms ease,transform 140ms ease}
+#sh-tx.kp-back :is(.t-say,.t-sec,.t-opts,.t-via,.sheet-actions){animation:moKpBack 300ms var(--mo-ease) both}
+#sh-tx.kp-on .kp{animation:moKpIn 240ms var(--mo-ease) both}
+@keyframes moKpIn{from{opacity:0;transform:translateY(16px)}}
+@keyframes moKpBack{from{opacity:0;transform:translateY(10px)}}
 @media (max-height:700px){.kp-grid button{height:46px;font-size:22px}.kp-quick button{padding:8px 0}.kp-quick{margin-bottom:4px}}
 @media (prefers-reduced-motion:reduce){.kp{animation:kpFade 200ms var(--mo-ease)}.kp button.kp-down{transform:none}}
 @keyframes kpFade{from{opacity:0}}
@@ -2367,10 +2371,10 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
   <div class="t-say" id="t-say"></div>
   <input class="t-date-in" id="t-date" type="date" tabindex="-1" aria-label="날짜">
   <input class="t-date-in" id="t-time" type="time" tabindex="-1" aria-label="시간">
-  <div class="field t-sec" id="t-pay-sec"><label>결제수단</label><div class="pick" id="t-pay"></div></div><div id="t-via" class="t-via hidden"></div>
   <div class="t-opts t-opts-move">
   <div class="field"><label class="check sw"><input type="checkbox" id="t-move"><span><b>내 계좌끼리 옮긴 돈</b><small>쓴 돈·들어온 돈 어디에도 세지 않아요</small></span></label></div>
   </div>
+  <div class="field t-sec" id="t-pay-sec"><label>결제수단</label><div class="pick" id="t-pay"></div></div>
   <div class="field t-sec" id="t-cat-sec"><label>카테고리</label><div class="pick" id="t-cats"></div></div>
   <div class="t-opts">
   <div class="field"><label class="check sw"><input type="checkbox" id="t-fixed"><span><b>고정지출</b><small>쓴 돈 합계에서 빼요</small></span></label>
@@ -2380,6 +2384,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
   <div class="field hidden" id="t-hide-box"><label class="check sw"><input type="checkbox" id="t-hide"><span><b>🙈 짝꿍에게 숨기기</b><small class="hide-note" id="t-hide-note"></small></span></label></div>
   <div class="field hidden" id="t-settle-box"><label class="check sw"><input type="checkbox" id="t-settle"><span><b id="t-settle-label">정산 · 내가 낸 결제에서 빼기</b></span></label></div>
   </div>
+  <div id="t-via" class="t-via hidden"></div>
   <button class="t-del hidden" id="t-del">이 내역 삭제하기</button>
   <div class="sheet-actions">
     <button class="btn ghost" data-close>닫기</button>
@@ -6219,8 +6224,12 @@ $('#t-amount').addEventListener('input', () => { const a = $('.t-amt'); if (!a |
   // 키패드가 열려 있는 동안엔 금액만 보이게 (날짜·카테고리 문장과 저장 버튼은 '완료' 뒤에)
   // 키패드는 하나만: 앱 숫자 키패드를 열 땐 글자 키보드를 내리고, 다른 칸에 글자를 치려 하면 숫자 키패드를 접어요
   const dropKb = () => { const a = document.activeElement; if (a && a !== inp && a.matches('input, textarea, select')) a.blur(); };
-  const show = () => { dropKb(); if (!kp.classList.contains('hidden')) return; kp.classList.remove('hidden'); sh.classList.remove('kp-back'); sh.classList.add('kp-on'); };
-  const hide = () => { if (kp.classList.contains('hidden')) return; kp.classList.add('hidden'); sh.classList.remove('kp-on'); sh.classList.add('kp-back'); setTimeout(() => sh.classList.remove('kp-back'), 300); };
+  // 열 때: 아래 내용이 살짝 내려가며 사라진 뒤 키패드가 올라와요. 닫을 때: 키패드가 빠지고 내용이 올라와요
+  let kpT = 0;
+  const show = () => { dropKb(); if (!kp.classList.contains('hidden') || sh.classList.contains('kp-out')) return; clearTimeout(kpT); sh.classList.remove('kp-back');
+    const open = () => { sh.classList.remove('kp-out'); kp.classList.remove('hidden'); sh.classList.add('kp-on'); };
+    if (MO.reduce()) return open(); sh.classList.add('kp-out'); kpT = setTimeout(open, 140); };
+  const hide = () => { clearTimeout(kpT); sh.classList.remove('kp-out'); if (kp.classList.contains('hidden')) return; kp.classList.add('hidden'); sh.classList.remove('kp-on'); sh.classList.add('kp-back'); kpT = setTimeout(() => sh.classList.remove('kp-back'), 320); };
   window.kpOpen = () => { if (touch) show(); }; window.kpHide = hide;
   box.addEventListener('click', show);
   let hold = null;
@@ -9176,7 +9185,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v292';
+const APP_VER = 'gagyebu-v293';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
