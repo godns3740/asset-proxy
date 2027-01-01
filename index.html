@@ -4434,7 +4434,7 @@ function paintSupport(d) {
   $('#hp-new').textContent = un > 9 ? '9+' : un; $('#hp-new').classList.toggle('hidden', !un);
   const mb = $('#mo-hp-new'); if (mb) { mb.textContent = un > 9 ? '9+' : un; mb.classList.toggle('hidden', !un); }
   const tb = $('#more-badge'); if (tb) { tb.textContent = un > 9 ? '9+' : un; tb.classList.toggle('hidden', !un); }
-  $('#gear-dot').classList.toggle('hidden', !d.unread);
+  $('#gear-dot').classList.add('hidden');   // 답변 표시는 더보기 탭·문의하기 줄 숫자로
   const n = (d.missed || []).filter(m => !m.shared).length;
   $('#hp-missed').classList.toggle('hidden', !(d.missed || []).length);
   $('#hp-missed-t').innerHTML = `기록 못 한 알림${n ? ` <b class="hp-new" style="background:var(--surface3);color:var(--text)">${n}</b>` : ''}`;
@@ -9256,7 +9256,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v299';
+const APP_VER = 'gagyebu-v300';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
