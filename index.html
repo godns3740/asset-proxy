@@ -481,7 +481,8 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 .ce-name:focus{border-bottom-color:var(--primary,#3182f6)}
 .ce-name::placeholder{color:var(--text)}
 .ce-pen{font-size:20px;color:var(--sub);pointer-events:none}
-.ce-sub{font-size:14px;color:var(--sub);margin:0 0 20px 62px}
+.ce-sub{font-size:14px;color:var(--sub);margin:0 0 20px}
+.ce-sw{display:inline-block;width:24px;height:24px;border-radius:50%;vertical-align:middle;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
 .ce-h{font-size:14px;color:var(--sub);font-weight:600;margin:0 0 12px}
 #v-cardedit .wl-colors{justify-content:flex-start;flex-wrap:wrap;gap:12px;padding:0 0 34px}
 #v-cardedit .wl-colors button{width:40px;height:40px}
@@ -2168,6 +2169,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
   <div id="cd-sum"></div>
   <!-- 설정: 줄마다 지금 값을 보여 주고, 누르면 그 줄만 펼쳐서 고쳐요. 고치면 바로 저장 -->
   <div class="cs-list" id="cs-list">
+    <div class="cs"><button class="cs-h ce-color" id="ce-dot"><span class="cs-k">카드 색</span><span class="cs-v"><span class="ce-sw" id="ce-sw"></span></span><i>›</i></button></div>
     <div class="cs cs-inline"><span class="cs-k">종류</span><div class="seg" id="cd-kind"><button data-kind="credit">신용</button><button data-kind="check">체크</button></div></div>
     <div class="cs" data-cs="name"><button class="cs-h"><span class="cs-k">이름</span><span class="cs-v" id="cs-v-name"></span><i>›</i></button>
       <div class="cs-ed"><input class="input" id="cd-name" maxlength="20" placeholder="예: 생활비 카드, 현대 M"><button class="btn primary small cs-ok">확인</button></div></div>
@@ -4096,7 +4098,8 @@ function paintCardSheet() {
   const c = cardSummary(owner).find(x => x.key === key) || { key, spent: 0 };
   const conf = cardsOf(owner)[key] || {}, info = cardInfo(key, owner), credit = cardEdit.kind === 'credit';
   $('#cd-title').textContent = '카드 수정';
-  $('#cd-sum').innerHTML = `<div class="ce-head"><button class="ce-dot" id="ce-dot" style="${wlStyle(info.issuer || conf.name || key, conf.color)}" ${mine && !readOnly() ? '' : 'disabled'} aria-label="카드 색 바꾸기"><i>🎨</i></button>
+  $('#ce-sw').style.cssText = wlStyle(info.issuer || conf.name || key, conf.color);
+  $('#cd-sum').innerHTML = `<div class="ce-head">
       <input class="ce-name" id="ce-name" maxlength="20" value="${esc(conf.name || '')}" placeholder="${esc(cardTitle(key, owner))}" ${mine && !readOnly() ? '' : 'disabled'} aria-label="카드 이름"><span class="ce-pen" aria-hidden="true">✎</span></div>
     <div class="ce-sub">${credit ? '신용카드' : '체크카드'} · ${+today().slice(5, 7)}월 ${W(c.spent || 0)} 썼어요</div>
     `;   // 카드값·실적 요약은 카드 탭에서 보여요
@@ -4177,7 +4180,7 @@ $('#cd-flip').addEventListener('click', async () => {
 // 줄 누르기 → 그 줄만 펼치기 (다른 줄은 접기). 확인·엔터 → 바로 저장
 $('#cs-list').addEventListener('click', e => {
   if (e.target.closest('.cs-ok')) { saveCard(e.target.closest('.cs').dataset.cs); return; }
-  const h = e.target.closest('.cs-h'); if (!h || cardEdit.owner !== S.me) return;
+  const h = e.target.closest('.cs-h'); if (!h || h.id === 'ce-dot' || cardEdit.owner !== S.me) return;
   const row = h.parentElement, open = !row.classList.contains('open');
   $$('#cs-list .cs').forEach(x => x.classList.toggle('open', x === row && open));
   if (open) setTimeout(() => { const el = row.querySelector('.cs-ed input'); if (el) { el.focus(); el.select(); } }, 50);
@@ -9131,7 +9134,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v282';
+const APP_VER = 'gagyebu-v283';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
