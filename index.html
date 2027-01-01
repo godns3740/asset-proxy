@@ -397,6 +397,11 @@ body.together .tabs,body.together .fab{display:none!important}
 .mk-ring2{animation:mkPulse 1.6s ease-in-out infinite}
 .mk-light .mk-ring{animation:mkPulse 1.6s ease-in-out infinite}
 @keyframes mkPulse{50%{box-shadow:0 0 0 6px rgba(255,212,59,.35)}}
+.sc27-list{list-style:none;margin:18px 0 6px;padding:0;display:flex;flex-direction:column;gap:14px}
+.sc27-list li{display:flex;align-items:center;gap:12px;font-size:16px}
+.sc27-list b{flex:none;width:28px;height:28px;border-radius:50%;background:rgba(49,130,246,.16);color:#3182f6;font-size:14px;display:flex;align-items:center;justify-content:center}
+.sc27-list em{font-style:normal;font-weight:700;color:#3182f6}
+.sc27-hint{font-size:13px;color:var(--sub);margin:12px 0 18px}
 .gs-shot{margin:18px auto 0;height:min(44vh,380px);aspect-ratio:460/938}
 .gs-shot.wide{height:auto;width:100%;aspect-ratio:460/486}
 .gs-mine{margin-top:8px;font-size:13px;color:var(--text)}
@@ -5423,12 +5428,15 @@ const sc27Link = () => iosVer() >= 27 ? (sc27Web() ? SC27.WEB : SC27.APP) : '';
 function iosSteps(url, chip) {
   const link = sc27Link();
   if (link) {
-    return [
-      ['단축어 받기', '',
-        '<button class="btn primary gs-main" data-sc27="1">⬇️ 단축어 받기</button>', ''],
-      [!sc27Web() ? '\'단축어 추가\' 누르기' : '빈칸 길게 눌러 붙여넣기<br>→ \'단축어 추가\'', '', '', ''],
-      ...(SC27.pickApps ? [['받은 단축어 열고<br>파란 \'앱\' 눌러 내 은행 고르기', '', '', '', ['p05c', 19.6, 34, 'wide', 52, 76]]] : []),
-    ];
+    // 한 화면에 전부: 단축어 앱으로 넘어가면 이 안내가 안 보이니까, 나가기 전에 할 일을 다 보여 줘요
+    const li = (n, t) => `<li><b>${n}</b><span>${t}</span></li>`;
+    return [['단축어 앱에서<br>이것만 하면 돼요', '', `<ol class="sc27-list">
+      ${li(1, '<em>단축어 받기</em> 누르기')}
+      ${sc27Web() ? li(2, '빈칸 길게 눌러 <em>붙여넣기</em>') : ''}
+      ${li(sc27Web() ? 3 : 2, '<em>단축어 추가</em> 누르기')}
+      ${SC27.pickApps ? li(sc27Web() ? 4 : 3, '<em>앱</em> 눌러서 내 은행 고르기') : ''}
+    </ol><div class="sc27-hint">${sc27Web() ? '붙여 넣을 주소는 버튼을 누르면 자동으로 복사돼요' : ''}</div>
+    <button class="btn primary gs-main" data-sc27="1">시작하기</button>`, '']];
   }
   const push = [], sms = true;   // iOS 26 이하는 앱 알림 트리거가 없어서 문자만
   const open = '<a class="btn ghost small gs-open" href="shortcuts://">단축어 앱 열기</a>';
@@ -5517,7 +5525,7 @@ function iosWizard(ok, url, chip) {
   const [t, desc, extra, tag, shot] = last ? ['다 됐어요!', '결제하거나 입금을 받으면 몇 초 안에 기록돼요.', '<div class="ios-wait"><span class="typing"><i></i><i></i><i></i></span> 첫 알림을 기다리고 있어요</div>', ''] : steps[k];
   return `<div class="st-title">한 단계씩<br>같이 해 봐요</div>
     <div class="gs-card">
-      <div class="gs-n">${last ? '✓' : `${k + 1} / ${n}`}${tag ? `<span class="gs-tag">${tag} 설정</span>` : ''}</div>
+      <div class="gs-n">${last ? '✓' : n === 1 ? '' : `${k + 1} / ${n}`}${tag ? `<span class="gs-tag">${tag} 설정</span>` : ''}</div>
       <div class="gs-t">${t}</div>${desc ? `<div class="gs-d">${desc}</div>` : ''}${extra ? `<div class="gs-x">${extra}</div>` : ''}
       ${typeof shot === 'string' ? shot : shot ? `<div class="sg-shot gs-shot ${shot[3] || ''}"><img src="/guide/ios/${shot[0]}.webp" alt="" decoding="async">${shot[1] == null ? '' : `<i class="sg-ring" style="left:${shot[1]}%;top:${shot[2]}%"></i>`}${shot[4] == null ? '' : `<i class="sg-ring" style="left:${shot[4]}%;top:${shot[5]}%"></i>`}</div>` : ''}
       ${/data-sc27/.test(extra || '') ? '' : `<div class="gs-nav">${k ? '<button class="btn ghost" data-gs="-1">이전</button>' : ''}${last ? '' : `<button class="btn ${/gs-main/.test(extra || '') ? 'ghost' : 'primary'}" data-gs="1">${k === n - 1 ? '다 했어요' : '다음'}</button>`}</div>`}
@@ -9294,7 +9302,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v304';
+const APP_VER = 'gagyebu-v305';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
