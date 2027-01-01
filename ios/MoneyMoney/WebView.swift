@@ -14,7 +14,7 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         let cfg = WKWebViewConfiguration()
         cfg.allowsInlineMediaPlayback = true
         cfg.websiteDataStore = .default()
-        cfg.applicationNameForUserAgent = "GagyebuApp-iOS/1.0"
+        cfg.applicationNameForUserAgent = "GagyebuApp-iOS/1.0 iOS/\(UIDevice.current.systemVersion)"  // 웹이 iOS 버전에 맞는 자동 기록 방법을 고르게
         view = WKWebView(frame: .zero, configuration: cfg)
         super.init()
         cfg.userContentController.add(self, name: "gagyebu")
