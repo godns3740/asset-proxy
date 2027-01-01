@@ -3276,8 +3276,13 @@ const txTime = t => { const m = memoTime(t); if (m) return m; if (!t.created_at)
 const byRecent = (a, b) => b.date.localeCompare(a.date) || txTime(b).localeCompare(txTime(a)) || (Number(b.id) || 0) - (Number(a.id) || 0);
 // 쿠팡·네이버페이는 여러 가지를 파는 곳이라 무엇을 샀는지 자동으로 알 수 없음 (쿠팡이츠·쿠팡와우 제외)
 const isPlatformPay = t => t.type === '지출' && /쿠팡(?!이츠|와우)|네이버페이/.test(memoName(t)) && !/^(쿠팡이츠|쿠팡와우)/.test(memoName(t));
-const needsReview = t => t.type === '지출' && !t.is_fixed && t.subcategory !== REVIEWED && !isExcluded(t)
-  && (isTossUnknown(t) || isPlatformPay(t) || ((!t.category || t.category === '기타') && isAutoRecorded(t)));
+const needsReview = t => (t.type === '지출' && !t.is_fixed && t.subcategory !== REVIEWED && !isExcluded(t)
+  && (isTossUnknown(t) || isPlatformPay(t) || ((!t.category || t.category === '기타') && isAutoRecorded(t)))) || needsIncReview(t);
+// 자동으로 들어온 입금 중 어떤 돈인지 모르는 것 (기타수입): 확인에서 수입 카테고리 또는 '내 계좌끼리 옮긴 돈'을 골라요
+//  이 기능을 넣은 날부터 들어온 것만 (예전 기타수입이 한꺼번에 쌓이지 않게)
+const INC_REVIEW_FROM = '2027-01-01';
+const NO_NAME = /^(\*+|입금|출금|송금|이체|받은\s*돈|보낸\s*돈|내\s*계좌|내\s*통장|.*\*{3,}.*)$/;
+const needsIncReview = t => t.type === '수입' && t.date >= INC_REVIEW_FROM && !t.subcategory && isAutoRecorded(t) && (!t.category || t.category === '기타수입' || t.category === '기타');
 const reviewAll = () => S.tx.filter(needsReview).sort((a, b) => (b.date + memoTime(b)).localeCompare(a.date + memoTime(a)));
 // opts.card: 카드 화면용 (카드 앱처럼 결제 금액 그대로, 내 몫은 빼고, 결제수단 대신 날짜)
 // 이모지 반응: 남긴 사람의 settings.reacts = { 내역 id: 이모지 }. 내역 주인이 아닌 사람 것만
@@ -4451,6 +4456,7 @@ function renderReview() {
     return;
   }
   const t = queue[0];
+  if (t.type === '수입') { const done = S.rvDoneCount || 0; body.innerHTML = rvIncCard(t, done, done + all.length); rvStill(body, 'tx:' + t.id); return; }
   const name = memoName(t), toss = isTossUnknown(t);
   const learned = toss ? '' : learnedCategory(name);
   const prev = toss || isPlatformPay(t) ? null : prevSimilar(t);
@@ -4484,6 +4490,41 @@ function renderReview() {
       </div>
     </div>${queue.length > 1 ? '<div class="rv-swipe-hint">← 옆으로 밀면 이 내역은 맨 뒤로 가요 →</div>' : ''}`;
   rvStill(body, 'tx:' + t.id);
+}
+// 확인: 자동으로 들어온 입금 — 수입 카테고리를 고르거나 '내 계좌끼리 옮긴 돈'
+function rvIncCard(t, done, total) {
+  if (!S.rvDraft || S.rvDraft.id !== t.id) S.rvDraft = { id: t.id, inc: true, name: NO_NAME.test(memoName(t)) ? '' : memoName(t), category: '', move: false };
+  const d = S.rvDraft, dd = parseD(t.date);
+  const cats = S.cats.filter(c => c.type === '수입' && c.name !== '정산').sort((a, b) => a.name.localeCompare(b.name));
+  return `<div class="rv-progress"><i style="width:${total ? done / total * 100 : 0}%"></i></div>
+    <div class="rv-card" id="rv-card">
+      <div class="rv-when num">${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]}${memoTime(t) ? ' · ' + memoTime(t) : ''}${t.source ? ' · ' + esc(t.source) + '에 들어옴' : ''}</div>
+      <div class="rv-amt num" style="color:var(--up)">+${W(t.amount)}</div>
+      <div class="rv-orig">${esc(memoName(t) || '(이름 없음)')}</div>
+      <div class="field"><label>어떤 돈인가요?</label><div class="seg rv-kind"><button data-inck="inc" class="${d.move ? '' : 'on'}">들어온 돈 (수입)</button><button data-inck="move" class="${d.move ? 'on' : ''}">내 계좌끼리 옮긴 돈</button></div></div>
+      ${d.move ? `<div class="rv-hint"><span>🔁</span><span>내 다른 통장에서 옮긴 돈은 쓴 돈·들어온 돈 어디에도 세지 않아요</span></div>` : `
+      <div class="field"><label>어디서 받았나요?</label><input class="input" id="rv-name" value="${esc(d.name)}" placeholder="예: 엄마, 중고거래, 환급" autocomplete="off"></div>
+      <div class="field"><label>카테고리</label><div class="pick big" id="rv-cats">${cats.map(c => `<button data-c="${esc(c.name)}" class="${c.name === d.category ? 'on' : ''}"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`).join('')}</div></div>`}
+      <div class="rv-actions">
+        <button class="btn ghost" id="rv-skip">건너뛰기</button>
+        <button class="btn primary" id="rv-inc-save" ${d.move || d.category ? '' : 'disabled'}>저장하고 다음</button>
+      </div>
+    </div>`;
+}
+async function saveIncReview() {
+  const t = S.tx.find(x => x.id === S.rvDraft.id); if (!t) return;
+  const d = S.rvDraft, name = ($('#rv-name')?.value || '').trim();
+  if (!d.move && !d.category) return toast('카테고리를 골라 주세요');
+  const body = d.move ? { id: t.id, subcategory: MOVE }
+    : { id: t.id, category: d.category, subcategory: REVIEWED, ...(name && name !== memoName(t) ? { memo: name + (memoTime(t) ? ' · ' + memoTime(t) : '') } : {}) };
+  $$('#rv-card button').forEach(b => b.disabled = true);
+  try {
+    await api('transactions', { method: 'PATCH', body }); Object.assign(t, body);
+    if (d.move && !NO_NAME.test(memoName(t))) await rememberMove(memoName(t), t.id);
+    S.rvDoneCount += 1; S.rvDraft = null;
+    toast(d.move ? '내 계좌 이동으로 정리했어요' : `${d.category}(으)로 정리했어요`);
+    render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (e) { toast('저장 실패: ' + e.message); renderReview(); }
 }
 // 확인 카드를 옆으로 밀면 맨 뒤로 (다른 것부터 정리하고 싶을 때)
 (() => {
@@ -5970,8 +6011,9 @@ function paintSay() {
   const verbT = tok('type', inc ? '받았어요' : '썼어요', false);
   const di = $('#t-date'), ti = $('#t-time'); $('#t-say').after(di, ti);   // 다시 그리기 전에 날짜·시간 칸을 밖으로 빼 두고 (값 유지)
   ti.value = tm ? tm[1] : '';
+  const tx0 = S.edit.tx ? S.tx.find(t => t.id === S.edit.tx) : null, src = tx0 && tx0.source && !/카드$/.test(tx0.source) ? tx0.source : '';
   $('#t-say').innerHTML = inc
-    ? `${dateT} ${timeT}<br>${payT} ${catT}${cat ? josa(cat, '을', '를') : '을'} ${verbT}`
+    ? `${dateT} ${timeT}<br>${src ? `<span class="say-src">${esc(src)}${josa(src, '로', '로')}</span> ` : ''}${catT}${cat ? josa(cat, '을', '를') : '을'} ${verbT}`
     : `${dateT} ${timeT}<br>${payT} ${catT}에 ${verbT}`;
   $('#t-say [data-say=date]').appendChild(di); $('#t-say [data-say=time]').appendChild(ti);
   $('#t-sign').textContent = inc ? '+' : '-';
@@ -6017,6 +6059,11 @@ $('#t-memo').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isCo
 $('.t-amt').addEventListener('click', e => { if (e.target.id !== 't-amount') $('#t-amount').focus(); });
 function renderTxPickers() {
   $$('#t-type button').forEach(b => b.classList.toggle('on', b.dataset.t === txDraft.type));
+  // 수입은 결제수단·고정지출·특별 지출·카드 대금이 없어요 (받은 통장은 문장에 보여요)
+  const incT = txDraft.type === '수입';
+  $('#t-pay-sec').classList.toggle('hidden', incT);
+  ['t-fixed', 't-except', 't-bill'].forEach(id => { const el = $('#' + id); el.closest('.field').classList.toggle('hidden', incT); if (incT) el.checked = false; });
+  if (incT) $('#t-fx-link').classList.add('hidden');
   const cats = S.cats.filter(c => c.type === txDraft.type).sort((a, b) => a.name.localeCompare(b.name));
   $('#t-cats').innerHTML = cats.map(c => `<button data-c="${esc(c.name)}" class="${c.name === txDraft.category ? 'on' : ''}"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`).join('');
   // 등록한 카드가 있으면 카드를 먼저 (고르면 신용·체크와 어느 카드인지 같이 저장)
@@ -8846,7 +8893,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v268';
+const APP_VER = 'gagyebu-v269';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
@@ -8860,6 +8907,9 @@ document.addEventListener('visibilitychange', async () => {
 document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && getToken() && !$('#app').classList.contains('hidden') && !pickingFile()) { try { await loadAll(); render(); } catch (e) {} } });
 
 $('#rv-body').addEventListener('click', e => {
+  const ik = e.target.closest('[data-inck]');
+  if (ik) { const d = S.rvDraft, nm = $('#rv-name'); if (nm) d.name = nm.value; d.move = ik.dataset.inck === 'move'; renderReview(); return; }
+  if (e.target.closest('#rv-inc-save')) { saveIncReview(); return; }
   const kd = e.target.closest('[data-kind]'), fp = e.target.closest('[data-fxpick]'), fc = e.target.closest('[data-fxcat]'), rp = e.target.closest('[data-rvpay]');
   if (kd || fp || fc || rp) {
     const d = S.rvDraft; const nm = $('#rv-name'); if (nm) d.name = nm.value;
@@ -8871,7 +8921,7 @@ $('#rv-body').addEventListener('click', e => {
   }
   if (e.target.closest('#rv-fx-save')) { saveReviewFixed(); return; }
   const c = e.target.closest('[data-c]');
-  if (c) { S.rvDraft.category = c.dataset.c; $$('#rv-cats button').forEach(b => b.classList.toggle('on', b === c)); $('#rv-save').disabled = false; return; }
+  if (c) { S.rvDraft.category = c.dataset.c; $$('#rv-cats button').forEach(b => b.classList.toggle('on', b === c)); const sv = $('#rv-save') || $('#rv-inc-save'); if (sv) sv.disabled = false; return; }
   const b = e.target.closest('button');
   if (!b) return;
   if (b.id === 'rv-skip') { S.rvSkip.add(S.rvDraft.id); S.rvDraft = null; renderReview(); }
