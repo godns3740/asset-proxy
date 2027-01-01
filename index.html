@@ -1898,7 +1898,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 }
 
 /* 금액 키패드 (앱이 직접 그림) */
-.kp{margin:-4px 0 18px;animation:kpIn 260ms var(--mo-ease)}
+.kp{margin:18px 0 18px;animation:kpIn 260ms var(--mo-ease)}
 @keyframes kpIn{from{opacity:0;transform:translateY(10px)}}
 .kp-quick{display:flex;gap:6px;margin-bottom:8px}
 .kp-quick button{flex:1;padding:10px 0;border-radius:12px;background:var(--field);color:var(--text);font-size:14px;font-weight:600}
@@ -9185,7 +9185,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v293';
+const APP_VER = 'gagyebu-v294';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
