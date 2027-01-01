@@ -5424,10 +5424,10 @@ function iosSteps(url, chip) {
   const link = sc27Link();
   if (link) {
     return [
-      ['단축어를 받아요', !sc27Web() ? '버튼을 누르면 단축어 앱이 열려요' : '아래 버튼을 누르고, 열린 화면에서 한 번 더 <b>단축어 받기</b>를 눌러요',
+      ['단축어 받기', '',
         '<button class="btn primary gs-main" data-sc27="1">⬇️ 단축어 받기</button>', ''],
-      ['빈칸에 붙여넣기 하고<br>\'단축어 추가\'', !sc27Web() ? '아래 <b>단축어 추가</b>를 누르면 끝이에요' : '주소는 이미 복사돼 있어요. 빈칸을 <b>길게 눌러 붙여넣기</b> 하고 <b>단축어 추가</b>를 눌러요', '', ''],
-      ...(SC27.pickApps ? [['\'앱\'을 누르고 사용하는<br>은행 앱들을 추가해 주세요', '방금 받은 단축어를 열고 파란 <b>앱</b>을 눌러요. ＋를 누르면 여러 개 추가할 수 있어요', '', '', ['p05c', 19.6, 34, 'wide', 52, 76]]] : []),
+      [!sc27Web() ? '\'단축어 추가\' 누르기' : '빈칸 길게 눌러 붙여넣기<br>→ \'단축어 추가\'', '', '', ''],
+      ...(SC27.pickApps ? [['받은 단축어 열고<br>파란 \'앱\' 눌러 내 은행 고르기', '', '', '', ['p05c', 19.6, 34, 'wide', 52, 76]]] : []),
     ];
   }
   const push = [], sms = true;   // iOS 26 이하는 앱 알림 트리거가 없어서 문자만
@@ -5518,10 +5518,9 @@ function iosWizard(ok, url, chip) {
   return `<div class="st-title">한 단계씩<br>같이 해 봐요</div>
     <div class="gs-card">
       <div class="gs-n">${last ? '✓' : `${k + 1} / ${n}`}${tag ? `<span class="gs-tag">${tag} 설정</span>` : ''}</div>
-      <div class="gs-t">${t}</div><div class="gs-d">${desc}</div>${extra ? `<div class="gs-x">${extra}</div>` : ''}
+      <div class="gs-t">${t}</div>${desc ? `<div class="gs-d">${desc}</div>` : ''}${extra ? `<div class="gs-x">${extra}</div>` : ''}
       ${typeof shot === 'string' ? shot : shot ? `<div class="sg-shot gs-shot ${shot[3] || ''}"><img src="/guide/ios/${shot[0]}.webp" alt="" decoding="async">${shot[1] == null ? '' : `<i class="sg-ring" style="left:${shot[1]}%;top:${shot[2]}%"></i>`}${shot[4] == null ? '' : `<i class="sg-ring" style="left:${shot[4]}%;top:${shot[5]}%"></i>`}</div>` : ''}
-      <div class="gs-bar"><i style="width:${(Math.min(k, n) / n * 100).toFixed(0)}%"></i></div>
-      <div class="gs-nav">${k ? '<button class="btn ghost" data-gs="-1">이전</button>' : ''}${last ? '' : `<button class="btn ${/gs-main/.test(extra || '') ? 'ghost' : 'primary'}" data-gs="1">${k === n - 1 ? '다 했어요' : '다음'}</button>`}</div>
+      ${/data-sc27/.test(extra || '') ? '' : `<div class="gs-nav">${k ? '<button class="btn ghost" data-gs="-1">이전</button>' : ''}${last ? '' : `<button class="btn ${/gs-main/.test(extra || '') ? 'ghost' : 'primary'}" data-gs="1">${k === n - 1 ? '다 했어요' : '다음'}</button>`}</div>`}
     </div>
 `;
 }
@@ -9295,7 +9294,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v303';
+const APP_VER = 'gagyebu-v304';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
