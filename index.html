@@ -1212,10 +1212,10 @@ body.kb .fs-bar{bottom:0}
 #sh-hidebuy.hid .hb-lock{display:inline-block}
 .sheet-actions .btn.ghost{background:var(--field)}
 .sheet-actions .btn.danger{flex:0 0 auto;background:transparent;color:var(--red);padding:17px 10px}
-.sheet .field .check{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center;gap:16px;font-size:15px;color:var(--text);line-height:1.45;padding:2px 0}
-.sheet .field .check input{width:50px;height:30px;border-radius:15px;margin:0}
-.sheet .field .check input::after{left:3px;top:3px;width:24px;height:24px;border:0;border-radius:50%;background:#fff;transform:none;transition:left .18s;box-shadow:0 2px 4px rgba(0,0,0,.25)}
-.sheet .field .check input:checked::after{left:23px}
+.sheet .field .check,.rv-move .field .check{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center;gap:16px;font-size:15px;color:var(--text);line-height:1.45;padding:2px 0}
+.sheet .field .check input,.rv-move .field .check input{width:50px;height:30px;border-radius:15px;margin:0}
+.sheet .field .check input::after,.rv-move .field .check input::after{left:3px;top:3px;width:24px;height:24px;border:0;border-radius:50%;background:#fff;transform:none;transition:left .18s;box-shadow:0 2px 4px rgba(0,0,0,.25)}
+.sheet .field .check input:checked::after,.rv-move .field .check input:checked::after{left:23px}
 #t-sms-box .btn{background:transparent;color:var(--accent);padding:0;font-size:14px;font-weight:600}
 /* 체크박스: 토스식 동그란 체크 */
 input[type=checkbox]{appearance:none;-webkit-appearance:none;width:24px;height:24px;flex-shrink:0;border-radius:50%;background:var(--field2);margin:0;cursor:pointer;position:relative;transition:background .15s}
@@ -1616,7 +1616,10 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .t-del{display:block;width:100%;margin:18px 0 6px;padding:14px 0;background:none;border:0;color:var(--red);font:inherit;font-size:15px;font-weight:500;text-align:center;cursor:pointer}
 .t-opts{border-radius:18px;background:var(--surface2);padding:0 16px;margin-bottom:8px}
 .t-opts-move{margin:4px 0 18px}
-.rv-orig+.field,.rv-orig+.rv-hint{margin-top:18px}
+.rv-orig+.field,.rv-orig+.rv-hint,.rv-orig+.rv-move{margin-top:18px}
+.rv-move{margin-bottom:16px;background:var(--surface3,var(--field))}
+.rv-move>.field,.t-opts-move>.field{margin:0!important;padding:14px 0!important}
+.rv-move .check,.t-opts-move .check{margin:0!important}
 .t-opts .field{margin:0;padding:14px 0;border-top:1px solid var(--border)}
 .t-opts .field:not(.hidden)~.field{border-top:1px solid var(--border)}
 .t-opts > .field:first-child{border-top:0}
@@ -4507,8 +4510,8 @@ function rvIncCard(t, done, total) {
       <div class="rv-when num">${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]}${memoTime(t) ? ' · ' + memoTime(t) : ''}${t.source ? ' · ' + esc(t.source) + '에 들어옴' : ''}</div>
       <div class="rv-amt num" style="color:var(--up)">+${W(t.amount)}</div>
       <div class="rv-orig">${esc(dispName(t) || '(이름 없음)')}</div>
-      <div class="field"><label>어떤 돈인가요?</label><div class="seg rv-kind"><button data-inck="inc" class="${d.move ? '' : 'on'}">들어온 돈 (수입)</button><button data-inck="move" class="${d.move ? 'on' : ''}">내 계좌끼리 옮긴 돈</button></div></div>
-      ${d.move ? `<div class="rv-hint"><span>🔁</span><span>내 다른 통장에서 옮긴 돈은 쓴 돈·들어온 돈 어디에도 세지 않아요</span></div>` : `
+      <div class="t-opts rv-move"><div class="field"><label class="check sw"><input type="checkbox" id="rv-move" ${d.move ? 'checked' : ''}><span><b>내 계좌끼리 옮긴 돈</b><small>쓴 돈·들어온 돈 어디에도 세지 않아요</small></span></label></div></div>
+      ${d.move ? '' : `
       <div class="field"><label>어디서 받았나요?</label><input class="input" id="rv-name" value="${esc(d.name)}" placeholder="예: 엄마, 중고거래, 환급" autocomplete="off"></div>
       <div class="field"><label>카테고리</label><div class="pick big" id="rv-cats">${cats.map(c => `<button data-c="${esc(c.name)}" class="${c.name === d.category ? 'on' : ''}"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`).join('')}</div></div>`}
       <div class="rv-actions">
@@ -8907,7 +8910,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v271';
+const APP_VER = 'gagyebu-v272';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
@@ -8920,9 +8923,11 @@ document.addEventListener('visibilitychange', async () => {
 });
 document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && getToken() && !$('#app').classList.contains('hidden') && !pickingFile()) { try { await loadAll(); render(); } catch (e) {} } });
 
+$('#rv-body').addEventListener('change', e => {
+  if (e.target.id !== 'rv-move') return;
+  const d = S.rvDraft, nm = $('#rv-name'); if (nm) d.name = nm.value; d.move = e.target.checked; renderReview();
+});
 $('#rv-body').addEventListener('click', e => {
-  const ik = e.target.closest('[data-inck]');
-  if (ik) { const d = S.rvDraft, nm = $('#rv-name'); if (nm) d.name = nm.value; d.move = ik.dataset.inck === 'move'; renderReview(); return; }
   if (e.target.closest('#rv-inc-save')) { saveIncReview(); return; }
   const kd = e.target.closest('[data-kind]'), fp = e.target.closest('[data-fxpick]'), fc = e.target.closest('[data-fxcat]'), rp = e.target.closest('[data-rvpay]');
   if (kd || fp || fc || rp) {
