@@ -357,6 +357,11 @@ body.together .tabs,body.together .fab{display:none!important}
 .mm{position:fixed;inset:0;z-index:300;background:rgba(6,7,10,.985);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(var(--safe-b) + 24px);text-align:center;animation:mmIn .3s ease both;overflow:hidden}
 @keyframes mmIn{from{opacity:0}}
 .mm-out{animation:mmOut .25s ease both}
+.ios-way{background:var(--surface2);border-radius:14px;padding:14px;margin:0 0 16px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.ios-way span{color:var(--muted);font-size:13px;line-height:1.5}
+.ios-way.muted-note{color:var(--muted);font-size:13px}
+.ios-way-btns{display:flex;gap:8px}.ios-way-btns .btn{flex:1}
+.ios-way-seg{display:flex;background:var(--bg);border-radius:10px;padding:3px}.ios-way-seg button{flex:1;padding:9px;border-radius:8px;font-weight:600;color:var(--muted);background:none}.ios-way-seg button.on{background:var(--surface);color:var(--text)}
 .cat-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cat-h .cat-fx{margin-left:auto;font-size:13px;font-weight:500;color:var(--sub,var(--muted));display:inline-flex;align-items:center;gap:6px}
 .cat-fxtag{margin-left:6px;font-size:11px;font-weight:600;padding:2px 6px;border-radius:6px;background:var(--surface2);color:var(--muted)}
@@ -3434,7 +3439,7 @@ function renderFixed() {
   };
   let html = names.map(g => {
     const sum = groups[g].filter(r => !r.off).reduce((a, r) => a + (r.tx ? (r.group > 1 ? 0 : r.tx.amount - (r.back || 0) + (r.moreSum || 0)) : r.exp.amount), 0);
-    return `<div class="fx-gh"><b>${esc(g)}</b>${readOnly() ? '' : `<button class="fx-gedit" data-fx-gedit="${esc(g)}" aria-label="그룹 이름 바꾸기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg></button>`}<span class="fx-gsum num">합계 ${W(sum)}</span></div>
+    return `<div class="fx-gh"><b>${esc(g)}</b><span class="fx-gsum num">합계 ${W(sum)}</span></div>
       <div class="card fx-group" data-fx-group="${esc(g)}">${groups[g].map(rowHtml).join('')}</div>`;
   }).join('');
   if (st.later.length) {
@@ -3451,23 +3456,6 @@ function renderFixed() {
 }
 
 // 고정지출 그룹 이름 바꾸기 (그룹 = 고정지출의 카테고리)
-document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-fx-gedit]'); if (!b || readOnly()) return;
-  e.stopPropagation();
-  const old = b.dataset.fxGedit;
-  const v = await ask({ title: '그룹 이름 바꾸기', input: { value: old, placeholder: '예: 주거', maxlength: 12 }, ok: '바꾸기' });
-  const name = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 12);
-  if (!name || name === old) return;
-  const list = S.fixed.filter(f => (f.category || '기타') === old);
-  list.forEach(f => { f.category = name; });
-  const st = { ...mySettings() }; if (st.fixedGroupOrder) { st.fixedGroupOrder = st.fixedGroupOrder.map(g => g === old ? name : g); S.profile.settings = st; }
-  _fxCache.clear(); render();
-  try {
-    await Promise.all(list.map(f => api('fixed', { method: 'PATCH', body: { id: f.id, category: name } })));
-    if (st.fixedGroupOrder) await api('profiles', { method: 'PATCH', body: { settings: st } });
-    toast(`'${name}'으로 바꿨어요`);
-  } catch (err) { toast('저장 실패: ' + err.message); }
-}, true);
 // 고정지출 꾹 눌러 끌기: 순서 바꾸기 · 다른 그룹으로 옮기기 (순서는 설정 fixedOrder)
 (function fxDrag() {
   let timer = null, drag = null, sx = 0, sy = 0, justDragged = 0;
@@ -4976,6 +4964,61 @@ const PLATFORM = (() => {
   if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
   return /Android/i.test(ua) ? 'android' : 'pc';
 })();
+// 아이폰 iOS 주 버전 (모르면 0). 사파리는 iOS 26부터 OS 자리를 18_6으로 고정해서 Version/ 을 먼저 봐요
+const IOS_MAJOR = (() => {
+  const ua = navigator.userAgent || '';
+  let m = /\biOS\/(\d+)/.exec(ua); if (m) return +m[1];            // 머니머니 아이폰 앱 (다음 빌드부터)
+  m = /Version\/(\d+)/.exec(ua); if (m) return +m[1];               // 사파리 (iOS와 같은 번호)
+  m = /OS (\d+)_(\d+)/.exec(ua); if (m && !(m[1] === '18' && m[2] === '6')) return +m[1];
+  return 0;
+})();
+// 아이폰 자동 기록 방법: iOS 27 이상은 '앱 알림', 그 아래는 '문자'. 버전을 모르면 물어봄
+function iosVer() { try { return +localStorage.getItem('mm_ios_ver') || IOS_MAJOR; } catch (e) { return IOS_MAJOR; } }
+function iosWay() { let w = ''; try { w = localStorage.getItem('mm_ios_way') || ''; } catch (e) {} const v = iosVer(); return w || (v >= 27 ? 'push' : v ? 'sms' : 'ask'); }
+function iosWayBox() {
+  const v = iosVer(), w = iosWay();
+  if (w === 'ask') return `<div class="ios-way"><b>아이폰 iOS 버전이 몇이에요?</b><span>설정 › 일반 › 정보 › iOS 버전에서 볼 수 있어요. 27 이상이면 카드·은행 <b>앱 알림</b>도 받을 수 있어요.</span>
+    <div class="ios-way-btns"><button class="btn primary small" data-ios-ver="27">27 이상이에요</button><button class="btn ghost small" data-ios-ver="26">그 아래예요</button></div></div>`;
+  if (v && v < 27) return `<div class="ios-way muted-note">iOS ${v}이에요. iOS 27로 업데이트하면 문자가 안 오는 앱(카카오뱅크·토스 등) 알림도 받을 수 있어요.</div>`;
+  return `<div class="ios-way"><b>${v ? `iOS ${v}이라서 ` : ''}두 가지 방법이 있어요</b>
+    <div class="seg ios-way-seg"><button class="${w === 'push' ? 'on' : ''}" data-ios-way="push">앱 알림 (추천)</button><button class="${w === 'sms' ? 'on' : ''}" data-ios-way="sms">문자</button></div>
+    <span>${w === 'push' ? '카드·은행 앱에서 알림이 오면 기록해요. 문자가 안 오는 앱도 돼요.' : '은행·카드 문자(Web발신)가 오면 기록해요.'}</span></div>`;
+}
+function iosPushGuide(ok, onb, url, chip) {
+  const apps = '쓰는 카드·은행 앱을 골라요 (예: KB Pay, 신한 SOL페이, 카카오뱅크, 토스). 여러 개를 고를 수 있으면 한 번에, 안 되면 앱마다 하나씩 만들어요';
+  const head = `<li>단축어 앱 아래 <b>자동화</b> → 오른쪽 위 <b>＋</b> → 검색창에 ${chip('알림')} → <b>알림</b></li>
+    <li>${apps}</li>
+    <li><b>필터 추가</b> → <b>메시지</b> 포함 ${chip('원')} (광고 알림은 가계부가 또 걸러요)</li>
+    <li><b>즉시 실행</b>을 고르고 <b>다음</b> → <b>새로운 빈 자동화</b></li>`;
+  const body = IN_IOS_APP ? `${head}
+    <li>검색창에 ${chip('은행 문자 기록')} → 머니머니의 <b>은행 문자 기록</b>을 추가</li>
+    <li>흐린 <b>문자 내용</b>을 누르고, 키보드 위 변수에서 <b>제목</b>과 <b>본문</b>을 차례로 넣어요</li>
+    <li><b>완료</b></li>` : `${head}
+    <li>검색창에 ${chip('URL 콘텐츠 가져오기')} → 추가 → 파란 <b>URL</b>에 1번 주소를 길게 눌러 <b>붙여넣기</b></li>
+    <li>오른쪽 <b>›</b> → <b>방법</b>을 <b>POST</b>, <b>요청 본문</b>을 <b>JSON</b>으로</li>
+    <li><b>＋ 새로운 필드</b> → <b>텍스트</b> 세 개: ${chip('app')} 값은 <b>앱</b>, ${chip('title')} 값은 <b>제목</b>, ${chip('body')} 값은 <b>본문</b> (키보드 위 변수에서 골라요)</li>
+    <li><b>완료</b></li>`;
+  return `<div class="st-title">${ok ? '자동 기록이<br>연결됐어요 🎉' : '카드·은행 앱 알림이 오면<br>알아서 기록되게 해요'}</div>
+    <div class="st-desc">${ok ? '이제 카드·은행 앱 알림이 오면 알아서 가계부에 기록돼요. 앱을 더 쓰면 같은 자동화를 하나 더 만들어요.' : '단축어 앱에서 자동화를 한 번만 만들면 돼요. 순서대로 따라 해 주세요.'}</div>
+    ${ok ? '<div class="allow-ok">✓ 연결 확인됐어요</div>' : ''}
+    <div class="ios-steps">
+      ${IN_IOS_APP ? '' : `<div class="ios-step"><span class="and-n">1</span><div><b>내 주소 복사하기</b>
+        <span>이 주소에 내 가계부로 들어가는 열쇠가 들어 있어요. 다른 사람에게 보내지 마세요.</span>
+        <button class="btn primary small ios-btn" id="st-url-copy">${url ? '✓ 복사했어요 · 다시 복사' : '📋 내 주소 복사하기'}</button></div></div>`}
+      <div class="ios-step"><span class="and-n">${IN_IOS_APP ? 1 : 2}</span><div><b>자동화 만들기</b><ol class="ios-ol">${body}</ol></div></div>
+      ${ok ? '' : `<div class="ios-step"><span class="and-n">${IN_IOS_APP ? 2 : 3}</span><div><b>연결 확인</b>
+        <span>카드로 결제하거나 입금을 받으면 몇 초 안에 기록돼요. 연결되면 여기에 바로 표시돼요.</span>
+        <div class="ios-wait"><span class="typing"><i></i><i></i><i></i></span> 첫 알림을 기다리고 있어요</div></div></div>`}
+    </div>`;
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-ios-ver],[data-ios-way]'); if (!a) return;
+  try {
+    if (a.dataset.iosVer) { localStorage.setItem('mm_ios_ver', a.dataset.iosVer); localStorage.removeItem('mm_ios_way'); }
+    else localStorage.setItem('mm_ios_way', a.dataset.iosWay);
+  } catch (err) {}
+  renderSetup();
+});
 const IS_STANDALONE = () => window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 // 처음 설정 순서 (단계 이름): 소개 → 캡처 → 카테고리 → 월급날 → 월급 통장·카드·알림 → (아이폰) 단축어 / (안드로이드) 앱 설치·알림 허용 → 완료
 // 남길 돈은 홈의 '남길 돈 정하기'에서
@@ -5263,7 +5306,8 @@ function renderSetup() {
     const ok = !!((S.profile.settings || {}).smsOk);
     const url = d.smsKey ? `${location.origin}/api/sms?k=${encodeURIComponent(d.smsKey)}` : '';
     const chip = v => `<button class="cp-chip" data-copy="${esc(v)}">${esc(v)} <i>복사</i></button>`;
-    if (IN_IOS_APP) {
+    if (PLATFORM === 'ios' && iosWay() === 'push') b.innerHTML = iosPushGuide(ok, onb, url, chip);
+    else if (IN_IOS_APP) {
       const linked = !!appStatus().linked;
       const redo = ok && !!(d.howOpen && d.howOpen.redo), done = ok && !redo;   // 자동화를 지웠거나 폰을 바꾼 경우 다시 보기
       // 처음 설정이면 이 기기 연결(문자 키 저장)은 버튼 없이 바로
@@ -5318,6 +5362,8 @@ function renderSetup() {
         <span>단축어 앱에서 <b>머니머니로 보내기</b>를 한 번 눌러 실행해 보세요. '기록 못 함'이 떠도 괜찮아요. 연결되면 여기에 바로 표시돼요.</span>
         <div class="ios-wait"><span class="typing"><i></i><i></i><i></i></span> 연결을 기다리고 있어요</div></div></div>`}
     </div>`}`;
+    // 아이폰: 버전에 맞는 방법 고르기 (제목·설명 바로 아래)
+    if (PLATFORM === 'ios' && !d.sgTest) { const sd = b.querySelector('.st-desc'); if (sd) sd.insertAdjacentHTML('afterend', iosWayBox()); }
   }
   if (i === 3) b.innerHTML = `
     <div class="st-title">카테고리를<br>선택해 주세요</div>
@@ -8644,7 +8690,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v257';
+const APP_VER = 'gagyebu-v258';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
