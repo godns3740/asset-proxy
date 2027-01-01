@@ -4534,7 +4534,6 @@ async function saveIncReview() {
   $$('#rv-card button').forEach(b => b.disabled = true);
   try {
     await api('transactions', { method: 'PATCH', body }); Object.assign(t, body);
-    if (d.move && !NO_NAME.test(memoName(t))) await rememberMove(memoName(t), t.id);
     S.rvDoneCount += 1; S.rvDraft = null;
     toast(d.move ? '내 계좌 이동으로 정리했어요' : `${d.category}(으)로 정리했어요`);
     render(); window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -6295,7 +6294,7 @@ async function saveTx() {
       } catch (e) { toast('고정지출 목록 추가 실패: ' + e.message); }
     }
     if (billNew) await rememberBill(memoName(body), txDraft.billCard, body.date, amount);
-    if (moveNew) await rememberMove(memoName(body), S.edit.tx || (S.tx[S.tx.length - 1] || {}).id);
+    // 이름을 기억해서 앞으로 자동으로 빼는 건 하지 않아요 (같은 이름의 진짜 수입·지출까지 빠질 수 있어서). 내 이름 이체는 서버가 알아봐요
     await MO.done(btn);
     if (edited) {   // 수정: 완료 화면 → 보던 화면 그대로
       closeSheets(); MO.idle(btn, 320);
@@ -8916,7 +8915,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v275';
+const APP_VER = 'gagyebu-v276';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
