@@ -2208,22 +2208,11 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
     </section>
 
     <section id="v-chat" data-view class="hidden">
-      <div class="top"><button class="back-btn" data-go="more" aria-label="더보기로">‹</button><h1>무엇을 도와드릴까요?</h1><button class="ai-chip" id="ai-chip" aria-label="이번 주 AI 토큰 사용량"><span class="ai-ring"><i></i></span><b id="ai-chip-t">AI 토큰</b></button></div>
+      <div class="top"><button class="back-btn" data-go="more" aria-label="더보기로">‹</button><h1>무엇을 도와드릴까요?</h1><button class="ai-chip" id="ai-chip" style="margin-left:auto" aria-label="이번 주 AI 토큰 사용량"><span class="ai-ring"><i></i></span><b id="ai-chip-t">AI 토큰</b></button></div>
       <div id="ch-home">
         <div class="mv-h"><b>모아보기</b><button id="mv-edit">편집</button></div>
         <div class="mv-list" id="mv-list"></div>
         <button class="mv-add" id="mv-add">＋ 모아보기에 추가</button>
-        <div class="ch-ex-h">자주 쓰는 기능</div>
-        <div class="ch-acts">
-          <button data-act="add"><i>✏️</i><b>내역 직접 추가</b><span>손으로 바로 적어요</span></button>
-          <button data-act="scan"><i>📷</i><b>사진으로 내역 넣기</b><span>앱 캡처를 읽어요</span></button>
-          <button data-act="cats"><i>🏷️</i><b>카테고리 수정</b><span>추가·이름·색 바꾸기</span></button>
-          <button data-act="tx"><i>📋</i><b>이번 달 내역</b><span>목록·달력으로 보기</span></button>
-          <button data-act="review"><i>✅</i><b>확인할 내역</b><span>카테고리 정리하기</span></button>
-          <button data-act="fixed"><i>📅</i><b>고정지출 관리</b><span>매달 나가는 돈</span></button>
-          <button data-act="goal"><i>🎯</i><b>남길 돈 정하기</b><span>쓸 수 있는 돈 기준</span></button>
-          <button data-act="assets"><i>🏦</i><b>자산 맞추기</b><span>계좌 목록 캡처로</span></button>
-        </div>
         <div class="ch-ex-h">이렇게 말해도 돼요</div>
         <div class="chat-ex" id="ch-ex">
           <button data-ex="오늘 점심 12000원 체크카드로 썼어, 추가해줘">오늘 점심 12,000원 추가해줘</button>
@@ -6266,7 +6255,7 @@ function amountInput(el) { el.addEventListener('input', () => { const n = digits
 
 let txDraft = { type: '지출', category: '', payment: '체크카드' };
 // 받침에 맞는 조사 (로/으로, 을/를)
-function josa(w, a, b) { const c = (w || '').charCodeAt((w || '').length - 1) - 0xAC00; if (!(c >= 0 && c <= 11171)) return b; const j = c % 28; return a === '로' ? (j === 0 || j === 8 ? '로' : '으로') : (j ? a : b); }
+function josa(w, a, b) { w = String(w || '').replace(/\s*\([^)]*\)\s*$/, ''); const c = w.charCodeAt(w.length - 1) - 0xAC00; if (!(c >= 0 && c <= 11171)) return b != null ? b : a === '로' ? '로' : a; const j = c % 28; return a === '로' ? (j === 0 || j === 8 ? '로' : '으로') : (j ? a : b); }
 function sayDate(d) {
   if (!d) return '날짜';
   const x = new Date(d + 'T00:00:00'), wd = '일월화수목금토'[x.getDay()];
@@ -6275,7 +6264,8 @@ function sayDate(d) {
 }
 function paintSay() {
   const inc = txDraft.type === '수입', c = S.cats.find(x => x.name === txDraft.category && x.type === txDraft.type);
-  const pay = txDraft.card && GENERIC_CARD[txDraft.payment] ? cardTitle(txDraft.card) : txDraft.payment, cat = txDraft.category;
+  const effCard = txDraft.card && GENERIC_CARD[txDraft.payment] ? (cardKeyOf({ type: '지출', payment: txDraft.payment, card: txDraft.card, memo: '' }, S.me) || txDraft.card) : '';
+  const pay = effCard ? cardTitle(effCard) : txDraft.payment, cat = txDraft.category;
   const tok = (k, label, empty, extra = '') => `<button type="button" data-say="${k}" class="${empty ? 'empty' : ''}">${extra}${esc(label)}</button>`;
   const tm = /(\d{2}:\d{2})$/.exec(txDraft.memoTail || '');
   // 날짜와 시간을 따로 눌러서 고쳐요 (시간은 제목 뒤 ' · 09:12' 에 저장돼 있어요)
@@ -6350,10 +6340,19 @@ function renderTxPickers() {
   $('#t-cats').innerHTML = cats.map(c => `<button data-c="${esc(c.name)}" class="${c.name === txDraft.category ? 'on' : ''}"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`).join('');
   // 등록한 카드가 있으면 카드를 먼저 (고르면 신용·체크와 어느 카드인지 같이 저장)
   const myCards = myCardKeys();
-  const others = myCards.length ? PAYMENTS.filter(p => !GENERIC_CARD[p]) : PAYMENTS;
-  $('#t-pay').innerHTML = myCards.map(k => `<button data-pcard="${esc(k)}" class="card-p ${txDraft.card === k ? 'on' : ''}">${esc(cardTitle(k))}</button>`).join('')
-    + others.map(p => `<button data-p="${esc(p)}" class="${p === txDraft.payment && !(txDraft.card && myCards.includes(txDraft.card)) ? 'on' : ''}">${esc(p)}</button>`).join('')
-    + (myCards.length && GENERIC_CARD[txDraft.payment] && !myCards.includes(txDraft.card) ? `<button data-p="${esc(txDraft.payment)}" class="on">${esc(txDraft.card ? cardTitle(txDraft.card) : txDraft.payment)}</button>` : '');
+  // 이 내역의 카드가 합치기·같은 카드사로 내 카드에 모이면 그 카드를 켜요 (칩이 따로 안 생기게)
+  const curCard = txDraft.card && GENERIC_CARD[txDraft.payment] ? (cardKeyOf({ type: '지출', payment: txDraft.payment, card: txDraft.card, memo: '' }, S.me) || txDraft.card) : '';
+  const onCard = myCards.includes(curCard) ? curCard : '';
+  // 순서: 내 카드 → 계좌이체 → 페이 → 현금. 카드를 등록 안 했으면 체크카드·신용카드
+  const order = ['체크카드', '신용카드', '계좌이체', '카카오페이', '토스', '현금'];
+  const others = order.filter(p => !(myCards.length && GENERIC_CARD[p]));
+  const tx0 = S.edit.tx ? S.tx.find(t => t.id === S.edit.tx) : null, bank = tx0 && tx0.source && !/카드$|페이$|^토스$/.test(tx0.source) ? tx0.source : '';
+  const label = p => p === '계좌이체' && bank ? `${bank} 이체` : p === '토스' ? '토스페이' : p;
+  const stray = !onCard && GENERIC_CARD[txDraft.payment] && myCards.length;   // 등록 안 한 카드로 기록된 것: 그 카드 이름으로 하나만
+  $('#t-pay').innerHTML = myCards.map(k => `<button data-pcard="${esc(k)}" class="card-p ${onCard === k ? 'on' : ''}">${esc(cardTitle(k))}</button>`).join('')
+    + (stray ? `<button data-p="${esc(txDraft.payment)}" class="on">${esc(txDraft.card ? cardTitle(txDraft.card) : txDraft.payment)}</button>` : '')
+    + others.map(p => `<button data-p="${esc(p)}" class="${p === txDraft.payment && !onCard && !stray ? 'on' : ''}">${esc(label(p))}</button>`).join('')
+    + (!order.includes(txDraft.payment) && txDraft.payment ? `<button data-p="계좌이체" class="on">${esc(txDraft.payment)}</button>` : '');
   paintSay();
 }
 const RX = ['👍', '😂', '😮', '🥲', '💸', '❤️', '🔥', '🙏'];
@@ -9177,7 +9176,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v290';
+const APP_VER = 'gagyebu-v291';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
