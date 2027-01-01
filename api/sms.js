@@ -194,7 +194,9 @@ export default async function handler(req, res) {
   const body = req.body;
   let text = typeof body === 'string' ? body : (body?.text || body?.message || '');
   // 아이폰(iOS 27~) 단축어 자동화 '앱에서 알림을 받을 때': 앱 이름·제목·본문을 따로 보내요 { app, title, body }
-  const iosPush = !!body && typeof body === 'object' && !text && (typeof body.title === 'string' || typeof body.body === 'string');
+  // 문자·앱 알림 트리거가 한 단축어에 같이 있으면 text(메시지)와 title·body(알림)가 같이 와요:
+  //  제목·본문이 차 있고 text가 Web발신 문자가 아니면 앱 알림 (알림으로 실행될 때 '메시지' 변수에 알림 글이 들어오기도 해요)
+  const iosPush = !!body && typeof body === 'object' && [body.title, body.body].some(v => typeof v === 'string' && v.trim()) && !/Web\s*발신/.test(text);
   if (iosPush) {
     // 두 칸에 같은 '알림' 변수를 넣으면 같은 글이 두 번 와요: 겹치면 한 번만
     const t0 = String(body.title || '').trim(), b0 = String(body.body || '').trim();
@@ -304,7 +306,14 @@ export default async function handler(req, res) {
     const tx = { date: p.date, type: p.type, category, payment: guessPayment(p, ruleCategory, fixedHit, hasCheck), memo, amount: p.amount, is_fixed: !!fixedHit, owner: me };
     // 어느 은행·카드 알림인지(source), 어느 카드인지(card), 문자/앱 알림(via) — docs/supabase-cards.sql 의 칸
     const via = applePay ? 'applepay' : fromApp && !/Web\s*발신/.test(text) ? 'push' : 'sms';
-    const source = applePay ? (p.bank || null) : instOf(text, appName) || (p.bank || null);
+    let source = applePay ? (p.bank || null) : instOf(text, appName) || (p.bank || null);
+    // 앱 알림 글에 은행 이름이 없으면 (카카오뱅크: '박○○ → 입출금통장(1234)') 같은 계좌 끝 4자리로 전에 기록된 은행을 따라가요
+    const l4 = !source && /\((\d{4})\)/.exec(text)?.[1];
+    if (l4) {
+      const pr = await fetch(`${base}/transactions?select=source${mine}&source=not.is.null&memo=like.${enc(`*(${l4})*`)}&order=id.desc&limit=1`, { headers: headers() }).catch(() => null);
+      const prev = pr && pr.ok ? await pr.json().catch(() => []) : [];
+      if (Array.isArray(prev) && prev[0]?.source) source = prev[0].source;
+    }
     Object.assign(tx, { source, via, card: cardOf(text, tx.payment, source) });
     // 처음 설정에서 등록한 카드로 신용/체크 바로잡기 (체크카드 문자에도 '일시불'이 찍히는 카드사가 있어서)
     Object.assign(tx, applyMyCards(tx, text, source, profile.settings.cards));
