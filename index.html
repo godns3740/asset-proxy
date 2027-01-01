@@ -1733,9 +1733,10 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .rv-move{margin-bottom:16px;background:var(--surface3,var(--field))}
 .rv-move>.field,.t-opts-move>.field{margin:0!important;padding:14px 0!important}
 .rv-move .check,.t-opts-move .check{margin:0!important}
-.t-opts .field{margin:0;padding:14px 0;border-top:1px solid var(--border)}
+.t-opts .field{margin:0;padding:16px 0;border-top:1px solid var(--border)}
 .t-opts .field:not(.hidden)~.field{border-top:1px solid var(--border)}
 .t-opts > .field:first-child{border-top:0}
+.t-opts .field > label.check{margin:0!important}   /* 칸 label 아래 여백 때문에 위로 쏠려 보이던 것 */
 .check.sw > span{flex:1;min-width:0}
 .check.sw b{display:block;font-size:15px;font-weight:500}
 .check.sw small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
@@ -9191,7 +9192,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v296';
+const APP_VER = 'gagyebu-v297';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
