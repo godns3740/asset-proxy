@@ -48,10 +48,12 @@ export function instOf(text, appName = '') {
 }
 
 /** 카드 결제면 카드 이름 (예: '삼성카드 (1234)', '카카오뱅크 체크'). 카드가 아니면 null */
+// 통장·계좌 번호 끝 4자리는 카드 번호가 아니에요 (카카오뱅크: '입출금통장(1234)') → 빼고 찾아요
+const noAcct = s => String(s || '').replace(/(입출금|통장|계좌|예금|저축|세이프박스|모임)[^\s()]*\s?\(\d{4}\)/g, '$1');
 export function cardOf(text, payment, inst) {
   if (payment !== '체크카드' && payment !== '신용카드') return null;
   if (!inst || /페이$|^토스$/.test(inst)) return null;
-  const t = String(text || '');
+  const t = noAcct(text);
   const last4 = (/(?:카드|체크|신용|[가-힣])\s?\(?(\d{4})\)?\s?(?:승인|취소|님|\n|$)/m.exec(t) || /\((\d{4})\)/.exec(t) || [])[1];
   const bank = !/카드$/.test(inst);   // 은행 체크카드 (예: 카카오뱅크 통장에 연결된 카드)
   return `${inst}${bank ? ' 체크' : ''}${last4 ? ` (${last4})` : ''}`;
@@ -59,7 +61,7 @@ export function cardOf(text, payment, inst) {
 
 /** 알림 속 카드 끝 4자리 (없으면 '') */
 export function last4Of(text) {
-  const t = String(text || '');
+  const t = noAcct(text);
   return (/(?:카드|체크|신용|[가-힣])\s?\(?(\d{4})\)?\s?(?:승인|취소|님|\n|$)/m.exec(t) || /\((\d{4})\)/.exec(t) || [])[1] || '';
 }
 
