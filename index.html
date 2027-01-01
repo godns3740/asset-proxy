@@ -6027,9 +6027,10 @@ function paintSay() {
   ti.value = tm ? tm[1] : '';
   const tx0 = S.edit.tx ? S.tx.find(t => t.id === S.edit.tx) : null, src = tx0 && tx0.source && !/카드$/.test(tx0.source) ? tx0.source : '';
   const mvT = $('#t-move').checked && !$('#t-bill').checked;
-  const mvName = (() => { const m = /^(.+?)\s*→\s*(.+)$/.exec($('#t-memo').value.trim()); return m && !/^내 계좌$/.test(m[1] + m[2]) ? m : null; })();
+  const mvName = (() => { const m = /^(.+?)\s*→\s*(.+)$/.exec($('#t-memo').value.trim()); const bk = x => x === '내 계좌' || !!bankKeyOf(x);   // 양쪽이 은행 이름일 때만 ('박○○ → 입출금통장(1234)' 같은 알림 글은 아님)
+    return m && bk(m[1]) && bk(m[2]) && !(m[1] === '내 계좌' && m[2] === '내 계좌') ? m : null; })();
   $('#t-say').innerHTML = mvT
-    ? `${dateT} ${timeT}<br>${mvName ? `<span class="say-src">${esc(mvName[1])}에서 ${esc(mvName[2])}${josa(mvName[2], '로', '로')}</span> ` : src ? `<span class="say-src">${esc(src)}${inc ? josa(src, '로', '로') : '에서'}</span> ` : ''}내 돈을 옮겼어요`
+    ? `${dateT} ${timeT}<br>${mvName ? `<span class="say-src">${mvName[1] === '내 계좌' ? '' : esc(mvName[1]) + '에서'}${mvName[1] !== '내 계좌' && mvName[2] !== '내 계좌' ? ' ' : ''}${mvName[2] === '내 계좌' ? '' : esc(mvName[2]) + josa(mvName[2], '로', '로')}</span> ` : src ? `<span class="say-src">${esc(src)}${inc ? josa(src, '로', '로') : '에서'}</span> ` : ''}내 돈을 옮겼어요`
     : inc
     ? `${dateT} ${timeT}<br>${src ? `<span class="say-src">${esc(src)}${josa(src, '로', '로')}</span> ` : ''}${catT}${cat ? josa(cat, '을', '를') : '을'} ${verbT}`
     : `${dateT} ${timeT}<br>${payT} ${catT}에 ${verbT}`;
@@ -8915,7 +8916,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v273';
+const APP_VER = 'gagyebu-v274';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
