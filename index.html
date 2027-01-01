@@ -473,12 +473,15 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 #v-cardedit #cd-tx,#v-cardedit #cd-sum>.cd-note,#v-cardedit #cd-sum>.cd-bar,#v-cardedit [data-cs="name"]{display:none}
 #v-cardedit #sh-card{padding:8px 0 40px}
 .ce-head{display:flex;align-items:center;gap:14px;margin:8px 0 6px}
-.ce-dot{flex:none;width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.ce-dot{position:relative;flex:none;width:48px;height:48px;border-radius:50%;border:0;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.ce-dot i{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:50%;background:var(--surface3);font-style:normal;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid var(--bg)}
+#sh-cardcolor .wl-colors{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;padding:8px 0 24px;overflow:visible}
+#sh-cardcolor .wl-colors button{width:100%;height:auto;aspect-ratio:1}
 .ce-name{flex:1;min-width:0;background:none;border:0;border-bottom:1.5px solid transparent;color:var(--text);font:inherit;font-size:24px;font-weight:700;padding:4px 0;outline:none}
 .ce-name:focus{border-bottom-color:var(--primary,#3182f6)}
 .ce-name::placeholder{color:var(--text)}
 .ce-pen{font-size:20px;color:var(--sub);pointer-events:none}
-.ce-sub{font-size:14px;color:var(--sub);margin:0 0 30px 58px}
+.ce-sub{font-size:14px;color:var(--sub);margin:0 0 20px 62px}
 .ce-h{font-size:14px;color:var(--sub);font-weight:600;margin:0 0 12px}
 #v-cardedit .wl-colors{justify-content:flex-start;flex-wrap:wrap;gap:12px;padding:0 0 34px}
 #v-cardedit .wl-colors button{width:40px;height:40px}
@@ -489,7 +492,7 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 #v-cardedit .cs-k{font-size:16px;font-weight:500}
 #v-cardedit .cs-v{font-size:16px;color:var(--sub)}
 #v-cardedit .cs-list::before{content:'카드 정보';display:block;font-size:14px;color:var(--sub);font-weight:600;margin:-38px 0 20px -20px}
-#v-cardedit .cs-list{margin-top:48px}
+#v-cardedit .cs-list{margin-top:76px}
 #v-cardedit #cd-sum>div[class*="bill"],#v-cardedit #cd-sum>.cd-bill{margin-bottom:14px}
 #v-cardedit #cd-key{margin:14px 4px 0}
 #v-cardedit #cd-del{margin-top:28px!important;justify-content:center;border-radius:16px;background:rgba(240,68,82,.08);padding:16px}
@@ -2549,6 +2552,12 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
   </div>
 </div>
 
+<div class="sheet" id="sh-cardcolor" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h3>카드 색</h3>
+  <div id="sh-color-body"></div>
+</div>
+
 <div class="sheet" id="sh-help" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <h3>문의하기</h3>
@@ -4069,23 +4078,28 @@ function guessPayDay(owner, issuer) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-wl-color]'); if (!b || !cardEdit || readOnly()) return;
-  saveCardConf(cardEdit.key, { color: b.dataset.wlColor || undefined }); paintCardSheet();
+  saveCardConf(cardEdit.key, { color: b.dataset.wlColor || undefined }); paintCardSheet(); closeSheets();
 });
 document.addEventListener('change', e => {
   if (e.target.id !== 'ce-name' || !cardEdit) return;
   $('#cd-name').value = e.target.value.trim(); saveCard('name');
 });
 document.addEventListener('keydown', e => { if (e.target.id === 'ce-name' && e.key === 'Enter') e.target.blur(); });
+function paintColorSheet() {
+  const { key, owner } = cardEdit, conf = cardsOf(owner)[key] || {}, info = cardInfo(key, owner), mine = owner === S.me;
+  $('#sh-color-body').innerHTML = `<div class="wl-colors">${['', ...WL_PICK.map(x => x[0])].map(col => `<button data-wl-color="${col}" class="${(conf.color || '') === col ? 'on' : ''}" style="${col ? wlStyle('', col) : wlStyle(info.issuer || conf.name || key)}" aria-label="${col ? '카드 색' : '기본 색'}">${col ? '' : '기본'}</button>`).join('')}</div>`;
+}
+document.addEventListener('click', e => { if (e.target.closest('#ce-dot') && cardEdit) { paintColorSheet(); openSheet('#sh-cardcolor'); } });
 function paintCardSheet() {
   const { key, owner } = cardEdit, mine = owner === S.me;
   $('#cd-del').classList.toggle('hidden', !mine || readOnly());
   const c = cardSummary(owner).find(x => x.key === key) || { key, spent: 0 };
   const conf = cardsOf(owner)[key] || {}, info = cardInfo(key, owner), credit = cardEdit.kind === 'credit';
   $('#cd-title').textContent = '카드 수정';
-  $('#cd-sum').innerHTML = `<div class="ce-head"><span class="ce-dot" style="${wlStyle(info.issuer || conf.name || key, conf.color)}"></span>
+  $('#cd-sum').innerHTML = `<div class="ce-head"><button class="ce-dot" id="ce-dot" style="${wlStyle(info.issuer || conf.name || key, conf.color)}" ${mine && !readOnly() ? '' : 'disabled'} aria-label="카드 색 바꾸기"><i>🎨</i></button>
       <input class="ce-name" id="ce-name" maxlength="20" value="${esc(conf.name || '')}" placeholder="${esc(cardTitle(key, owner))}" ${mine && !readOnly() ? '' : 'disabled'} aria-label="카드 이름"><span class="ce-pen" aria-hidden="true">✎</span></div>
     <div class="ce-sub">${credit ? '신용카드' : '체크카드'} · ${+today().slice(5, 7)}월 ${W(c.spent || 0)} 썼어요</div>
-    ${mine ? `<div class="ce-h">카드 색</div><div class="wl-colors">${['', ...WL_PICK.map(x => x[0])].map(col => `<button data-wl-color="${col}" class="${(conf.color || '') === col ? 'on' : ''}" style="${col ? wlStyle('', col) : wlStyle(info.issuer || conf.name || key)}" aria-label="${col ? '카드 색' : '기본 색'}">${col ? '' : '기본'}</button>`).join('')}</div>` : ''}`;   // 카드값·실적 요약은 카드 탭에서 보여요
+    `;   // 카드값·실적 요약은 카드 탭에서 보여요
   const val = (id, v, ph) => { const el = $(id); el.textContent = v || ph; el.classList.toggle('cs-none', !v); };
   val('#cs-v-name', conf.name, mine ? '이름 짓기' : '-');
   val('#cs-v-issuer', [info.issuer, info.last4 ? `끝 ${info.last4}` : ''].filter(Boolean).join(' · '), mine ? '고르기' : '-');
@@ -9117,7 +9131,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v281';
+const APP_VER = 'gagyebu-v282';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
