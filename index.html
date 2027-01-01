@@ -6012,7 +6012,11 @@ function paintSay() {
   const di = $('#t-date'), ti = $('#t-time'); $('#t-say').after(di, ti);   // 다시 그리기 전에 날짜·시간 칸을 밖으로 빼 두고 (값 유지)
   ti.value = tm ? tm[1] : '';
   const tx0 = S.edit.tx ? S.tx.find(t => t.id === S.edit.tx) : null, src = tx0 && tx0.source && !/카드$/.test(tx0.source) ? tx0.source : '';
-  $('#t-say').innerHTML = inc
+  const mvT = $('#t-move').checked && !$('#t-bill').checked;
+  const mvName = (() => { const m = /^(.+?)\s*→\s*(.+)$/.exec($('#t-memo').value.trim()); return m && !/^내 계좌$/.test(m[1] + m[2]) ? m : null; })();
+  $('#t-say').innerHTML = mvT
+    ? `${dateT} ${timeT}<br>${mvName ? `<span class="say-src">${esc(mvName[1])}에서 ${esc(mvName[2])}${josa(mvName[2], '로', '로')}</span> ` : src ? `<span class="say-src">${esc(src)}${inc ? josa(src, '로', '로') : '에서'}</span> ` : ''}내 돈을 옮겼어요`
+    : inc
     ? `${dateT} ${timeT}<br>${src ? `<span class="say-src">${esc(src)}${josa(src, '로', '로')}</span> ` : ''}${catT}${cat ? josa(cat, '을', '를') : '을'} ${verbT}`
     : `${dateT} ${timeT}<br>${payT} ${catT}에 ${verbT}`;
   $('#t-say [data-say=date]').appendChild(di); $('#t-say [data-say=time]').appendChild(ti);
@@ -6064,6 +6068,8 @@ function renderTxPickers() {
   $('#t-pay-sec').classList.toggle('hidden', incT);
   ['t-fixed', 't-except', 't-bill'].forEach(id => { const el = $('#' + id); el.closest('.field').classList.toggle('hidden', incT); if (incT) el.checked = false; });
   if (incT) $('#t-fx-link').classList.add('hidden');
+  // 내 계좌끼리 옮긴 돈: 수입·지출이 아니라서 카테고리를 고르지 않아요
+  $('#t-cat-sec').classList.toggle('hidden', $('#t-move').checked && !$('#t-bill').checked);
   const cats = S.cats.filter(c => c.type === txDraft.type).sort((a, b) => a.name.localeCompare(b.name));
   $('#t-cats').innerHTML = cats.map(c => `<button data-c="${esc(c.name)}" class="${c.name === txDraft.category ? 'on' : ''}"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`).join('');
   // 등록한 카드가 있으면 카드를 먼저 (고르면 신용·체크와 어느 카드인지 같이 저장)
@@ -6231,8 +6237,9 @@ $('#hb-buy').addEventListener('click', () => {
 async function saveTx() {
   const amount = digits($('#t-amount').value);
   if (!amount) return toast('금액을 입력해 주세요');
-  if (!txDraft.category) return toast('카테고리를 골라 주세요');
-  const body = { date: $('#t-date').value || today(), type: txDraft.type, category: txDraft.category, payment: txDraft.payment, memo: (() => { const n = $('#t-memo').value.trim(); return n ? n + (txDraft.memoTail || '') : ''; })(), amount, is_fixed: $('#t-fixed').checked };
+  const mvSave = $('#t-move').checked && !$('#t-bill').checked;
+  if (!txDraft.category && !mvSave) return toast('카테고리를 골라 주세요');
+  const body = { date: $('#t-date').value || today(), type: txDraft.type, category: mvSave ? (txDraft.category || '이체') : txDraft.category, payment: txDraft.payment, memo: (() => { const n = $('#t-memo').value.trim(); return n ? n + (txDraft.memoTail || '') : ''; })(), amount, is_fixed: $('#t-fixed').checked };
   body.card = GENERIC_CARD[body.payment] ? (txDraft.card || null) : null;
   try { localStorage.setItem('mm_lastpay', JSON.stringify({ payment: body.payment, card: body.card })); } catch (e) {}
   const prev = S.edit.tx ? S.tx.find(t => t.id === S.edit.tx) : null;
@@ -6603,6 +6610,7 @@ document.addEventListener('change', e => {
   if (e.target.checked && S.fixed.some(f => f.is_active !== false)) pickTxFx(); else paintFxLink();
 });
 document.addEventListener('click', e => { if (e.target.closest('#t-fx-link')) pickTxFx(); });
+document.addEventListener('change', e => { if (['t-move', 't-bill', 't-except'].includes(e.target.id)) setTimeout(renderTxPickers, 0); });
 // '내 계좌끼리 옮긴 돈'으로 바꾸면: 같은 이름은 앞으로 자동으로 빼고(settings.moveNames), 이미 있는 같은 이름도 같이 바꿀지 물어봐요
 async function rememberMove(name, selfId) {
   name = String(name || '').trim(); if (!name || name.length > 30) return;
@@ -8893,7 +8901,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v269';
+const APP_VER = 'gagyebu-v270';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
