@@ -376,6 +376,7 @@ body.together .tabs,body.together .fab{display:none!important}
 .bw-add{padding:14px;border-radius:14px;border:1px dashed var(--line,#333);color:var(--muted);background:none;font-weight:600}
 .gs-go{width:100%;margin-top:22px;padding:17px;font-size:17px}
 .gs-tag{margin-left:8px;font-size:11px;padding:2px 7px;border-radius:6px;background:var(--surface2);color:var(--muted);font-weight:600}
+.gs-shot{margin:18px auto 0;height:min(44vh,380px);aspect-ratio:46/100}
 .gs-alt{display:block;margin:16px auto 0;font-size:14px;color:var(--muted);background:none;text-decoration:underline;text-underline-offset:3px}
 .cat-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cat-h .cat-fx{margin-left:auto;font-size:13px;font-weight:500;color:var(--sub,var(--muted));display:inline-flex;align-items:center;gap:6px}
@@ -5032,6 +5033,14 @@ function iosSteps(url, chip) {
   const copy = `<button class="btn primary gs-main" id="st-url-copy">${url ? '✓ 복사했어요 · 다시 복사' : '📋 내 주소 복사하기'}</button>`;
   const P = '앱 알림', M = '문자', out = [];
   if (!IN_IOS_APP) out.push(['내 주소를 복사해요', '이 주소로 가계부에 기록돼요. 다른 사람에게는 보내지 마세요.', copy, '']);
+  const sendP = tag => IN_IOS_APP ? [
+    ['\'은행 문자 기록\'을 추가해요', '아래 검색창에 쳐서 머니머니의 <b>은행 문자 기록</b>을 눌러요', chip('은행 문자 기록'), tag],
+    ['\'문자 내용\'에 알림을 넣어요', '흐린 <b>문자 내용</b>을 누르고 변수에서 <b>알림</b>의 <b>제목</b>, <b>본문</b>을 차례로 골라요', '', tag],
+  ] : [
+    ['\'URL 콘텐츠 가져오기\'를 추가해요', '아래 검색창에 쳐서 추가하고, 파란 <b>URL</b>을 길게 눌러 <b>붙여넣기</b>', chip('URL 콘텐츠 가져오기'), tag],
+    ['방법은 POST, 본문은 JSON', '오른쪽 <b>›</b>를 눌러 <b>방법 → POST</b>, <b>요청 본문 → JSON</b>', '', tag],
+    ['칸 3개를 추가해요', '<b>＋ 새로운 필드 → 텍스트</b>를 세 번. 값은 변수 <b>알림</b>에서 골라요<div class="gs-kv"><span>' + chip('app') + ' → 앱</span><span>' + chip('title') + ' → 제목</span><span>' + chip('body') + ' → 본문</span></div>', '', tag],
+  ];
   const send = tag => IN_IOS_APP ? [
     ['\'은행 문자 기록\'을 추가해요', '검색창에 쳐서 머니머니의 <b>은행 문자 기록</b>을 눌러요', chip('은행 문자 기록'), tag],
     tag === P ? ['\'문자 내용\'에 제목·본문을 넣어요', '흐린 <b>문자 내용</b>을 누르고 키보드 위에서 <b>제목</b>, <b>본문</b>을 차례로 골라요. 그리고 <b>완료</b>', '', tag]
@@ -5042,16 +5051,32 @@ function iosSteps(url, chip) {
     tag === P ? ['칸 3개를 추가해요', '<b>＋ 새로운 필드 → 텍스트</b>를 세 번. 값은 키보드 위에서 골라요<div class="gs-kv"><span>' + chip('app') + ' → 앱</span><span>' + chip('title') + ' → 제목</span><span>' + chip('body') + ' → 본문</span></div>그리고 <b>완료</b>', '', tag]
       : ['칸 1개를 추가해요', '<b>＋ 새로운 필드 → 텍스트</b><div class="gs-kv"><span>' + chip('text') + ' → 단축어 입력</span></div>그리고 <b>완료</b>', '', tag],
   ];
+  // iOS 27: 단축어를 새로 만들고 '자동화'에서 트리거를 넣어요 (실제 화면 캡처: guide/ios/p01~p09)
+  const v27 = iosVer() >= 27;
+  const start = [
+    ['단축어 앱에서 ＋를 눌러요', '<b>모든 단축어</b> 화면 아래 가운데 <b>＋</b>', open, '', ['p01', 50, 92]],
+    ['이 화면은 ✕로 닫아요', '무엇을 할지 물어보는 화면이 나오면 오른쪽 <b>✕</b>', '', '', ['p02', 90, 61]],
+    ['아래 \'자동화\'를 눌러요', '검색창 아래 <b>자동화</b>', '', '', ['p03', 17, 60]],
+  ];
+  const tagged = (list, tag) => list.map(x => { const y = x.slice(); y[3] = tag; return y; });
   if (push.length) out.push(
-    ['단축어 앱에서<br>자동화를 새로 만들어요', '아래 <b>자동화</b> → 오른쪽 위 <b>＋</b>', open, P],
-    ['\'알림\'을 골라요', '검색창에 알림을 쳐요', chip('알림'), P],
-    [`${push.map(esc).join(', ')} 앱을 골라요`, '여러 개를 한 번에 고를 수 있으면 같이 골라요. 안 되면 앱마다 자동화를 하나씩 만들어요.<br>Face ID로 잠근 앱은 알림이 안 넘어올 수 있어요.', '', P],
-    ['\'즉시 실행\'을 골라요', '<b>즉시 실행</b> → <b>다음</b> → <b>새로운 빈 자동화</b>', '', P],
-    ...send(P));
+    ...tagged(start, P),
+    ['\'알림\'을 검색해서 골라요', '검색창에 알림을 치고 <b>알림</b>을 눌러요', chip('알림'), P, ['p04', 22, 23]],
+    ['파란 \'앱\'을 눌러요', '<b>앱에서 알림을 수신할 때</b>의 파란 <b>앱</b>', '', P, ['p05', 20, 23]],
+    [`${esc(push[0])} 앱을 골라요`, '검색해서 눌러요', chip(push[0]), P, ['p06', 23, 33]],
+    ...(push.length > 1 ? [['＋로 다른 앱도 넣어요', `${push.slice(1).map(esc).join(', ')}도 <b>＋</b>를 눌러 하나씩 넣어요`, '', P, ['p07', 52, 18]]] : []),
+    ['이렇게 되면 돼요', `<b>${push.map(esc).join(', ')} 앱에서 알림을 수신할 때</b>${push.length > 1 ? ' (또는으로 이어져요)' : ''}<br>필터는 안 넣어도 돼요. 금액 없는 알림은 가계부가 걸러요.<br>Face ID로 잠근 앱은 알림이 안 넘어올 수 있어요.`, '', P, ['p09']],
+    ...sendP(P),
+    ['저장하고 나와요', '맨 위 이름을 바꾸고 왼쪽 위 <b>‹</b>', chip('머니머니 앱 알림'), P]);
   if (sms) out.push(
-    [push.length ? '이번엔 문자 자동화를<br>하나 더 만들어요' : '단축어 앱에서<br>자동화를 새로 만들어요', '아래 <b>자동화</b> → 오른쪽 위 <b>＋</b> → <b>메시지</b>', open, M],
-    ['\'메시지 포함\'에 Web발신', '은행·카드 문자에는 모두 Web발신이 들어 있어요', chip('Web발신'), M],
-    ['\'즉시 실행\'을 골라요', '<b>즉시 실행</b> → <b>다음</b> → <b>새로운 빈 자동화</b>', '', M],
+    ...(v27 ? tagged(start, M).map((x, i) => i === 0 && push.length ? ['이번엔 문자용 단축어를<br>하나 더 만들어요', x[1], x[2], M, x[4]] : x).concat([
+      ['\'메시지\'를 검색해서 골라요', '검색창에 메시지를 치고 <b>메시지</b>를 눌러요', chip('메시지'), M],
+      ['\'메시지 포함\'에 Web발신', '은행·카드 문자에는 모두 Web발신이 들어 있어요', chip('Web발신'), M],
+    ]) : [
+      ['단축어 앱에서<br>자동화를 새로 만들어요', '아래 <b>자동화</b> → 오른쪽 위 <b>＋</b> → <b>메시지</b>', open, M],
+      ['\'메시지 포함\'에 Web발신', '은행·카드 문자에는 모두 Web발신이 들어 있어요', chip('Web발신'), M],
+      ['\'즉시 실행\'을 골라요', '<b>즉시 실행</b> → <b>다음</b> → <b>새로운 빈 자동화</b>', '', M],
+    ]),
     ...send(M));
   return out;
 }
@@ -5071,11 +5096,12 @@ function iosWizard(ok, url, chip) {
   if (ok && !d.iosRedo) return `<div class="st-title">자동 기록이<br>연결됐어요 🎉</div>
     <div class="st-desc">결제·입금 알림이 오면 알아서 가계부에 기록돼요. 은행·카드를 더 쓰게 되면 다시 설정해 주세요.</div>
     <div class="allow-ok">✓ 연결 확인됐어요</div><button class="gs-alt" data-gs-redo="1">은행·카드를 추가하거나 다시 설정하기 ›</button>`;
-  const [t, desc, extra, tag] = last ? ['다 됐어요!', '결제하거나 입금을 받으면 몇 초 안에 기록돼요.', '<div class="ios-wait"><span class="typing"><i></i><i></i><i></i></span> 첫 알림을 기다리고 있어요</div>', ''] : steps[k];
+  const [t, desc, extra, tag, shot] = last ? ['다 됐어요!', '결제하거나 입금을 받으면 몇 초 안에 기록돼요.', '<div class="ios-wait"><span class="typing"><i></i><i></i><i></i></span> 첫 알림을 기다리고 있어요</div>', ''] : steps[k];
   return `<div class="st-title">한 단계씩<br>같이 해 봐요</div>
     <div class="gs-card">
       <div class="gs-n">${last ? '✓' : `${k + 1} / ${n}`}${tag ? `<span class="gs-tag">${tag} 설정</span>` : ''}</div>
       <div class="gs-t">${t}</div><div class="gs-d">${desc}</div>${extra ? `<div class="gs-x">${extra}</div>` : ''}
+      ${shot ? `<div class="sg-shot gs-shot"><img src="/guide/ios/${shot[0]}.webp" alt="" decoding="async">${shot[1] == null ? '' : `<i class="sg-ring" style="left:${shot[1]}%;top:${shot[2]}%"></i>`}</div>` : ''}
       <div class="gs-bar"><i style="width:${(Math.min(k, n) / n * 100).toFixed(0)}%"></i></div>
       <div class="gs-nav">${k ? '<button class="btn ghost" data-gs="-1">이전</button>' : ''}${last ? '' : `<button class="btn ${/gs-main/.test(extra || '') ? 'ghost' : 'primary'}" data-gs="1">${k === n - 1 ? '다 했어요' : '다음'}</button>`}</div>
     </div>
@@ -8781,7 +8807,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v260';
+const APP_VER = 'gagyebu-v261';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
