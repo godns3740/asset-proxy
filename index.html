@@ -482,7 +482,8 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 #sh-cardcolor{max-height:80vh;overflow-y:auto}
 .ce-name{flex:1;min-width:0;background:none;border:0;border-bottom:1.5px solid transparent;color:var(--text);font:inherit;font-size:24px;font-weight:700;padding:4px 0;outline:none}
 .ce-name:focus{border-bottom-color:var(--primary,#3182f6)}
-.ce-name::placeholder{color:var(--text)}
+.ce-name::placeholder{color:var(--text);opacity:1}
+.ce-head{cursor:text}
 .ce-pen{font-size:20px;color:var(--sub);pointer-events:none}
 .ce-sub{font-size:14px;color:var(--sub);margin:0 0 20px}
 .ce-sw{display:inline-block;width:24px;height:24px;border-radius:50%;vertical-align:middle;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
@@ -490,8 +491,8 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 #v-cardedit .wl-colors{justify-content:flex-start;flex-wrap:wrap;gap:12px;padding:0 0 34px}
 #v-cardedit .wl-colors button{width:40px;height:40px}
 #v-cardedit .cs-list{border-top:0;margin-top:10px;background:rgba(255,255,255,.045);border-radius:20px;padding:4px 20px}
-#v-cardedit .cs{border-bottom:1px solid rgba(255,255,255,.06)}
-#v-cardedit .cs:last-child{border-bottom:0}
+#v-cardedit .cs{border-bottom:0;border-top:1px solid rgba(255,255,255,.06)}
+#v-cardedit .cs-list>.cs:first-child{border-top:0}
 #v-cardedit .cs-h,#v-cardedit .cs-inline{padding:19px 0}
 #v-cardedit .cs-k{font-size:16px;font-weight:500}
 #v-cardedit .cs-v{font-size:16px;color:var(--sub)}
@@ -1845,6 +1846,14 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-t)
 .modal.open .md-box{transform:none}
 .mo-view-in{animation:moViewIn 300ms var(--mo-ease)}
 @keyframes moViewIn{from{opacity:0;transform:translateY(8px)}}
+.mo-push-in{position:relative;z-index:50;background:var(--bg);animation:moPushIn 320ms cubic-bezier(.2,.8,.2,1);box-shadow:-12px 0 30px rgba(0,0,0,.35)}
+.mo-under{animation:moUnder 320ms cubic-bezier(.2,.8,.2,1) forwards;background:var(--bg)}
+.mo-pop-out{animation:moPopOut 300ms cubic-bezier(.4,0,.2,1) forwards;background:var(--bg);box-shadow:-12px 0 30px rgba(0,0,0,.35)}
+.mo-pop-under{animation:moPopUnder 300ms cubic-bezier(.4,0,.2,1)}
+@keyframes moPushIn{from{transform:translateX(100%)}}
+@keyframes moUnder{to{transform:translateX(-25%);opacity:.6}}
+@keyframes moPopOut{to{transform:translateX(100%)}}
+@keyframes moPopUnder{from{transform:translateX(-25%);opacity:.6}}
 /* 누르면 0.95로 살짝, 떼면 스프링으로 */
 :is(.btn,.fab,.tx,.pick button,.type-toggle button,.tabs button,.catbar,.stat,.link-row,.cycle-nav button,.chips button,.seg button,.h-recap){transition:transform 320ms var(--mo-back),filter .15s,background-color .25s,color .25s,border-color .25s,box-shadow .25s,opacity .25s}
 :is(.btn,.fab,.tx,.pick button,.type-toggle button,.tabs button,.catbar,.stat,.link-row,.cycle-nav button,.chips button,.seg button,.h-recap):active:not(:disabled){transform:scale(.95);transition-duration:90ms;transition-timing-function:var(--mo-ease)}
@@ -4093,10 +4102,18 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-wl-color]'); if (!b || !cardEdit || readOnly()) return;
   saveCardConf(cardEdit.key, { color: b.dataset.wlColor || undefined }); paintCardSheet(); closeSheets();
 });
-document.addEventListener('change', e => {
-  if (e.target.id !== 'ce-name' || !cardEdit) return;
-  $('#cd-name').value = e.target.value.trim(); saveCard('name');
-});
+let ceNameT = 0;
+const ceNameSave = el => { clearTimeout(ceNameT); const v = el.value.trim(); if (v === (cardsOf(S.me)[cardEdit.key] || {}).name || (!v && !(cardsOf(S.me)[cardEdit.key] || {}).name)) return; $('#cd-name').value = v; saveCard('name'); };
+document.addEventListener('input', e => { if (e.target.id === 'ce-name' && cardEdit) { const el = e.target; clearTimeout(ceNameT); ceNameT = setTimeout(() => { if (document.activeElement !== el) ceNameSave(el); else { $('#cd-name').value = el.value.trim(); saveCardName(el.value.trim()); } }, 700); } });
+document.addEventListener('focusout', e => { if (e.target.id === 'ce-name' && cardEdit) ceNameSave(e.target); });
+document.addEventListener('click', e => { if (e.target.closest('.ce-head') && !e.target.closest('#ce-name')) { const i = $('#ce-name'); if (i && !i.disabled) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } });
+// 글자 칠 때는 화면을 다시 그리지 않고 이름만 저장 (입력 중인 칸이 바뀌지 않게)
+async function saveCardName(name) {
+  const settings = { ...mySettings() }, cards = { ...(settings.cards || {}) };
+  cards[cardEdit.key] = { ...(cards[cardEdit.key] || {}), name: name || undefined }; settings.cards = JSON.parse(JSON.stringify(cards));
+  S.profile.settings = settings; const me = S.profiles.find(p => p.owner === S.me); if (me) me.settings = settings;
+  await api('profiles', { method: 'PATCH', body: { settings } }).catch(err => toast('저장 실패: ' + err.message));
+}
 document.addEventListener('keydown', e => { if (e.target.id === 'ce-name' && e.key === 'Enter') e.target.blur(); });
 function paintColorSheet() {
   const { key, owner } = cardEdit, conf = cardsOf(owner)[key] || {}, info = cardInfo(key, owner), mine = owner === S.me;
@@ -5997,8 +6014,22 @@ function render() {
 }
 // 위젯을 눌러 열었을 때 (앱이 이미 떠 있으면 앱이 바로 불러요)
 window.openTab = tab => { if (['review', 'home'].includes(tab) && S.me && !(S.profile && S.profile.setup_done === false)) { closeSheets(); go(tab); } };
+// 상세 화면은 오른쪽에서 덮으며 들어오고, 뒤로 가면 오른쪽으로 빠져요 (공통)
+const backOf = tab => { const b = $(`#v-${tab} .top .back-btn[data-go]`); return b ? b.dataset.go : ''; };
+function slideViews(fromEl, toEl, pop, r) {
+  if (!fromEl || !toEl || MO.reduce()) return false;
+  if (!r || !r.width) return false;
+  fromEl.classList.remove('hidden');
+  Object.assign(fromEl.style, { position: 'fixed', left: r.left + 'px', width: r.width + 'px', top: r.top + 'px', zIndex: pop ? 60 : 40, pointerEvents: 'none' });
+  fromEl.classList.add(pop ? 'mo-pop-out' : 'mo-under');
+  if (!pop) toEl.classList.add('mo-push-in');
+  else toEl.classList.add('mo-pop-under');
+  setTimeout(() => { fromEl.classList.remove('mo-pop-out', 'mo-under'); fromEl.removeAttribute('style'); if (S.tab !== fromEl.id.slice(2)) fromEl.classList.add('hidden'); toEl.classList.remove('mo-push-in', 'mo-pop-under'); }, 340);
+  return true;
+}
 function go(tab) {
-  const fromTab = S.tab;
+  const fromTab = S.tab, fromEl = fromTab && $('#v-' + fromTab), fromRect = fromEl && fromEl.getBoundingClientRect();
+  const nav = !fromTab || fromTab === tab ? '' : backOf(fromTab) === tab ? 'pop' : backOf(tab) ? 'push' : '';
   S.tab = tab;
   $$('[data-view]').forEach(v => v.classList.toggle('hidden', v.id !== 'v-' + tab));
   const TAB_OF = { cardedit: 'cards', chat: 'more', settings: 'more', together: 'more', fixed: 'home', fxsetup: 'home', assets: 'home', goal: 'home' };
@@ -6015,7 +6046,7 @@ function go(tab) {
   if (tab === 'setup') S.setup = S.setup && S.setup.owner === S.me ? S.setup : null;
   window.scrollTo(0, 0);
   render();
-  if (fromTab && fromTab !== tab) MO.viewIn($('#v-' + tab));
+  if (fromTab && fromTab !== tab && !(nav && slideViews(fromEl, $('#v-' + tab), nav === 'pop', fromRect))) MO.viewIn($('#v-' + tab));
 }
 
 // ─── 토스식 확인 모달: ask({title, body, ok, cancel, danger, input}) → 확인 true / 입력값, 취소 null ───
@@ -9146,7 +9177,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v286';
+const APP_VER = 'gagyebu-v287';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
