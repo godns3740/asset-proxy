@@ -450,8 +450,33 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 .wl-amt{text-align:right}
 .wl-amt small{display:block;font-size:12px;opacity:.8}
 .wl-amt b{font-size:24px;font-weight:800;letter-spacing:-.02em}
-.wl-notes{display:block;margin:10px 4px 0}
-.wl-notes .cd-note{font-size:13px}
+.wl-press{display:block;width:100%;border:0;padding:0;background:none;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wl-card{transition:transform .18s ease-out;will-change:transform}
+.wl-info{margin:10px 2px 0;background:var(--surface2);border-radius:16px;padding:6px 16px}
+.wl-info:empty{display:none}
+.wl-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;font-size:14px}
+.wl-row>span{color:var(--sub)}
+.wl-row>b{font-size:15px;font-weight:700;text-align:right}
+.wl-goal+.wl-row,.wl-row+.wl-row,.wl-row+.wl-goal{border-top:1px solid var(--border)}
+.wl-goal{padding-bottom:12px}
+.wl-left{color:var(--primary,#3182f6);font-size:16px!important}
+.wl-ok{color:#1fae5b}
+.wl-bar{height:8px;border-radius:99px;background:var(--surface3);overflow:hidden}
+.wl-bar i{display:block;height:100%;border-radius:99px;background:var(--primary,#3182f6)}
+.wl-set{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:none;color:var(--sub);font-family:inherit;font-size:14px;padding:12px 0;cursor:pointer}
+.wl-row+.wl-set,.wl-goal+.wl-set{border-top:1px solid var(--border)}
+.wl-set i{font-style:normal}
+.wl-new{position:relative}
+.wl-new .wl-card{filter:grayscale(.7) brightness(.55)}
+.wl-new-ov{position:absolute;inset:0;aspect-ratio:1.586;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;color:#fff;pointer-events:none;padding:0 20px}
+.wl-new-ov b{font-size:17px}
+.wl-new-ov span{font-size:13px;opacity:.85}
+.wl-new-btns{display:flex;gap:8px;margin-top:10px;pointer-events:auto}
+.cd-hd-wl{display:block!important;margin-bottom:12px}
+.cd-hd-wl .wl-card{box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.wl-colors{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 14px;scrollbar-width:none}
+.wl-colors button{flex:none;width:38px;height:38px;border-radius:50%;border:2px solid transparent;font-size:10px;font-weight:700;font-family:inherit;cursor:pointer}
+.wl-colors button.on{border-color:var(--text);box-shadow:0 0 0 2px var(--bg)}
 .wl-empty{text-align:center;padding:60px 20px;color:var(--sub)}
 .wl-empty .big{font-size:44px;margin-bottom:10px}
 .wl-empty b{display:block;font-size:17px;color:var(--text);margin-bottom:6px}
@@ -3819,26 +3844,58 @@ function renderCards() {
   $('#cd-month').textContent = `${m}월 사용`;
   const all = cardSummary(owner), found = [], list = all;   // 알림에서 찾은 카드도 지갑에 같이 (눌러서 등록·합치기)
   const foundHtml = found.length ? `<div class="cd-found-h">내역에서 찾은 카드 <span>눌러서 내 카드로 등록하거나 합쳐 주세요</span></div>` + found.map(c => `<button class="cd-row found" data-card="${esc(c.key)}" data-found="1"><span class="cd-ic">${GENERIC_CARD[c.key] ? '💳' : cardIc(cardInfo(c.key, owner).issuer || c.key)}</span><span class="grow"><span class="cd-t">${esc(c.title)}</span><span class="cd-sub">${c.txs.length}건</span></span><span class="cd-amt num">${W(c.spent)}</span></button>`).join('') : '';
-  $('#cd-list').innerHTML = (list.length || found.length ? '' : `<div class="wl-empty"><div class="big">💳</div><b>아직 카드가 없어요</b><p>카드로 결제하면 알림을 보고 여기에 카드가 자동으로 생겨요.<br>미리 넣어 두려면 위 ＋ 카드 추가를 눌러요.</p></div>`) + list.map(c => {
-    const credit = c.kind === 'credit', notes = cardNotes(c), issuer = cardInfo(c.key, owner).issuer || c.name || c.key;
-    const l4 = (/\((\d{4})\)/.exec(c.key) || [])[1] || c.last4 || '';
-    const hint = !notes ? `<div class="cd-note muted">${isFoundCard(c.key, owner) ? '알림에서 새로 찾은 카드예요 · 눌러서 내 카드로 등록해요' : GENERIC_CARD[c.key] && !c.name && !c.issuer ? '예전 내역이에요 · 눌러서 카드사를 골라 주세요' : credit ? (mine ? '눌러서 결제일·실적 목표·한도를 정해 보세요' : '') : '통장에서 바로 나가는 카드예요'}</div>` : '';
+  $('#cd-list').innerHTML = (list.length ? '' : `<div class="wl-empty"><div class="big">💳</div><b>아직 카드가 없어요</b><p>카드로 결제하면 알림을 보고 여기에 카드가 자동으로 생겨요.<br>미리 넣어 두려면 위 ＋ 카드 추가를 눌러요.</p></div>`) + list.map(c => {
     const isNew = isFoundCard(c.key, owner);
-    return `<button class="wl-item" data-card="${esc(c.key)}"${isNew ? ' data-found="1"' : ''}>
-      <span class="wl-card" style="${wlStyle(issuer)}">
-        <span class="wl-top"><b>${esc(c.title)}</b><span class="wl-kind">${isFoundCard(c.key, owner) ? '새 카드' : credit ? '신용' : '체크'}</span></span>
-        <span class="wl-chip"></span>
-        <span class="wl-bot"><span class="wl-no num">${l4 ? '•••• ' + esc(l4) : ''}</span><span class="wl-amt"><small>${m}월 사용</small><b class="num">${W(c.spent)}</b></span></span>
-      </span>${notes || hint ? `<span class="wl-notes">${notes}${hint}</span>` : ''}</button>`;
-  }).join('') + foundHtml;
+    return `<div class="wl-item${isNew ? ' wl-new' : ''}">
+      <button class="wl-press" data-card="${esc(c.key)}"${isNew ? ' data-found="1"' : ''} aria-label="${esc(c.title)} 설정">${wlCardHtml(c, owner)}</button>
+      ${isNew ? `<div class="wl-new-ov"><b>알림에서 새로 찾은 카드예요</b><span>내 카드가 맞으면 등록해 주세요</span><div class="wl-new-btns"><button class="btn primary small" data-found-reg="${esc(c.key)}">내 카드로 등록</button><button class="btn ghost small" data-card="${esc(c.key)}" data-found="1">다른 선택</button></div></div>` : wlInfo(c, mine)}
+    </div>`;
+  }).join('');
 }
+// 카드 실물 모양 (지갑·카드 설정 화면이 같이 써요)
+function wlCardHtml(c, owner) {
+  const conf = cardsOf(owner)[c.key] || {}, credit = cardKind(c.key, owner) === 'credit', issuer = cardInfo(c.key, owner).issuer || conf.name || c.key;
+  const l4 = (/\((\d{4})\)/.exec(c.key) || [])[1] || conf.last4 || '';
+  return `<span class="wl-card" style="${wlStyle(issuer, conf.color)}">
+        <span class="wl-top"><b>${esc(cardTitle(c.key, owner))}</b><span class="wl-kind">${credit ? '신용' : '체크'}</span></span>
+        <span class="wl-chip"></span>
+        <span class="wl-bot"><span class="wl-no num">${l4 ? '•••• ' + esc(l4) : ''}</span><span class="wl-amt"><small>${+today().slice(5, 7)}월 사용</small><b class="num">${W(c.spent || 0)}</b></span></span>
+      </span>`;
+}
+// 카드 아래 요약: 결제 예정 · 실적 · 한도를 줄마다 크게
+function wlInfo(c, mine) {
+  const credit = c.kind === 'credit', goal = Number(c.goal) || 0, limit = Number(c.limit) || 0, left = goal - c.spent, rows = [];
+  if (c.paid) rows.push(`<div class="wl-row"><span>카드값</span><b>✓ ${mdOf(c.paid.date)} ${W(c.paid.amount)} 나갔어요</b></div>`);
+  if (c.bill) rows.push(`<div class="wl-row"><span>${mdOf(c.bill.pay)} 결제 예정</span><b class="num">${W(c.bill.amount)}</b></div>`);
+  if (goal) rows.push(`<div class="wl-goal"><div class="wl-row"><span>실적 ${manW(goal)}</span><b class="${left > 0 ? 'wl-left' : 'wl-ok'}">${left > 0 ? `${W(left)} 남았어요` : '✓ 채웠어요'}</b></div><div class="wl-bar"><i style="width:${Math.min(100, c.spent / goal * 100)}%"></i></div></div>`);
+  if (credit && limit) rows.push(`<div class="wl-row"><span>한도 ${manW(limit)}</span><b>${Math.round(c.spent / limit * 100)}% 썼어요</b></div>`);
+  const missing = mine && (credit ? [!c.payDay && '결제일', !goal && '실적', !limit && '한도'] : [!goal && '실적']).filter(Boolean);
+  return `<div class="wl-info">${rows.join('')}${missing && missing.length ? `<button class="wl-set" data-card="${esc(c.key)}">⚙️ ${missing.join('·')} 정하기 <i>›</i></button>` : ''}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-found-reg]'); if (!b || readOnly()) return;
+  const key = b.dataset.foundReg; saveCardConf(key, { kind: cardKind(key, S.me) }); toast('내 카드로 등록했어요');
+});
+// 카드를 누르고 있으면 누른 쪽으로 살짝 기울어요 (스크롤하면 바로 풀려요)
+(() => {
+  let el = null;
+  const off = () => { if (el) { el.style.transform = ''; el = null; } };
+  document.addEventListener('pointerdown', e => {
+    const c = e.target.closest('.wl-press .wl-card, .cd-hd .wl-card'); if (!c) return;
+    const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    el = c; c.style.transform = `perspective(700px) rotateX(${(-y * 10).toFixed(1)}deg) rotateY(${(x * 12).toFixed(1)}deg) scale(.97)`;
+  }, { passive: true });
+  ['pointerup', 'pointercancel', 'pointerleave', 'scroll'].forEach(t => document.addEventListener(t, off, { passive: true, capture: true }));
+})();
 // 지갑 카드 색: 카드사·은행 색 (모르면 기본)
 const WL_COLORS = [[/카카오뱅크/, '#ffe300', '#f5c400', '#1b1b1b'], [/토스/, '#3182f6', '#1b64da'], [/신한/, '#2a5bd7', '#0b2f8f'], [/KB|국민/, '#8a7b68', '#4f4538'],
   [/현대/, '#2b2b2b', '#0c0c0c'], [/삼성/, '#1c3fa8', '#0c2270'], [/우리/, '#1790d0', '#0b5c8f'], [/하나/, '#12a39a', '#0a6b66'], [/롯데/, '#e3383e', '#a11319'],
   [/NH|농협/, '#1fae5b', '#0f7a3c'], [/BC|비씨/, '#e4394a', '#9f1a27'], [/케이뱅크/, '#2b2f7a', '#15184a'], [/IBK|기업/, '#2a6fd1', '#123f86'], [/카카오페이/, '#ffeb00', '#f3cf00', '#1b1b1b'],
   [/네이버/, '#03c75a', '#028a3e'], [/새마을|MG/, '#2f5fb3', '#173a7a'], [/우체국/, '#e85a2a', '#a8370f'], [/SC|제일/, '#1d7a3c', '#0d4d23']];
-function wlStyle(name) {
-  const c = WL_COLORS.find(([re]) => re.test(String(name || ''))) || [null, '#4a5160', '#262a33'];
+const WL_PICK = [['#3182f6', '#1b64da'], ['#2b2b2b', '#0c0c0c'], ['#e3383e', '#a11319'], ['#1fae5b', '#0f7a3c'], ['#8b5cf6', '#5b2bc4'], ['#f97316', '#c2410c'], ['#ec4899', '#a3165d'], ['#ffe300', '#f5c400', '#1b1b1b'], ['#c0c4cc', '#8a8f99', '#1b1b1b'], ['#8a7b68', '#4f4538']];
+function wlStyle(name, color) {
+  const pk = color && WL_PICK.find(x => x[0] === color);
+  const c = pk ? [null, ...pk] : WL_COLORS.find(([re]) => re.test(String(name || ''))) || [null, '#4a5160', '#262a33'];
   return `background:linear-gradient(135deg,${c[1]},${c[2]});color:${c[3] || '#fff'}`;
 }
 $('#cd-add')?.addEventListener('click', () => openSetupFlow([1]));
@@ -3924,14 +3981,18 @@ function guessPayDay(owner, issuer) {
   const cnt = {}; days.forEach(d => { cnt[d] = (cnt[d] || 0) + 1; });
   return +Object.entries(cnt).sort((a, b) => b[1] - a[1])[0][0];
 }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-wl-color]'); if (!b || !cardEdit || readOnly()) return;
+  saveCardConf(cardEdit.key, { color: b.dataset.wlColor || undefined }); paintCardSheet();
+});
 function paintCardSheet() {
   const { key, owner } = cardEdit, mine = owner === S.me;
   $('#cd-del').classList.toggle('hidden', !mine || readOnly());
   const c = cardSummary(owner).find(x => x.key === key) || { key, spent: 0 };
   const conf = cardsOf(owner)[key] || {}, info = cardInfo(key, owner), credit = cardEdit.kind === 'credit';
   $('#cd-title').textContent = cardTitle(key, owner);
-  $('#cd-sum').innerHTML = `<div class="cd-hd"><span class="cd-ic ${credit ? 'credit' : ''}">${GENERIC_CARD[key] && !info.issuer && !conf.name ? '💳' : cardIc(info.issuer || conf.name || key)}</span>
-    <div><div class="cd-hd-t">${+today().slice(5, 7)}월에 쓴 돈</div><div class="cd-hd-v num">${W(c.spent || 0)}</div></div></div>${credit ? cardBillBox(c, mine) : ''}${cardNotes({ ...c, kind: cardEdit.kind, bill: credit ? null : c.bill, paid: credit ? null : c.paid })}`;
+  $('#cd-sum').innerHTML = `<div class="cd-hd cd-hd-wl">${wlCardHtml(c, owner)}</div>
+    ${mine ? `<div class="wl-colors">${['', ...WL_PICK.map(x => x[0])].map(col => `<button data-wl-color="${col}" class="${(conf.color || '') === col ? 'on' : ''}" style="${col ? wlStyle('', col) : wlStyle(info.issuer || conf.name || key)}" aria-label="${col ? '카드 색' : '기본 색'}">${col ? '' : '기본'}</button>`).join('')}</div>` : ''}${credit ? cardBillBox(c, mine) : ''}${cardNotes({ ...c, kind: cardEdit.kind, bill: credit ? null : c.bill, paid: credit ? null : c.paid })}`;
   const val = (id, v, ph) => { const el = $(id); el.textContent = v || ph; el.classList.toggle('cs-none', !v); };
   val('#cs-v-name', conf.name, mine ? '이름 짓기' : '-');
   val('#cs-v-issuer', [info.issuer, info.last4 ? `끝 ${info.last4}` : ''].filter(Boolean).join(' · '), mine ? '고르기' : '-');
@@ -8962,7 +9023,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v277';
+const APP_VER = 'gagyebu-v278';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
