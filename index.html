@@ -5029,7 +5029,23 @@ function iosPlanScreen() {
     <button class="btn primary gs-go" data-bw-go="1" ${plan.some(p => p.w !== 'none') ? '' : 'disabled'}>이대로 설정하기</button>`;
 }
 // 한 화면에 한 단계씩: [제목, 설명, 버튼·칩, 구분]
+// iOS 27 공유 단축어 (트리거가 같이 들어 있는 iCloud 링크). 넣으면 따라하기가 '받기 → 추가 → 은행 고르기'로 줄어요
+//  WEB: 'URL 콘텐츠 가져오기'의 주소를 가져오기 질문으로 받는 단축어 / APP: 머니머니 앱의 '은행 문자 기록' 동작을 쓰는 단축어
+const SC27 = { WEB: '', APP: '' };
+const sc27Link = () => iosVer() >= 27 ? (IN_IOS_APP ? SC27.APP : SC27.WEB) : '';
 function iosSteps(url, chip) {
+  const link = sc27Link();
+  if (link) {
+    const plan = iosPlan(), push = plan.filter(p => p.w === 'push').map(p => p.k), sms = plan.some(p => p.w === 'sms');
+    return [
+      ['단축어를 받아요', IN_IOS_APP ? '버튼을 누르면 단축어 앱이 열려요' : '버튼을 누르면 <b>내 주소가 복사되고</b> 단축어 앱이 열려요',
+        '<button class="btn primary gs-main" data-sc27="1">⬇️ 단축어 받기</button>', ''],
+      ['\'단축어 추가\'를 눌러요', IN_IOS_APP ? '아래 <b>단축어 추가</b>를 누르면 끝이에요' : '주소를 물어보면 칸을 <b>길게 눌러 붙여넣기</b> → <b>단축어 추가</b>', '', ''],
+      ...(push.length ? [['\'앱\'을 누르고 사용하는<br>은행 앱들을 추가해 주세요', '방금 받은 단축어를 열고 파란 <b>앱</b>을 눌러요. ＋를 누르면 여러 개 추가할 수 있어요' + `<div class="gs-mine">내가 고른 곳: ${push.map(esc).join(', ')}</div>`, '', '앱 알림', ['p05c', 19.6, 34, 'wide', 52, 76]]] : []),
+      ...(sms ? [] : [['문자 트리거는 지워요', '단축어 안의 <b>메시지를 받을 때</b>는 필요 없으니 왼쪽으로 밀어 지워요', '', '']]),
+      ...(push.length ? [] : [['앱 알림 트리거는 지워요', '<b>앱에서 알림을 수신할 때</b>는 필요 없으니 왼쪽으로 밀어 지워요', '', '']]),
+    ];
+  }
   const plan = iosPlan(), push = plan.filter(p => p.w === 'push').map(p => p.k), sms = plan.some(p => p.w === 'sms');
   const open = '<a class="btn ghost small gs-open" href="shortcuts://">단축어 앱 열기</a>';
   const copy = `<button class="btn primary gs-main" id="st-url-copy">${url ? '✓ 복사했어요 · 다시 복사' : '📋 내 주소 복사하기'}</button>`;
@@ -5107,6 +5123,21 @@ function iosWizard(ok, url, chip) {
     </div>
     <button class="gs-alt" data-bw-back="1">은행별 방법 다시 고르기</button>`;
 }
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-sc27]'); if (!b) return;
+  const link = sc27Link(); if (!link) return;
+  if (!IN_IOS_APP) {
+    const d = setupDraft();
+    if (!d.smsKey) {
+      if ((S.profile.settings || {}).smsOk && !(await ask({ title: '새 주소를 만들까요?', body: '예전에 만든 단축어는 더 이상 동작하지 않아요.\n새 단축어 하나로 문자·앱 알림을 다 받아요.', ok: '새로 만들기' }))) return;
+      try { d.smsKey = await makeSmsKey(); } catch (er) { return toast(er.message); }
+    }
+    await copyText(`${location.origin}/api/sms?k=${encodeURIComponent(d.smsKey)}`);
+    toast('내 주소를 복사했어요. 물어보면 붙여넣기 해 주세요');
+  }
+  d0Step(); setTimeout(() => { location.href = link; }, IN_IOS_APP ? 0 : 600);
+});
+function d0Step() { const d = setupDraft(); d.iosStep = Math.max(d.iosStep || 0, 1); renderSetup(); }
 document.addEventListener('click', async e => {
   const g = e.target.closest('[data-gs],[data-gs-redo],[data-bw],[data-bw-x],[data-bw-add],[data-bw-go],[data-bw-back]'); if (!g || g.disabled) return;
   const d = setupDraft();
@@ -8807,7 +8838,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v264';
+const APP_VER = 'gagyebu-v265';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
