@@ -5056,6 +5056,7 @@ function iosSteps(url, chip) {
   const start = [
     ['단축어 앱에서 ＋를 눌러요', '<b>모든 단축어</b> 화면 아래 가운데 <b>＋</b>', open, '', ['p01', 50, 92]],
     ['이 화면은 ✕로 닫아요', '무엇을 할지 물어보는 화면이 나오면 오른쪽 <b>✕</b>', '', '', ['p02', 90, 61]],
+    ['오른쪽 위 \'편집\'을 눌러요', '키보드가 내려가면 오른쪽 위 <b>편집</b>', '', '', ['p02b', 88, 9.4]],
     ['아래 \'자동화\'를 눌러요', '검색창 아래 <b>자동화</b>', '', '', ['p03', 17, 60]],
   ];
   const tagged = (list, tag) => list.map(x => { const y = x.slice(); y[3] = tag; return y; });
@@ -8807,7 +8808,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v261';
+const APP_VER = 'gagyebu-v262';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
