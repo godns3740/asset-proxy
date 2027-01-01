@@ -415,12 +415,14 @@ export default async function handler(req, res) {
       // 반대쪽이 먼저 기록돼 있으면 그 줄에 이어 붙임
       const pair = Array.isArray(moves) && moves.find(t => t.type !== tx.type && near(t, 10) && (!bank || !t.source || t.source !== bank));
       if (pair) {
-        const isMv = pair.subcategory === MOVE, [a0, b0] = isMv ? arrow(pair) : [pair.source, pair.source], tm = memoTime(pair.memo);
-        const name = out ? `${bank || '내 계좌'} → ${(isMv ? b0 : pair.source) || '내 계좌'}` : `${(isMv ? a0 : pair.source) || '내 계좌'} → ${bank || '내 계좌'}`;
+        // 양쪽 알림(출금·입금)이 다 와서 두 은행을 알 때만 'A → B'. 한쪽을 모르면 아는 쪽 이름만
+        const tm = memoTime(pair.memo), a = out ? bank : pair.source, b = out ? pair.source : bank;
+        const name = a && b ? `${a} → ${b}` : a ? `${a} 출금` : b ? `${b} 입금` : '내 계좌 이동';
         await fetch(`${base}/transactions?id=eq.${pair.id}`, { method: 'PATCH', headers: headers(), body: JSON.stringify({ memo: tm ? `${name} · ${tm}` : name, subcategory: MOVE, category: '이체', is_fixed: false }) });
         return res.status(200).json({ ok: true, merged: pair.id, message: `내 계좌 이동 ${won(p.amount)}: ${name}` });
       }
-      const name = out ? `${bank || '내 계좌'} → 내 계좌` : `내 계좌 → ${bank || '내 계좌'}`;
+      // 한쪽 알림만 왔을 때는 어디서(어디로) 옮겼는지 모르니 이 통장 이름만 ('토스뱅크 출금' / '카카오뱅크 입금')
+      const name = bank ? `${bank} ${out ? '출금' : '입금'}` : '내 계좌 이동';
       Object.assign(tx, { subcategory: MOVE, memo: hm ? `${name} · ${hm}` : name, is_fixed: false, category: '이체', payment: '계좌이체', card: null });
     }
     // 이름이 가려진 입금·출금('**** → 내 토스뱅크 통장'): 10분 안에 같은 금액이 내 다른 계좌에서 반대로 움직였으면 내 계좌 이동으로 합침
@@ -434,8 +436,8 @@ export default async function handler(req, res) {
       const pair = Array.isArray(opp) && at != null ? opp.find(t => Math.abs((minutesOf(t.date, memoTime(t.memo)) ?? 1e9) - at) <= 10 && (!bank || t.source !== bank)
         && (t.subcategory === MOVE || (!t.subcategory && (t.payment === '계좌이체' || /페이$|^토스$/.test(t.payment || ''))))) : null;
       if (pair) {
-        const other = pair.subcategory === MOVE ? (String(pair.memo || '').split(' · ')[0].split(' → ')[out ? 1 : 0]) : pair.source;
-        const name = out ? `${bank || '내 계좌'} → ${other || '내 계좌'}` : `${other || '내 계좌'} → ${bank || '내 계좌'}`, tm = memoTime(pair.memo);
+        const tm = memoTime(pair.memo), a = out ? bank : pair.source, b = out ? pair.source : bank;
+        const name = a && b ? `${a} → ${b}` : a ? `${a} 출금` : b ? `${b} 입금` : '내 계좌 이동';
         await fetch(`${base}/transactions?id=eq.${pair.id}`, { method: 'PATCH', headers: headers(), body: JSON.stringify({ memo: tm ? `${name} · ${tm}` : name, subcategory: MOVE, category: '이체', is_fixed: false }) });
         return res.status(200).json({ ok: true, merged: pair.id, message: `내 계좌 이동 ${won(p.amount)}: ${name}` });
       }
