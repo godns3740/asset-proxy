@@ -156,6 +156,8 @@ const MONEY_AMOUNT = /[0-9]{1,3}(,[0-9]{3})+\s*원|[0-9]{3,}\s*원|(입금|출�
 const MONEY_WORD = /입금|출금|승인|결제|이체|취소|잔액|사용|일시불|할부|송금|충전|환불|지급|보냈|받았|도착/;
 // 문자 규칙이 가게·사람 이름을 못 찾은 경우 (AI가 더 잘 읽음)
 const WEAK_MERCHANT = /^(알 수 없음|은행 (입금|출금|결제)|[\d,]+원.*)$/;
+// 보낸·받는 사람이 가려졌거나(****) '입금'처럼 이름이 아닌 것: 사람 이름(정산)으로 보지 않고, 내 다른 계좌와 짝이 맞으면 '내 계좌 이동'
+const NO_NAME = /^(\*+|입금|출금|송금|이체|받은\s*돈|보낸\s*돈|내\s*계좌|내\s*통장|.*\*{3,}.*)$/;
 
 // 페이 충전: 카카오페이 등에 잔액이 모자라 은행에서 자동으로 채운 돈은 내 돈을 옮긴 것이라, 페이 결제가 따로 기록되면 충전은 빼야 함
 //  은행 문자 "출금 20,000원 카카오페이" + 카카오페이 결제 알림 → 결제만 남김 (순서는 어느 쪽이 먼저 와도 됨, 10분 안)
@@ -401,23 +403,40 @@ export default async function handler(req, res) {
       const k = new Date(Date.now() + 9 * 3600e3), nowHM = `${String(k.getUTCHours()).padStart(2, '0')}:${String(k.getUTCMinutes()).padStart(2, '0')}`;
       const hm = memoTime(tx.memo) || (tx.date === k.toISOString().slice(0, 10) ? nowHM : null), at = minutesOf(tx.date, hm);
       const from = new Date(Date.parse(p.date) - 86400e3).toISOString().slice(0, 10), to = new Date(Date.parse(p.date) + 86400e3).toISOString().slice(0, 10);
-      const mr = await fetch(`${base}/transactions?select=id,date,type,memo,source${mine}&subcategory=eq.${enc(MOVE)}&amount=eq.${tx.amount}&date=gte.${from}&date=lte.${to}&order=id.desc`, { headers: headers() }).catch(() => null);
-      const moves = mr && mr.ok ? await mr.json().catch(() => []) : [];
+      const mr = await fetch(`${base}/transactions?select=id,date,type,memo,source,subcategory${mine}&amount=eq.${tx.amount}&date=gte.${from}&date=lte.${to}&order=id.desc`, { headers: headers() }).catch(() => null);
+      const moves = (mr && mr.ok ? await mr.json().catch(() => []) : []).filter(t => t.subcategory === MOVE || (NO_NAME.test(String(t.memo || '').split(' · ')[0]) && !t.subcategory) || /^정산:/.test(t.subcategory || '') && NO_NAME.test(String(t.memo || '').split(' · ')[0]));
       const near = (t, m) => at != null && Math.abs((minutesOf(t.date, memoTime(t.memo)) ?? 1e9) - at) <= m;
       const arrow = t => String(t.memo || '').split(' · ')[0].split(' → ');
       // 같은 쪽 알림이 또 옴 (문자 + 앱 알림): 한 번만
-      const same = Array.isArray(moves) && moves.find(t => t.type === tx.type && near(t, 3));
+      const same = Array.isArray(moves) && moves.find(t => t.subcategory === MOVE && t.type === tx.type && near(t, 3));
       if (same) return res.status(200).json({ ok: true, duplicate: true, id: same.id, message: `이미 기록됨: 내 계좌 이동 ${won(p.amount)}` });
       // 반대쪽이 먼저 기록돼 있으면 그 줄에 이어 붙임
       const pair = Array.isArray(moves) && moves.find(t => t.type !== tx.type && near(t, 10) && (!bank || !t.source || t.source !== bank));
       if (pair) {
-        const [a0, b0] = arrow(pair), tm = memoTime(pair.memo);
-        const name = out ? `${bank || '내 계좌'} → ${b0 || '내 계좌'}` : `${a0 || '내 계좌'} → ${bank || '내 계좌'}`;
-        await fetch(`${base}/transactions?id=eq.${pair.id}`, { method: 'PATCH', headers: headers(), body: JSON.stringify({ memo: tm ? `${name} · ${tm}` : name }) });
+        const isMv = pair.subcategory === MOVE, [a0, b0] = isMv ? arrow(pair) : [pair.source, pair.source], tm = memoTime(pair.memo);
+        const name = out ? `${bank || '내 계좌'} → ${(isMv ? b0 : pair.source) || '내 계좌'}` : `${(isMv ? a0 : pair.source) || '내 계좌'} → ${bank || '내 계좌'}`;
+        await fetch(`${base}/transactions?id=eq.${pair.id}`, { method: 'PATCH', headers: headers(), body: JSON.stringify({ memo: tm ? `${name} · ${tm}` : name, subcategory: MOVE, category: '이체', is_fixed: false }) });
         return res.status(200).json({ ok: true, merged: pair.id, message: `내 계좌 이동 ${won(p.amount)}: ${name}` });
       }
       const name = out ? `${bank || '내 계좌'} → 내 계좌` : `내 계좌 → ${bank || '내 계좌'}`;
       Object.assign(tx, { subcategory: MOVE, memo: hm ? `${name} · ${hm}` : name, is_fixed: false, category: '이체', payment: '계좌이체', card: null });
+    }
+    // 이름이 가려진 입금·출금('**** → 내 토스뱅크 통장'): 10분 안에 같은 금액이 내 다른 계좌에서 반대로 움직였으면 내 계좌 이동으로 합침
+    if (!p.isSelfTransfer && !selfHit && !refundOf && !p.isCardSms && NO_NAME.test(String(p.merchant || '').trim())) {
+      const MOVE = '내 계좌 이동', bank = tx.source || p.bank || '', out = tx.type === '지출';
+      const k = new Date(Date.now() + 9 * 3600e3), nowHM = `${String(k.getUTCHours()).padStart(2, '0')}:${String(k.getUTCMinutes()).padStart(2, '0')}`;
+      const hm = memoTime(tx.memo) || (tx.date === k.toISOString().slice(0, 10) ? nowHM : null), at = minutesOf(tx.date, hm);
+      const from = new Date(Date.parse(p.date) - 86400e3).toISOString().slice(0, 10), to = new Date(Date.parse(p.date) + 86400e3).toISOString().slice(0, 10);
+      const mr = await fetch(`${base}/transactions?select=id,date,type,memo,source,subcategory,payment${mine}&amount=eq.${tx.amount}&type=eq.${enc(out ? '수입' : '지출')}&date=gte.${from}&date=lte.${to}&order=id.desc`, { headers: headers() }).catch(() => null);
+      const opp = mr && mr.ok ? await mr.json().catch(() => []) : [];
+      const pair = Array.isArray(opp) && at != null ? opp.find(t => Math.abs((minutesOf(t.date, memoTime(t.memo)) ?? 1e9) - at) <= 10 && (!bank || t.source !== bank)
+        && (t.subcategory === MOVE || (!t.subcategory && (t.payment === '계좌이체' || /페이$|^토스$/.test(t.payment || ''))))) : null;
+      if (pair) {
+        const other = pair.subcategory === MOVE ? (String(pair.memo || '').split(' · ')[0].split(' → ')[out ? 1 : 0]) : pair.source;
+        const name = out ? `${bank || '내 계좌'} → ${other || '내 계좌'}` : `${other || '내 계좌'} → ${bank || '내 계좌'}`, tm = memoTime(pair.memo);
+        await fetch(`${base}/transactions?id=eq.${pair.id}`, { method: 'PATCH', headers: headers(), body: JSON.stringify({ memo: tm ? `${name} · ${tm}` : name, subcategory: MOVE, category: '이체', is_fixed: false }) });
+        return res.status(200).json({ ok: true, merged: pair.id, message: `내 계좌 이동 ${won(p.amount)}: ${name}` });
+      }
     }
 
     // 결제 취소: 같은 가맹점·금액의 최근 지출을 지웁니다.
@@ -445,7 +464,7 @@ export default async function handler(req, res) {
     }
 
     // 더치페이 정산: 사람 이름으로 들어온 돈이 최근 내 결제와 맞으면 그 결제에서 뺍니다
-    if (!refund && !refundOf && p.type === '수입' && /^[가-힣]{2,4}$/.test(p.merchant) && !['월급', '급여'].includes(tx.category)) {
+    if (!refund && !refundOf && p.type === '수입' && /^[가-힣]{2,4}$/.test(p.merchant) && !NO_NAME.test(p.merchant) && !['월급', '급여'].includes(tx.category)) {
       const since = new Date(Date.parse(p.date) - 86400e3).toISOString().slice(0, 10);
       const rr = await fetch(`${base}/transactions?select=id,date,type,category,amount,memo,is_fixed,subcategory,payment${mine}&date=gte.${since}&date=lte.${p.date}`, { headers: headers() });
       const recent = await rr.json().catch(() => []);
