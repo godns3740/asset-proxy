@@ -380,6 +380,7 @@ body.together .tabs,body.together .fab{display:none!important}
 .gs-shot.wide{height:auto;width:100%;aspect-ratio:460/486}
 .gs-mine{margin-top:8px;font-size:13px;color:var(--text)}
 .gs-alt{display:block;margin:16px auto 0;font-size:14px;color:var(--muted);background:none;text-decoration:underline;text-underline-offset:3px}
+.t-via{font-size:12px;color:var(--muted);margin:-6px 0 12px}
 .cat-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cat-h .cat-fx{margin-left:auto;font-size:13px;font-weight:500;color:var(--sub,var(--muted));display:inline-flex;align-items:center;gap:6px}
 .cat-fxtag{margin-left:6px;font-size:11px;font-weight:600;padding:2px 6px;border-radius:6px;background:var(--surface2);color:var(--muted)}
@@ -2198,7 +2199,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
 
 <div class="sheet" id="sh-tx" role="dialog" aria-modal="true">
   <div class="grab"></div>
-  <h3 id="sh-tx-title">내역 추가</h3>
+  <h3 id="sh-tx-title">내역 추가</h3><div id="t-via" class="t-via hidden"></div>
   <div id="t-sms-box" class="hidden" style="margin:-6px 0 14px">
     <button class="btn ghost small" id="t-sms-toggle">📋 문자 붙여 넣어 기록하기</button>
     <div id="t-sms-area" class="hidden" style="margin-top:8px">
@@ -3318,6 +3319,11 @@ function rxToast() {
   rxToasted = true;
   const f = fresh[0];
   toast(fresh.length > 1 ? `${f.who}님이 내 내역 ${fresh.length}개에 이모지를 남겼어요 ${f.e}` : `${f.who}님이 '${memoName(f.t) || f.t.category}'에 ${f.e} 남겼어요`);
+}
+function viaLabel(t) {
+  const src = t.source ? `${t.source} ` : '';
+  return t.via === 'push' ? `📲 ${src}앱 알림으로 기록됐어요` : t.via === 'sms' ? `✉️ ${src}문자로 기록됐어요` : t.via === 'applepay' ? ' Apple Pay로 기록됐어요'
+    : t.via === 'scan' ? '🖼️ 캡처로 기록됐어요' : t.via ? '' : '✏️ 직접 입력했어요';
 }
 function txRow(t, opts = {}) {
   const c = catColor(t.category);
@@ -6061,6 +6067,8 @@ function openTx(id) {
     : { type: '지출', category: '', payment: (lastPay && lastPay.payment) || '체크카드', card: (lastPay && lastPay.card && myCardKeys().includes(lastPay.card)) ? lastPay.card : null };
   if (!t && !txDraft.card && GENERIC_CARD[txDraft.payment] && myCardKeys().length) { const k0 = myCardKeys()[0]; txDraft.card = k0; txDraft.payment = cardKind(k0, S.me) === 'credit' ? '신용카드' : '체크카드'; }
   $('#sh-tx-title').textContent = t ? '내역 수정' : '내역 추가';
+  // 어떻게 들어온 내역인지 (문자 / 앱 알림 / Apple Pay / 캡처 / 직접 입력)
+  const vl = t ? viaLabel(t) : ''; $('#t-via').textContent = vl; $('#t-via').classList.toggle('hidden', !vl);
   $('#sh-tx').classList.toggle('detail', !!t);
   $('#t-amount').value = t ? t.amount.toLocaleString('ko-KR') : '';
   // 제목은 가게 이름만 고쳐요. 뒤에 붙은 ' · 09:12' 같은 건 저장할 때 그대로 다시 붙여요
@@ -8836,7 +8844,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v266';
+const APP_VER = 'gagyebu-v267';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
