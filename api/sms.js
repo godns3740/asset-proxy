@@ -317,6 +317,8 @@ export default async function handler(req, res) {
       const prev = pr && pr.ok ? await pr.json().catch(() => []) : [];
       if (Array.isArray(prev) && prev[0]?.source) source = prev[0].source;
     }
+    // 보낸·받는 사람이 가려진 입출금은 '입금' 대신 '토스뱅크 입금'처럼 은행 이름을 앞에
+    if (source && NO_NAME.test(String(p.merchant || '').trim())) tx.memo = String(tx.memo).replace(/^.*?(?= · \d{2}:\d{2}$|$)/, `${source} ${p.type === '수입' ? '입금' : '출금'}`);
     Object.assign(tx, { source, via, card: cardOf(text, tx.payment, source) });
     // 처음 설정에서 등록한 카드로 신용/체크 바로잡기 (체크카드 문자에도 '일시불'이 찍히는 카드사가 있어서)
     Object.assign(tx, applyMyCards(tx, text, source, profile.settings.cards));
