@@ -472,7 +472,7 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 #v-cardedit .wl-colors{justify-content:center;flex-wrap:wrap}
 #v-cardedit #cd-tx,#v-cardedit #cd-sum>.cd-note,#v-cardedit #cd-sum>.cd-bar,#v-cardedit [data-cs="name"]{display:none}
 #v-cardedit #sh-card{padding:8px 0 40px}
-.ce-head{display:flex;align-items:center;gap:14px;margin:8px 0 6px}
+.ce-head{display:flex;align-items:center;gap:0;margin:8px 0 6px}
 .ce-dot{position:relative;flex:none;width:48px;height:48px;border-radius:50%;border:0;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 .ce-dot i{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:50%;background:var(--surface3);font-style:normal;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid var(--bg)}
 #sh-cardcolor .wl-colors{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;padding:8px 0 24px;overflow:visible}
@@ -480,11 +480,14 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 #sh-cardcolor .wl-colors button b{font-size:11px;padding:2px 6px;border-radius:99px;background:rgba(0,0,0,.35);color:#fff}
 #sh-cardcolor .ce-note{font-size:12px;color:var(--sub);margin:-12px 0 18px}
 #sh-cardcolor{max-height:80vh;overflow-y:auto}
-.ce-name{flex:1;min-width:0;background:none;border:0;border-bottom:1.5px solid transparent;color:var(--text);font:inherit;font-size:24px;font-weight:700;padding:4px 0;outline:none}
+.ce-name-w{display:inline-grid;min-width:0;max-width:calc(100% - 34px)}
+.ce-name-w>*{grid-area:1/1;font:inherit;font-size:24px;font-weight:700;padding:4px 0;white-space:pre;min-width:0}
+.ce-mirror{visibility:hidden;padding-right:2px!important;overflow:hidden}
+.ce-name{width:100%;background:none;border:0;border-bottom:1.5px solid transparent;color:var(--text);outline:none}
 .ce-name:focus{border-bottom-color:var(--primary,#3182f6)}
 .ce-name::placeholder{color:var(--text);opacity:1}
 .ce-head{cursor:text}
-.ce-pen{font-size:20px;color:var(--sub);pointer-events:none}
+.ce-pen{font-family:Tossface;font-style:normal;font-size:20px;pointer-events:none;margin-left:2px}
 .ce-sub{font-size:14px;color:var(--sub);margin:0 0 20px}
 .ce-sw{display:inline-block;width:24px;height:24px;border-radius:50%;vertical-align:middle;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
 .ce-h{font-size:14px;color:var(--sub);font-weight:600;margin:0 0 12px}
@@ -4104,7 +4107,7 @@ document.addEventListener('click', e => {
 });
 let ceNameT = 0;
 const ceNameSave = el => { clearTimeout(ceNameT); const v = el.value.trim(); if (v === (cardsOf(S.me)[cardEdit.key] || {}).name || (!v && !(cardsOf(S.me)[cardEdit.key] || {}).name)) return; $('#cd-name').value = v; saveCard('name'); };
-document.addEventListener('input', e => { if (e.target.id === 'ce-name' && cardEdit) { const el = e.target; clearTimeout(ceNameT); ceNameT = setTimeout(() => { if (document.activeElement !== el) ceNameSave(el); else { $('#cd-name').value = el.value.trim(); saveCardName(el.value.trim()); } }, 700); } });
+document.addEventListener('input', e => { if (e.target.id === 'ce-name') { const m = e.target.previousElementSibling; if (m) m.textContent = e.target.value || e.target.placeholder; } if (e.target.id === 'ce-name' && cardEdit) { const el = e.target; clearTimeout(ceNameT); ceNameT = setTimeout(() => { if (document.activeElement !== el) ceNameSave(el); else { $('#cd-name').value = el.value.trim(); saveCardName(el.value.trim()); } }, 700); } });
 document.addEventListener('focusout', e => { if (e.target.id === 'ce-name' && cardEdit) ceNameSave(e.target); });
 document.addEventListener('click', e => { if (e.target.closest('.ce-head') && !e.target.closest('#ce-name')) { const i = $('#ce-name'); if (i && !i.disabled) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } });
 // 글자 칠 때는 화면을 다시 그리지 않고 이름만 저장 (입력 중인 칸이 바뀌지 않게)
@@ -4129,7 +4132,7 @@ function paintCardSheet() {
   $('#cd-title').textContent = '카드 수정';
   $('#ce-sw').style.cssText = wlStyle(info.issuer || conf.name || key, conf.color);
   $('#cd-sum').innerHTML = `<div class="ce-head">
-      <input class="ce-name" id="ce-name" maxlength="20" value="${esc(conf.name || '')}" placeholder="${esc(cardTitle(key, owner))}" ${mine && !readOnly() ? '' : 'disabled'} aria-label="카드 이름"><span class="ce-pen" aria-hidden="true">✎</span></div>
+      <span class="ce-name-w"><span class="ce-mirror" aria-hidden="true">${esc(conf.name || cardTitle(key, owner))}</span><input class="ce-name" id="ce-name" size="1" maxlength="20" value="${esc(conf.name || '')}" placeholder="${esc(cardTitle(key, owner))}" ${mine && !readOnly() ? '' : 'disabled'} aria-label="카드 이름"></span>${mine && !readOnly() ? '<i class="tf ce-pen" aria-hidden="true">✏️</i>' : ''}</div>
     <div class="ce-sub">${credit ? '신용카드' : '체크카드'} · ${+today().slice(5, 7)}월 ${W(c.spent || 0)} 썼어요</div>
     `;   // 카드값·실적 요약은 카드 탭에서 보여요
   const val = (id, v, ph) => { const el = $(id); el.textContent = v || ph; el.classList.toggle('cs-none', !v); };
@@ -9177,7 +9180,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v287';
+const APP_VER = 'gagyebu-v288';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
