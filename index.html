@@ -437,6 +437,26 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
 .sheet{overscroll-behavior:contain}
 #scrim{touch-action:none}
 .cd-found-h{margin:22px 4px 8px;font-size:15px;font-weight:700}
+.wallet{display:grid;gap:18px;padding-bottom:20px}
+.wl-item{display:block;width:100%;border:0;padding:0;background:none;color:var(--text);text-align:left;font-family:inherit;cursor:pointer}
+.wl-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1.586;border-radius:20px;padding:20px 22px;box-shadow:0 12px 28px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.18);overflow:hidden}
+.wl-card::after{content:'';position:absolute;right:-30%;top:-40%;width:90%;height:120%;background:radial-gradient(closest-side,rgba(255,255,255,.18),transparent);pointer-events:none}
+.wl-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wl-top b{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wl-kind{flex:none;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.22)}
+.wl-chip{width:42px;height:32px;border-radius:7px;background:linear-gradient(135deg,#e8d18e,#b9953f);opacity:.9}
+.wl-bot{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.wl-no{font-size:15px;letter-spacing:.12em;opacity:.85}
+.wl-amt{text-align:right}
+.wl-amt small{display:block;font-size:12px;opacity:.8}
+.wl-amt b{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.wl-notes{display:block;margin:10px 4px 0}
+.wl-notes .cd-note{font-size:13px}
+.wl-empty{text-align:center;padding:60px 20px;color:var(--sub)}
+.wl-empty .big{font-size:44px;margin-bottom:10px}
+.wl-empty b{display:block;font-size:17px;color:var(--text);margin-bottom:6px}
+.wl-empty p{font-size:14px;line-height:1.6;margin:0}
+.more-chat{margin-top:14px}
 .cd-found-h span{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:2px}
 .cd-row.found{opacity:.85}
 #t-pay button.card-p{font-weight:700}
@@ -2052,8 +2072,13 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
     </section>
 
     <!-- MORE -->
+    <section id="v-cards" data-view class="hidden">
+      <div class="top"><h1 id="cd-head">내 카드</h1><span class="sub" id="cd-month" style="font-size:13px;font-weight:500;margin-left:8px;align-self:center"></span><button class="btn small ghost" id="cd-add" style="margin-left:auto">＋ 카드 추가</button></div>
+      <div id="cd-list" class="wallet"></div>
+    </section>
+
     <section id="v-chat" data-view class="hidden">
-      <div class="top"><h1>무엇을 도와드릴까요?</h1><button class="ai-chip" id="ai-chip" aria-label="이번 주 AI 토큰 사용량"><span class="ai-ring"><i></i></span><b id="ai-chip-t">AI 토큰</b></button></div>
+      <div class="top"><button class="back-btn" data-go="more" aria-label="더보기로">‹</button><h1>무엇을 도와드릴까요?</h1><button class="ai-chip" id="ai-chip" aria-label="이번 주 AI 토큰 사용량"><span class="ai-ring"><i></i></span><b id="ai-chip-t">AI 토큰</b></button></div>
       <div id="ch-home">
         <div class="mv-h"><b>모아보기</b><button id="mv-edit">편집</button></div>
         <div class="mv-list" id="mv-list"></div>
@@ -2136,15 +2161,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
         <div class="pf-row"><button class="avatar" id="pf-av" aria-label="내 색깔 고르기"></button><div class="grow"><div class="pf-name" id="pf-name"></div><div class="pf-sub" id="ac-email"></div></div><button class="btn small ghost" id="pf-edit">이름 바꾸기</button></div>
         <div id="pair-body" class="pair-in"></div>
       </div>
-      <div class="card" id="card-card">
-        <h2><span id="cd-head">내 카드</span> <span class="sub" id="cd-month" style="font-size:13px;font-weight:500"></span></h2>
-        <div id="cd-list"></div>
-      </div>
-      <div class="card" id="bk-card">
-        <h2>자동 기록</h2>
-        <div id="bk-list"></div>
-        <button class="link-row" id="bk-edit" style="width:100%"><span class="lr-t">쓰는 은행·카드 바꾸기</span> <span>›</span></button>
-      </div>
+      <button class="link-row more-chat" data-go="chat" style="width:100%"><span class="lr-t">💬 채팅 · 무엇이든 물어보기</span> <span>›</span></button>
     </section>
 
     <section id="v-settings" data-view class="hidden">
@@ -2200,7 +2217,7 @@ input[type=date]:not(.t-date-in):not([data-ko]),.kodate>input[type=date]{color:t
     <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>홈</button>
     <button data-tab="tx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".9" fill="currentColor"/><circle cx="4" cy="12" r=".9" fill="currentColor"/><circle cx="4" cy="18" r=".9" fill="currentColor"/></svg>내역</button>
     <button data-tab="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 12l2 2 4-4"/></svg>확인<span class="tab-badge hidden" id="rv-badge"></span></button>
-    <button data-tab="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg>채팅</button>
+    <button data-tab="cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg>카드</button>
     <button data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>더보기</button>
   </nav></div>
 </div>
@@ -3800,17 +3817,31 @@ function renderCards() {
   const m = +today().slice(5, 7);
   $('#cd-head').textContent = mine ? '내 카드' : `${nameOf(owner)}님 카드`;
   $('#cd-month').textContent = `${m}월 사용`;
-  const all = cardSummary(owner), found = all.filter(c => isFoundCard(c.key, owner)), list = all.filter(c => !found.includes(c));
+  const all = cardSummary(owner), found = [], list = all;   // 알림에서 찾은 카드도 지갑에 같이 (눌러서 등록·합치기)
   const foundHtml = found.length ? `<div class="cd-found-h">내역에서 찾은 카드 <span>눌러서 내 카드로 등록하거나 합쳐 주세요</span></div>` + found.map(c => `<button class="cd-row found" data-card="${esc(c.key)}" data-found="1"><span class="cd-ic">${GENERIC_CARD[c.key] ? '💳' : cardIc(cardInfo(c.key, owner).issuer || c.key)}</span><span class="grow"><span class="cd-t">${esc(c.title)}</span><span class="cd-sub">${c.txs.length}건</span></span><span class="cd-amt num">${W(c.spent)}</span></button>`).join('') : '';
-  $('#cd-list').innerHTML = (list.length ? '' : found.length ? '' : `<div class="cd-empty">카드로 결제하면 여기에 카드별로 모여요.</div>`) + list.map(c => {
-    const credit = c.kind === 'credit', notes = cardNotes(c);
-    const hint = !notes ? `<div class="cd-note muted">${GENERIC_CARD[c.key] && !c.name && !c.issuer ? '예전 내역이에요 · 눌러서 카드사를 골라 주세요' : credit ? (mine ? '눌러서 결제일·실적 목표·한도를 정해 보세요' : '') : '통장에서 바로 나가는 카드예요'}</div>` : '';
-    return `<button class="cd-row" data-card="${esc(c.key)}">
-      <span class="cd-ic ${credit ? 'credit' : ''}">${GENERIC_CARD[c.key] && !c.name && !c.issuer ? '💳' : cardIc(cardInfo(c.key, owner).issuer || c.name || c.key)}</span>
-      <span class="grow"><span class="cd-t">${esc(c.title)} <span class="badge">${credit ? '신용' : '체크'}</span></span>${(() => { const sub = cardSub(c.key, owner); return sub && sub !== c.title ? `<span class="cd-sub">${esc(sub)}</span>` : ''; })()}</span>
-      <span class="cd-amt num">${W(c.spent)}</span>${notes || hint ? `<span class="cd-more">${notes}${hint}</span>` : ''}</button>`;
+  $('#cd-list').innerHTML = (list.length || found.length ? '' : `<div class="wl-empty"><div class="big">💳</div><b>아직 카드가 없어요</b><p>카드로 결제하면 알림을 보고 여기에 카드가 자동으로 생겨요.<br>미리 넣어 두려면 위 ＋ 카드 추가를 눌러요.</p></div>`) + list.map(c => {
+    const credit = c.kind === 'credit', notes = cardNotes(c), issuer = cardInfo(c.key, owner).issuer || c.name || c.key;
+    const l4 = (/\((\d{4})\)/.exec(c.key) || [])[1] || c.last4 || '';
+    const hint = !notes ? `<div class="cd-note muted">${isFoundCard(c.key, owner) ? '알림에서 새로 찾은 카드예요 · 눌러서 내 카드로 등록해요' : GENERIC_CARD[c.key] && !c.name && !c.issuer ? '예전 내역이에요 · 눌러서 카드사를 골라 주세요' : credit ? (mine ? '눌러서 결제일·실적 목표·한도를 정해 보세요' : '') : '통장에서 바로 나가는 카드예요'}</div>` : '';
+    const isNew = isFoundCard(c.key, owner);
+    return `<button class="wl-item" data-card="${esc(c.key)}"${isNew ? ' data-found="1"' : ''}>
+      <span class="wl-card" style="${wlStyle(issuer)}">
+        <span class="wl-top"><b>${esc(c.title)}</b><span class="wl-kind">${isFoundCard(c.key, owner) ? '새 카드' : credit ? '신용' : '체크'}</span></span>
+        <span class="wl-chip"></span>
+        <span class="wl-bot"><span class="wl-no num">${l4 ? '•••• ' + esc(l4) : ''}</span><span class="wl-amt"><small>${m}월 사용</small><b class="num">${W(c.spent)}</b></span></span>
+      </span>${notes || hint ? `<span class="wl-notes">${notes}${hint}</span>` : ''}</button>`;
   }).join('') + foundHtml;
 }
+// 지갑 카드 색: 카드사·은행 색 (모르면 기본)
+const WL_COLORS = [[/카카오뱅크/, '#ffe300', '#f5c400', '#1b1b1b'], [/토스/, '#3182f6', '#1b64da'], [/신한/, '#2a5bd7', '#0b2f8f'], [/KB|국민/, '#8a7b68', '#4f4538'],
+  [/현대/, '#2b2b2b', '#0c0c0c'], [/삼성/, '#1c3fa8', '#0c2270'], [/우리/, '#1790d0', '#0b5c8f'], [/하나/, '#12a39a', '#0a6b66'], [/롯데/, '#e3383e', '#a11319'],
+  [/NH|농협/, '#1fae5b', '#0f7a3c'], [/BC|비씨/, '#e4394a', '#9f1a27'], [/케이뱅크/, '#2b2f7a', '#15184a'], [/IBK|기업/, '#2a6fd1', '#123f86'], [/카카오페이/, '#ffeb00', '#f3cf00', '#1b1b1b'],
+  [/네이버/, '#03c75a', '#028a3e'], [/새마을|MG/, '#2f5fb3', '#173a7a'], [/우체국/, '#e85a2a', '#a8370f'], [/SC|제일/, '#1d7a3c', '#0d4d23']];
+function wlStyle(name) {
+  const c = WL_COLORS.find(([re]) => re.test(String(name || ''))) || [null, '#4a5160', '#262a33'];
+  return `background:linear-gradient(135deg,${c[1]},${c[2]});color:${c[3] || '#fff'}`;
+}
+$('#cd-add')?.addEventListener('click', () => openSetupFlow([1]));
 let cardEdit = null;
 // 이 카드 칸의 내역을 다른 카드로 옮기기 (이름 없는 '신용카드'·'체크카드' 칸, 내역에서 찾은 카드)
 async function moveCardTxs(from, to) {
@@ -4078,6 +4109,7 @@ async function saveCard(what) {
 
 // 자동 기록: 고른 은행·카드와 마지막으로 기록된 알림 (알림이 안 와도 따로 경고하지 않아요)
 function renderBankStatus() {
+  if (!$('#bk-card')) return;
   $('#bk-card').classList.toggle('hidden', cardOwner() !== S.me);
   const st = mySettings(), banks = st.banks || [];
   if (!banks.length) {
@@ -4092,7 +4124,7 @@ function renderBankStatus() {
     : `<div class="bk-sum"><span class="bk-ic">⏳</span><span class="grow"><b>첫 알림을 기다리고 있어요</b><span>결제하거나 돈이 들어오면 자동으로 기록돼요</span></span></div>`;
   $('#bk-list').innerHTML = head + `<div class="bk-chips">${banks.map(k => `<span>${esc(k)}</span>`).join('')}</div>`;
 }
-$('#bk-edit').addEventListener('click', () => { S.setupFrom = 'more'; S.nextFlow = [1]; S.setup = null; go('setup'); });
+$('#bk-edit')?.addEventListener('click', () => { S.setupFrom = 'more'; S.nextFlow = [1]; S.setup = null; go('setup'); });
 
 // 내 설정: 항목마다 지금 값을 보여 주고, 누르면 그 항목 하나만 처음 설정 화면처럼 고쳐요
 const MY_SET = () => {
@@ -4124,8 +4156,6 @@ function renderSettings() {
 }
 function renderMore() {
   renderPair();
-  renderCards();
-  renderBankStatus();
   const c = moreCache();
   if (c && c.account && !S.account) { S.account = c.account; paintAccount(c.account); }
   else if (S.account) paintAccount(S.account);
@@ -5010,10 +5040,8 @@ function stSalaryFrom(st) {
 }
 // 카드 하나의 이름 (자동 기록이 붙이는 이름과 같게: '삼성카드 (1234)', '카카오뱅크 체크 (1385)')
 // 은행·카드 단계 안의 작은 화면들 (카드값 날짜는 신용카드나 같은 카드사 여러 장일 때만)
-function stSubs(d) {
-  const l = d.noSalary ? ['cards', 'sms'] : ['salary', 'cards', 'sms'];
-  return PLATFORM === 'pc' ? l.filter(x => x !== 'sms') : l;   // PC는 문자·알림 자동 기록이 없어서 알림 확인 화면을 빼요
-}
+// 은행 고르기·은행별 알림 확인은 없앴어요: 문자든 앱 알림이든 오는 대로 읽고, 어느 은행인지는 알림을 보고 알아요
+function stSubs(d) { return ['cards']; }
 const stCardKey = c => c.key || `${c.issuer}${isCardCo(c.issuer) ? '' : ' 체크'}${c.last4 ? ` (${c.last4})` : ''}`;
 // 알림을 확인할 곳: 카드사 + 월급 통장 + 그 밖에 고른 통장·간편결제
 function stPicked(d) {
@@ -5106,7 +5134,7 @@ function iosSteps(url, chip) {
       ['\'단축어 추가\'를 눌러요', IN_IOS_APP ? '아래 <b>단축어 추가</b>를 누르면 끝이에요' : '주소 칸을 <b>길게 눌러 붙여넣기</b> → <b>단축어 추가</b>', '', ''],
       ...(SC27.pickApps ? [['\'앱\'을 누르고 사용하는<br>은행 앱들을 추가해 주세요', '방금 받은 단축어를 열고 파란 <b>앱</b>을 눌러요. ＋를 누르면 여러 개 추가할 수 있어요', '', '', ['p05c', 19.6, 34, 'wide', 52, 76]]] : []),    ];
   }
-  const plan = iosPlan(), push = plan.filter(p => p.w === 'push').map(p => p.k), sms = plan.some(p => p.w === 'sms');
+  const push = [], sms = true;   // iOS 26 이하는 앱 알림 트리거가 없어서 문자만
   const open = '<a class="btn ghost small gs-open" href="shortcuts://">단축어 앱 열기</a>';
   const copy = `<button class="btn primary gs-main" id="st-url-copy">${url ? '✓ 복사했어요 · 다시 복사' : '📋 내 주소 복사하기'}</button>`;
   const P = '앱 알림', M = '문자', out = [];
@@ -5138,6 +5166,25 @@ function iosSteps(url, chip) {
     ['아래 \'자동화\'를 눌러요', '검색창 아래 <b>자동화</b>', '', '', ['p03', 17, 57.4]],
   ];
   const tagged = (list, tag) => list.map(x => { const y = x.slice(); y[3] = tag; return y; });
+  // iOS 27: 단축어 하나에 트리거 두 개 (앱 알림 또는 문자). 은행마다 고를 필요 없어요
+  if (v27) {
+    const both = IN_IOS_APP ? [
+      ['\'은행 문자 기록\'을 추가해요', '아래 검색창에 쳐서 머니머니의 <b>은행 문자 기록</b>을 눌러요', chip('은행 문자 기록'), ''],
+      ['\'문자 내용\'에 넣어요', '흐린 <b>문자 내용</b>을 누르고 변수에서 <b>알림 본문</b>, <b>알림 제목</b>, <b>메시지</b>를 차례로 골라요', '', ''],
+    ] : [
+      ['\'URL 콘텐츠 가져오기\'를 추가해요', '아래 검색창에 쳐서 추가하고, 파란 <b>URL</b>을 길게 눌러 <b>붙여넣기</b>', chip('URL 콘텐츠 가져오기'), ''],
+      ['방법은 POST, 본문은 JSON', '오른쪽 <b>›</b>를 눌러 <b>방법 → POST</b>, <b>요청 본문 → JSON</b>', '', ''],
+      ['칸 4개를 추가해요', '<b>＋ 새로운 필드 → 텍스트</b>를 네 번. 값은 키보드 위 <b>변수 선택</b>에서 골라요<div class="gs-kv"><span>' + chip('app') + ' → 알림 › 앱</span><span>' + chip('title') + ' → 알림 › 제목</span><span>' + chip('body') + ' → 알림 › 본문</span><span>' + chip('text') + ' → 메시지</span></div>', '', ''],
+    ];
+    out.push(...start,
+      ['\'알림\'을 검색해서 골라요', '검색창에 알림을 치고 <b>알림</b>을 눌러요', chip('알림'), '', ['p04', 22, 17.9]],
+      ['\'앱\'을 누르고 사용하는<br>은행 앱들을 추가해 주세요', '＋를 누르면 여러 개 추가할 수 있어요', '', '', ['p05c', 19.6, 34, 'wide', 52, 76]],
+      ['문자도 받게 한 번 더 추가해요', '아래 <b>자동화</b>를 다시 눌러 <b>메시지</b>를 고르고, <b>메시지 · 다음을 포함</b>에 Web발신', chip('Web발신'), ''],
+      ['\'실행 전에 확인\'은 꺼요', '트리거마다 <b>자동화</b>는 켜고 <b>실행 전에 확인</b>·<b>알리기</b>는 꺼요', '', ''],
+      ...both,
+      ['저장하고 나와요', '맨 위 이름을 바꾸고 왼쪽 위 <b>‹</b>', chip('머니머니'), '']);
+    return out;
+  }
   if (push.length) out.push(
     ...tagged(start, P),
     ['\'알림\'을 검색해서 골라요', '검색창에 알림을 치고 <b>알림</b>을 눌러요', chip('알림'), P, ['p04', 22, 17.9]],
@@ -5157,13 +5204,12 @@ function iosSteps(url, chip) {
   return out;
 }
 // 아이폰 따라하기 중에는 아래 큰 버튼을 숨겨요 (버튼이 둘이면 헷갈려서). 마지막 단계·연결됨이면 보여요
-function iosNativeOld() { const d = setupDraft(); return IN_IOS_APP && !sc27Link() && d.iosPlanDone && !iosPlan().some(p => p.w === 'push'); }
+function iosNativeOld() { return false; }
 function gsHideNext() {
   if (PLATFORM !== 'ios') return false;
   if (iosWay() === 'ask') return true;
   const d = setupDraft(); if (((S.profile || {}).settings || {}).smsOk && !d.iosRedo) return false;
   if (iosNativeOld()) return false;
-  if (!d.iosPlanDone && !sc27Link()) return true;
   return (d.iosStep || 0) < iosSteps('', x => x).length;
 }
 function iosWizard(ok, url, chip) {
@@ -5181,7 +5227,7 @@ function iosWizard(ok, url, chip) {
       <div class="gs-bar"><i style="width:${(Math.min(k, n) / n * 100).toFixed(0)}%"></i></div>
       <div class="gs-nav">${k ? '<button class="btn ghost" data-gs="-1">이전</button>' : ''}${last ? '' : `<button class="btn ${/gs-main/.test(extra || '') ? 'ghost' : 'primary'}" data-gs="1">${k === n - 1 ? '다 했어요' : '다음'}</button>`}</div>
     </div>
-    ${sc27Link() ? '' : '<button class="gs-alt" data-bw-back="1">은행별 방법 다시 고르기</button>'}`;
+`;
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-sc27]'); if (!b) return;
@@ -5494,9 +5540,9 @@ function renderSetup() {
     else if (sub === 'cards') {
       const n = k => d.cardList.filter(c => c.issuer === k).length;
       b.innerHTML = `${mini}
-      <div class="st-title">결제할 때 쓰는 카드를<br>모두 골라 주세요</div>
-      <div class="st-desc">카드를 안 쓰면 그냥 다음을 눌러요.</div>
-      <div class="ic-grid">${ST_PICK.map(k => `<button data-oc-open="${esc(k)}" class="${n(k) ? 'on' : ''}">${n(k) ? `<i class="ic-n">${n(k)}</i>` : ''}${brandIc(k)}<span>${esc(k)}</span></button>`).join('')}</div>${laterLink}`;
+      <div class="st-title">쓰는 카드를<br>미리 넣어 둘까요?</div>
+      <div class="st-desc">안 넣어도 돼요. 카드로 결제하면 알림을 보고 카드 탭에 자동으로 생겨요. 한도·결제일·실적을 챙기고 싶은 카드만 골라 두세요.</div>
+      <div class="ic-grid">${ST_PICK.map(k => `<button data-oc-open="${esc(k)}" class="${n(k) ? 'on' : ''}">${n(k) ? `<i class="ic-n">${n(k)}</i>` : ''}${brandIc(k)}<span>${esc(k)}</span></button>`).join('')}</div>${d.cardList.length ? '' : '<button class="st-skip" data-st-cards-skip="1">건너뛰기</button>'}${laterLink}`;
     }
     if (sub === 'sms' && !d.cardEdit) {
       b.innerHTML = `${mini}
@@ -5514,7 +5560,7 @@ function renderSetup() {
     const chip = v => `<button class="cp-chip" data-copy="${esc(v)}">${esc(v)} <i>복사</i></button>`;
     const way = PLATFORM === 'ios' ? iosWay() : '';
     if (way === 'ask') b.innerHTML = iosAskScreen();
-    else if (way && !iosNativeOld()) b.innerHTML = d.iosPlanDone || sc27Link() || (ok && !d.iosRedo) ? iosWizard(ok, url, chip) : iosPlanScreen();
+    else if (way && !iosNativeOld()) b.innerHTML = iosWizard(ok, url, chip);
     else if (IN_IOS_APP) {
       const linked = !!appStatus().linked;
       const redo = ok && !!(d.howOpen && d.howOpen.redo), done = ok && !redo;   // 자동화를 지웠거나 폰을 바꾼 경우 다시 보기
@@ -5753,6 +5799,7 @@ function render() {
   if (S.tab === 'more') renderMore();
   if (S.tab === 'settings') renderSettings();
   if (S.tab === 'chat') renderChat();
+  if (S.tab === 'cards') renderCards();
   if (S.tab === 'cats') renderCats();
   if (S.tab === 'fxsetup') { if (readOnly()) { go('fixed'); return; } renderFxSetup(); }
   if (S.tab === 'review') renderReview();
@@ -5770,9 +5817,9 @@ function go(tab) {
   const fromTab = S.tab;
   S.tab = tab;
   $$('[data-view]').forEach(v => v.classList.toggle('hidden', v.id !== 'v-' + tab));
-  const TAB_OF = { settings: 'more', together: 'more', fixed: 'home', fxsetup: 'home', assets: 'home', goal: 'home' };
+  const TAB_OF = { chat: 'more', settings: 'more', together: 'more', fixed: 'home', fxsetup: 'home', assets: 'home', goal: 'home' };
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === (TAB_OF[tab] || tab)));
-  $('#fab').classList.toggle('hidden', ['more', 'settings', 'fixed', 'review', 'assets', 'together', 'setup', 'chat', 'cats', 'fxsetup', 'goal'].includes(tab));
+  $('#fab').classList.toggle('hidden', ['cards', 'more', 'settings', 'fixed', 'review', 'assets', 'together', 'setup', 'chat', 'cats', 'fxsetup', 'goal'].includes(tab));
   document.body.classList.toggle('on-fs', tab === 'fxsetup');
   document.body.classList.toggle('on-setup', tab === 'setup');
   if (!window._stNavRO && window.ResizeObserver) { const nv = $('.st-nav'); if (nv) { window._stNavRO = new ResizeObserver(() => document.body.style.setProperty('--st-nav-h', nv.offsetHeight + 'px')); window._stNavRO.observe(nv); } } // 아래 고정 버튼 높이만큼 본문 여백을 잡아서 마지막 입력란이 가려지지 않게
@@ -8915,7 +8962,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v276';
+const APP_VER = 'gagyebu-v277';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
@@ -8957,6 +9004,7 @@ $('#rv-body').addEventListener('click', e => {
 $('#st-next').addEventListener('click', e => {
   if (S.setup && S.setup.step === -1 && SC.mode === 'setup' && SC.pending) { e.stopImmediatePropagation(); openSheet('#sh-scan'); }
 });
+document.addEventListener('click', e => { if (e.target.closest('[data-st-cards-skip]')) $('#st-next').click(); });
 $('#st-next').addEventListener('click', () => {
   readSetupInputs(); const d = S.setup;
   if ((d.step === 0 || d.step === 'pay') && !(parseInt(d.payday, 10) >= 1 && parseInt(d.payday, 10) <= 31)) return toast('월급날을 골라 주세요');
