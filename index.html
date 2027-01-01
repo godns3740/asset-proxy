@@ -777,6 +777,11 @@ html,body{font-family:'Pretendard Variable',Pretendard,Tossface,-apple-system,Bl
 .scan-drop{border:1.5px dashed var(--surface3);border-radius:18px;background:var(--surface);padding:20px}
 
 .rv-card{border:0;border-radius:26px;padding:24px 20px}
+.rv-card .field{margin:0 0 24px}
+.rv-card .field>label{display:block;margin-bottom:10px}
+.rv-card .rv-orig{margin-bottom:6px}
+.rv-card .rv-actions{margin-top:26px}
+.rv-card .rv-move{margin-bottom:24px}
 .rv-amt{font-size:36px;letter-spacing:-.045em}
 
 .scrim{background:rgba(0,0,0,.6)}
@@ -8910,7 +8915,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v272';
+const APP_VER = 'gagyebu-v273';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
