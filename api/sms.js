@@ -65,14 +65,17 @@ function guessSalary(p, text, appName, profile) {
   return [-1, 0, 1].some(k => { const pd = expectedPayday(ymShift(key, k), day, rule); return p.date >= addDays(pd, -3) && p.date <= addDays(pd, 3); });
 }
 // 월급으로 넣은 이름을 '월급 문자에 찍히는 이름'에 더해 두면, 다음부터는 날짜와 상관없이 월급으로 분류돼요
-async function rememberSalaryName(base, owner, name) {
+async function rememberSalaryName(base, owner, name, bank = '') {
   try {
     const r = await fetch(`${base}/profiles?select=settings&owner=eq.${enc(owner)}&limit=1`, { headers: headers() });
     const row = (await r.json())[0];
     if (!row) return;
     const st = row.settings || {}, list = (st.salaryNames || []).filter(Boolean);
-    if (list.some(n => name.includes(n))) return;
-    await fetch(`${base}/profiles?owner=eq.${enc(owner)}`, { method: 'PATCH', headers: headers(), body: JSON.stringify({ settings: { ...st, salaryNames: [...list, name].slice(-10) } }) });
+    const learnBank = bank && !st.salaryBank;   // 월급 통장을 안 골랐으면 월급이 들어온 곳을 월급 통장으로 기억
+    if (list.some(n => name.includes(n)) && !learnBank) return;
+    const next = { ...st, salaryNames: list.some(n => name.includes(n)) ? list : [...list, name].slice(-10) };
+    if (learnBank) next.salaryBank = bank;
+    await fetch(`${base}/profiles?owner=eq.${enc(owner)}`, { method: 'PATCH', headers: headers(), body: JSON.stringify({ settings: next }) });
   } catch (e) { /* 기억 못 해도 이번 기록은 그대로 */ }
 }
 
@@ -336,7 +339,7 @@ export default async function handler(req, res) {
     if (selfHit) Object.assign(tx, { type: '지출', category: selfHit.category || category, payment: '계좌이체', is_fixed: true, memo: `${selfHit.name} (내 계좌로 이체)${p.time ? ' · ' + p.time : ''}` });
 
     if (req.query?.dryRun) return res.status(200).json({ ok: true, dryRun: true, parsed: p, transaction: tx });
-    if (salaryLearn) await rememberSalaryName(base, me, salaryLearn);
+    if (salaryLearn) await rememberSalaryName(base, me, salaryLearn, tx.source && !/카드$|페이$|^토스$/.test(tx.source) ? tx.source : '');
 
     const q = s => encodeURIComponent(s);
 

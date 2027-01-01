@@ -80,7 +80,7 @@ export function applyMyCards(tx, text, inst, cards) {
   const kinds = new Set(pick.map(([, v]) => v.kind));
   if (kinds.size === 1) out.payment = kinds.has('credit') ? '신용카드' : '체크카드';
   out.card = cardOf(text, out.payment, inst);
-  if (pick.length === 1 && !l4) out.card = pick[0][0];
+  if (pick.length === 1) out.card = pick[0][0];   // 등록한 카드 하나로 딱 맞으면 그 카드 이름으로 (카드 탭에 따로 안 생기게)
   return out;
 }
 
