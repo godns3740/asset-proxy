@@ -5421,7 +5421,7 @@ const MOCK27 = {
     <div class="mk-or">또는</div>
     <div class="mk-trig">💬 메시지에 <span class="mk-tok">Web발신</span> 포함</div></div>`,
 };
-const SC27 = { WEB: 'https://www.icloud.com/shortcuts/af97872cb36144b4984ad1c380a0f6df', APP: '', pickApps: true };
+const SC27 = { WEB: 'https://www.icloud.com/shortcuts/af97872cb36144b4984ad1c380a0f6df', APP: 'https://www.icloud.com/shortcuts/272ea1b6c726459b9f91adda70b5ce64', pickApps: true };
 // 앱 전용 단축어가 아직 없으면 앱에서도 주소를 붙여 넣는 WEB 단축어를 써요
 const sc27Web = () => !IN_IOS_APP || !SC27.APP;
 const sc27Link = () => iosVer() >= 27 ? (sc27Web() ? SC27.WEB : SC27.APP) : '';
@@ -9302,7 +9302,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v306';
+const APP_VER = 'gagyebu-v307';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
