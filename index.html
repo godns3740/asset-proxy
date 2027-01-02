@@ -5543,7 +5543,7 @@ document.addEventListener('click', async e => {
     }
     await copyText(`${location.origin}/api/sms?k=${encodeURIComponent(d.smsKey)}`);
     toast('내 주소를 복사했어요. 물어보면 붙여넣기 해 주세요');
-  }
+  } else if (IN_IOS_APP && !appStatus().linked) await iosLink();   // 앱 단축어('은행 문자 기록')가 쓸 키를 이 기기에 먼저 넣어요
   d0Step(); setTimeout(() => { location.href = link; }, IN_IOS_APP ? 0 : 600);
 });
 function d0Step() { const d = setupDraft(); d.iosStep = Math.max(d.iosStep || 0, 1); renderSetup(); }
@@ -9302,7 +9302,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v305';
+const APP_VER = 'gagyebu-v306';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
