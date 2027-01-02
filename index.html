@@ -397,11 +397,12 @@ body.together .tabs,body.together .fab{display:none!important}
 .mk-ring2{animation:mkPulse 1.6s ease-in-out infinite}
 .mk-light .mk-ring{animation:mkPulse 1.6s ease-in-out infinite}
 @keyframes mkPulse{50%{box-shadow:0 0 0 6px rgba(255,212,59,.35)}}
-.sc27-list{list-style:none;margin:18px 0 6px;padding:0;display:flex;flex-direction:column;gap:14px}
+.sc27-list{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:14px}
 .sc27-list li{display:flex;align-items:center;gap:12px;font-size:16px}
 .sc27-list b{flex:none;width:28px;height:28px;border-radius:50%;background:rgba(49,130,246,.16);color:#3182f6;font-size:14px;display:flex;align-items:center;justify-content:center}
 .sc27-list em{font-style:normal;font-weight:700;color:#3182f6}
-.sc27-hint{font-size:13px;color:var(--sub);margin:12px 0 18px}
+.sc27-hint{font-size:13px;color:var(--sub);margin:14px 0 0}
+.sc27-then{font-size:14px;color:var(--sub);margin:24px 0 0}
 .gs-shot{margin:18px auto 0;height:min(44vh,380px);aspect-ratio:460/938}
 .gs-shot.wide{height:auto;width:100%;aspect-ratio:460/486}
 .gs-mine{margin-top:8px;font-size:13px;color:var(--text)}
@@ -5430,13 +5431,15 @@ function iosSteps(url, chip) {
   if (link) {
     // 한 화면에 전부: 단축어 앱으로 넘어가면 이 안내가 안 보이니까, 나가기 전에 할 일을 다 보여 줘요
     const li = (n, t) => `<li><b>${n}</b><span>${t}</span></li>`;
-    return [['단축어 앱에서<br>이것만 하면 돼요', '', `<ol class="sc27-list">
-      ${li(1, '<em>단축어 받기</em> 누르기')}
-      ${sc27Web() ? li(2, '빈칸 길게 눌러 <em>붙여넣기</em>') : ''}
-      ${li(sc27Web() ? 3 : 2, '<em>단축어 추가</em> 누르기')}
-      ${SC27.pickApps ? li(sc27Web() ? 4 : 3, '<em>앱</em> 눌러서 내 은행 고르기') : ''}
-    </ol><div class="sc27-hint">${sc27Web() ? '붙여 넣을 주소는 버튼을 누르면 자동으로 복사돼요' : ''}</div>
-    <button class="btn primary gs-main" data-sc27="1">시작하기</button>`, '']];
+    const w = sc27Web(), acts = [
+      ...(w ? ['<em>단축어 받기</em> 누르기', '빈칸을 길게 눌러 <em>붙여넣기</em>'] : []),
+      '맨 아래 <em>단축어 추가</em> 누르기',
+      ...(SC27.pickApps ? ['파란 <em>앱</em>을 눌러 쓰는 은행 고르기'] : []),
+    ];
+    return [['자동 기록 단축어를<br>추가해요', '', `<button class="btn primary gs-main" data-sc27="1">${w ? '단축어 받으러 가기' : '단축어 앱 열기'}</button>
+    <div class="sc27-then">${w ? '열린 화면에서' : '단축어 앱이 열리면'}</div>
+    <ol class="sc27-list">${acts.map((t, i) => li(i + 1, t)).join('')}</ol>
+    ${w ? '<div class="sc27-hint">붙여 넣을 주소는 버튼을 누를 때 자동으로 복사돼요</div>' : ''}`, '']];
   }
   const push = [], sms = true;   // iOS 26 이하는 앱 알림 트리거가 없어서 문자만
   const open = '<a class="btn ghost small gs-open" href="shortcuts://">단축어 앱 열기</a>';
@@ -9302,7 +9305,7 @@ amountInput($('#g-amount')); amountInput($('#t-amount')); amountInput($('#f-amou
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); if (e.key === 'Tab') document.documentElement.dataset.kb = '1'; });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.kb; }, true);
 // 앱으로 돌아오면 새 내역(문자 자동 기록)을 다시 불러옵니다
-const APP_VER = 'gagyebu-v307';
+const APP_VER = 'gagyebu-v308';
 let verAt = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || Date.now() - verAt < 6e4) return;
